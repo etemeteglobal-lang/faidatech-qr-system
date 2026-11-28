@@ -22,13 +22,13 @@ export default function FaidatechSystemMark({
     : { navy: "#133E68", green: "#3E7B4B", arrowBlue: "#133E68", arrowGreen: "#3E7B4B", cutout: "#FFFFFF" };
 
   // ? Animation ???? ????
-  const arrowSweepPath = "M154 166 C188 188 228 176 260 138 C288 104 310 66 333 24";
+  const arrowSweepPath = "M150 165 C180 183 216 172 246 138 C274 106 298 68 323 22";
 
-  // ??? ?? ??? ???? ???? ??? (???? ??? ?? ??)
-  const arrowBluePath = "M154 166 C182 180 212 170 238 140 C264 110 286 78 308 46 L284 44 L334 12 L333 26 C312 64 290 102 262 136 C230 174 188 186 154 166 Z";
+  // ??? ?? ???? ?? ?? ?????? ???? ???? ???
+  const arrowBluePath = "M150 165 C176 177 206 166 232 136 C258 106 280 74 303 42 L283 41 L325 10 L323 22 C302 62 280 98 252 132 C222 168 182 179 150 165 Z";
 
-  // ??? ?? ??? ????? ???? ??? (???? ??? ?? ??)
-  const arrowGreenPath = "M154 166 C190 192 234 182 270 144 C298 114 322 78 345 43 L362 56 L334 12 L333 26 C312 64 290 102 262 136 C230 174 188 186 154 166 Z";
+  // ??? ?? ???? ?? ?? ?????? ????? ???? ???
+  const arrowGreenPath = "M150 165 C184 186 224 176 258 140 C286 110 310 74 333 41 L350 54 L325 10 L323 22 C302 62 280 98 252 132 C222 168 182 179 150 165 Z";
 
   return (
     <svg
@@ -101,7 +101,7 @@ export default function FaidatechSystemMark({
             lengthAdjust="spacingAndGlyphs"
           >FaiD</text>
 
-          {/* A - ???? ?? ????? ?????? ??? ?? ?? ???? */}
+          {/* A */}
           <text
             x="284"
             y="144"
@@ -133,7 +133,7 @@ export default function FaidatechSystemMark({
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="96"
+            strokeWidth="90"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray={animate ? "420" : undefined}
@@ -143,13 +143,13 @@ export default function FaidatechSystemMark({
         </mask>
 
         <g mask={`url(#${arrowMaskId})`}>
-          {/* ????? ???? ?? ??? (Outer Cutout Only) */}
-          <g fill="none" stroke={colors.cutout} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round">
+          {/* ????? ???? ??? ?? ??? */}
+          <g fill="none" stroke={colors.cutout} strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
             <path d={arrowBluePath} />
             <path d={arrowGreenPath} />
           </g>
 
-          {/* ???? ???? ???? (?? ??? ?????) */}
+          {/* ???? ???? ?? ????? ???? */}
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
         </g>
