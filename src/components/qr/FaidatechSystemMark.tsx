@@ -23,33 +23,33 @@ export default function FaidatechSystemMark({
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // ??? ??? ???? ??? ???? ?? ?? ???? ?????? ????
-  const arrowSweepPath = "M138 156 C174 186 226 176 262 134 C290 100 310 60 331 10";
+  // ??? ??? ???? ? D ?? ? A ???? ???? ???? ?? ?? ??????? ????
+  const arrowSweepPath = "M138 156 C174 186 225 176 260 134 C287 100 307 60 329 10";
 
-  // ???? ???? ??? (? D ?? ??? ??? ?????)
+  // ???? ???? ??? (? D ?? ??? ???)
   const arrowBluePath =
     "M138 156 " +
-    "C172 182 216 174 248 134 " +
-    "C272 104 290 72 305 44 " +
-    "L276 44 " +
-    "L331 10 " +
-    "L324 44 " +
-    "C308 78 288 114 260 146 " +
-    "C224 186 172 190 138 156 Z";
+    "C172 182 215 174 246 134 " +
+    "C270 104 288 72 303 44 " +
+    "L274 44 " +
+    "L329 10 " +
+    "L322 44 " +
+    "C306 78 286 114 258 146 " +
+    "C223 186 172 190 138 156 Z";
 
-  // ???? ????? ??? (? A ?? ??? ?? ??? ?? ?????)
+  // ???? ????? ??? (? A ?? ????)
   const arrowGreenPath =
     "M138 156 " +
-    "C172 190 224 186 260 146 " +
-    "C288 114 308 78 324 44 " +
-    "L331 10 " +
-    "L352 68 " +
-    "L333 56 " +
-    "C314 96 292 134 262 166 " +
-    "C226 198 174 196 138 156 Z";
+    "C172 190 223 186 258 146 " +
+    "C286 114 306 78 322 44 " +
+    "L329 10 " +
+    "L350 68 " +
+    "L331 56 " +
+    "C312 96 290 134 260 166 " +
+    "C225 198 173 196 138 156 Z";
 
   // ???? ?? ?? ???
-  const arrowHeadRightPath = "M331 10 L352 68 L333 56 L324 44 Z";
+  const arrowHeadRightPath = "M329 10 L350 68 L331 56 L322 44 Z";
 
   return (
     <svg
@@ -100,7 +100,7 @@ export default function FaidatechSystemMark({
       </defs>
 
       <g>
-        {/* ???: ???? ????? ??? ????? */}
+        {/* Fai ???? ? i ??? ?? ??? ????? ????? */}
         <g>
           <text
             x="74"
@@ -112,8 +112,9 @@ export default function FaidatechSystemMark({
             letterSpacing="-2"
           >Fai</text>
 
+          {/* ???? D ?? A ???? ?????? */}
           <text
-            x="212"
+            x="213"
             y="144"
             fill={colors.navy}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -122,7 +123,7 @@ export default function FaidatechSystemMark({
           >D</text>
 
           <text
-            x="291"
+            x="289"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -131,7 +132,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="373"
+            x="371"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
