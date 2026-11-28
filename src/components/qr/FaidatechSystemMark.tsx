@@ -24,7 +24,7 @@ export default function FaidatechSystemMark({
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // ??? ????? ??? ?? ?? ??? ?????? ???? ?????? ??? ?? ??? ????
+  // ???? ??? ??? ?? ?? ??? ?? ????? ??? ????? ???? ????
   const arrowSweepPath = "M138 156 C174 188 226 178 262 134 C290 98 310 58 331 10";
 
   // ???? ???? ???
@@ -67,11 +67,11 @@ export default function FaidatechSystemMark({
     >
       {animate ? <style>{`
         @keyframes faidatech-arrow-sweep {
-          from { stroke-dashoffset: 440; }
+          from { stroke-dashoffset: 1000; }
           to { stroke-dashoffset: 0; }
         }
         .faidatech-arrow-draw {
-          stroke-dasharray: 440;
+          stroke-dasharray: 1000;
           animation: faidatech-arrow-sweep 1.2s cubic-bezier(.22,.78,.28,1) 120ms both;
         }
         @media (prefers-reduced-motion: reduce) {
@@ -83,19 +83,19 @@ export default function FaidatechSystemMark({
       `}</style> : null}
 
       <defs>
-        {/* ??? ?? ???? ????? ??? ?? ?? ??? ?????? ???? ?????? */}
+        {/* ? mask ??? ???? ???? ?????? stroke-dasharray ??? ????? ??? sweep */}
         <mask id={arrowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="120"
-            strokeLinecap="butt"
+            strokeWidth="135"
+            strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength="440"
-            strokeDasharray={animate ? "440" : undefined}
-            strokeDashoffset={animate ? "440" : "0"}
+            pathLength="1000"
+            strokeDasharray={animate ? "1000" : undefined}
+            strokeDashoffset={animate ? "1000" : "0"}
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
         </mask>
@@ -103,7 +103,7 @@ export default function FaidatechSystemMark({
         {/* ???? ?? ????? ???? ?? ???? ????? */}
         <mask id={gapCutoutMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="white" />
-          <g fill="none" stroke="black" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="none" stroke="black" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBluePath} />
             <path d={arrowGreenPath} />
           </g>
@@ -111,7 +111,7 @@ export default function FaidatechSystemMark({
       </defs>
 
       <g>
-        {/* ???? (???? D ???) ??????? ????? ??? ????? */}
+        {/* ???? ??????? ????? ??? ?????? D ??? ???? ????? ??????? */}
         <g mask={`url(#${gapCutoutMaskId})`}>
           <text
             x="74"
@@ -121,10 +121,19 @@ export default function FaidatechSystemMark({
             fontSize="108"
             fontWeight="700"
             letterSpacing="-2"
-          >Faid</text>
+          >Fai</text>
 
           <text
-            x="273"
+            x="216"
+            y="144"
+            fill={colors.navy}
+            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontSize="110"
+            fontWeight="700"
+          >D</text>
+
+          <text
+            x="292"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -133,7 +142,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="365"
+            x="375"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -143,7 +152,7 @@ export default function FaidatechSystemMark({
           >Tech</text>
         </g>
 
-        {/* ??? ???? ?? ??? ??? ???? */}
+        {/* ??? ?? ?? ???? ???? ??? ???? */}
         <g mask={`url(#${arrowMaskId})`}>
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
