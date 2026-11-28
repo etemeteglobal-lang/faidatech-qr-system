@@ -20,11 +20,11 @@ export default function FaidatechSystemMark({
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#143C64", green: "#3F7D4C", arrowBlue: "#143C64", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
-  const arrowSweepPath = "M196 184 C228 194 256 172 283 127 C296 105 310 80 325 54 C329 42 332 28 332 14";
-  const arrowBodyGreenPath = "M196 184 C232 198 272 174 303 128 C319 104 333 77 347 45 L325 54 C310 80 296 105 283 127 C256 172 228 194 196 184 Z";
-  const arrowBodyBluePath = "M196 184 C224 190 250 168 275 126 C291 101 308 78 325 54 L308 59 C294 82 280 105 264 128 C240 162 218 180 196 184 Z";
-  const arrowHeadGreenPath = "M332 14 L359 75 L339 61 L309 58 L325 54 Z";
-  const arrowHeadBluePath = "M332 14 L286 53 L309 58 L325 54 Z";
+  const arrowSweepPath = "M152 162 C172 192 204 202 238 194 C274 184 298 134 323 76 C329 56 332 34 332 12";
+  const arrowBodyGreenPath = "M152 162 C175 196 212 206 248 196 C284 185 312 132 346 48 L323 76 C298 134 274 184 238 194 C204 202 172 192 152 162 Z";
+  const arrowBodyBluePath = "M152 162 C169 186 196 195 226 188 C258 178 282 132 309 78 L294 82 C272 128 250 168 220 179 C194 188 170 180 152 162 Z";
+  const arrowHeadGreenPath = "M332 12 L361 76 L340 62 L309 58 L325 53 Z";
+  const arrowHeadBluePath = "M332 12 L285 52 L309 58 L325 53 Z";
 
   return (
     <svg
@@ -137,14 +137,12 @@ export default function FaidatechSystemMark({
         </mask>
 
         <g mask={`url(#${arrowMaskId})`}>
-          {/* Clean background keyline separates the two-tone curve from D and A without clipping D. */}
-          <g fill="none" stroke={colors.cutout} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="none" stroke={colors.cutout} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBodyGreenPath} />
             <path d={arrowBodyBluePath} />
             <path d={arrowHeadGreenPath} />
             <path d={arrowHeadBluePath} />
           </g>
-          {/* Balanced two-tone ribbons continue cleanly into the arrowhead. */}
           <path d={arrowBodyGreenPath} fill={colors.arrowGreen} />
           <path d={arrowBodyBluePath} fill={colors.arrowBlue} />
           <path d={arrowHeadGreenPath} fill={colors.arrowGreen} />
