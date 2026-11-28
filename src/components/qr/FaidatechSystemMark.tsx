@@ -20,9 +20,9 @@ export default function FaidatechSystemMark({
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#143C64", green: "#3F7D4C", arrowBlue: "#143C64", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
-  const arrowSweepPath = "M141 156 C158 175 179 184 204 185 C239 198 259 168 283 127 C296 105 310 80 325 54 C329 42 332 28 332 14";
-  const arrowBodyGreenPath = "M141 156 C161 178 186 188 213 190 C250 202 278 169 303 128 C319 104 333 77 347 45 L325 54 C310 80 296 105 283 127 C259 168 239 198 204 185 C179 184 158 175 141 156 Z";
-  const arrowBodyBluePath = "M141 156 C158 175 179 184 204 185 C239 198 259 168 283 127 C296 105 310 80 325 54 L308 59 C299 80 289 104 266 126 C242 162 227 184 196 182 C172 180 155 171 141 156 Z";
+  const arrowSweepPath = "M196 184 C228 194 256 172 283 127 C296 105 310 80 325 54 C329 42 332 28 332 14";
+  const arrowBodyGreenPath = "M196 184 C232 198 272 174 303 128 C319 104 333 77 347 45 L325 54 C310 80 296 105 283 127 C256 172 228 194 196 184 Z";
+  const arrowBodyBluePath = "M196 184 C224 190 250 168 275 126 C291 101 308 78 325 54 L308 59 C294 82 280 105 264 128 C240 162 218 180 196 184 Z";
   const arrowHeadGreenPath = "M332 14 L359 75 L339 61 L309 58 L325 54 Z";
   const arrowHeadBluePath = "M332 14 L286 53 L309 58 L325 54 Z";
 
@@ -137,14 +137,14 @@ export default function FaidatechSystemMark({
         </mask>
 
         <g mask={`url(#${arrowMaskId})`}>
-          {/* The background keyline separates the curve cleanly from D and A where they meet. */}
-          <g fill="none" stroke={colors.cutout} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {/* Clean background keyline separates the two-tone curve from D and A without clipping D. */}
+          <g fill="none" stroke={colors.cutout} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBodyGreenPath} />
             <path d={arrowBodyBluePath} />
             <path d={arrowHeadGreenPath} />
             <path d={arrowHeadBluePath} />
           </g>
-          {/* Adjacent ribbons share one center seam; matching halves continue into the head. */}
+          {/* Balanced two-tone ribbons continue cleanly into the arrowhead. */}
           <path d={arrowBodyGreenPath} fill={colors.arrowGreen} />
           <path d={arrowBodyBluePath} fill={colors.arrowBlue} />
           <path d={arrowHeadGreenPath} fill={colors.arrowGreen} />
