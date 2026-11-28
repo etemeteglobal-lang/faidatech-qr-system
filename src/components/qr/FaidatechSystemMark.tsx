@@ -16,19 +16,54 @@ export default function FaidatechSystemMark({
   title,
   animate = false,
 }: FaidatechSystemMarkProps) {
-  const arrowMaskId = `faidatech-arrow-mask-${useId().replace(/:/g, "")}`;
+  const uid = useId().replace(/:/g, "");
+  const arrowMaskId = `faidatech-arrow-mask-${uid}`;
+  const dClipMaskId = `faidatech-d-mask-${uid}`;
+
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
-    : { navy: "#133E68", green: "#3E7B4B", arrowBlue: "#133E68", arrowGreen: "#3E7B4B", cutout: "#FFFFFF" };
+    : { navy: "#103B66", green: "#417E4E", arrowBlue: "#103B66", arrowGreen: "#417E4E", cutout: "#FFFFFF" };
 
   // ? Animation ???? ????
-  const arrowSweepPath = "M150 165 C180 183 216 172 246 138 C274 106 298 68 323 22";
+  const arrowSweepPath = "M138 158 C178 192 232 182 268 134 C294 98 312 58 331 12";
 
-  // ??? ?? ???? ?? ?? ?????? ???? ???? ???
-  const arrowBluePath = "M150 165 C176 177 206 166 232 136 C258 106 280 74 303 42 L283 41 L325 10 L323 22 C302 62 280 98 252 132 C222 168 182 179 150 165 Z";
+  // 1. ???? ???? ??? (? "a" ?? ?? ?? ???? ??? ??? ??)
+  const arrowBluePath =
+    "M138 156 " +
+    "C172 182 216 174 248 134 " +
+    "C272 104 290 72 305 44 " +
+    "L279 44 " +
+    "L331 10 " +
+    "L324 44 " +
+    "C308 78 288 114 260 146 " +
+    "C224 186 172 190 138 156 Z";
 
-  // ??? ?? ???? ?? ?? ?????? ????? ???? ???
-  const arrowGreenPath = "M150 165 C184 186 224 176 258 140 C286 110 310 74 333 41 L350 54 L325 10 L323 22 C302 62 280 98 252 132 C222 168 182 179 150 165 Z";
+  // 2. ????? ???? ??? + ? "A" ??? ??? (???? ?? ?? ?????? ??? ?? "A" ??? ?? ???!)
+  const arrowGreenWithAPath =
+    // ???? ?? ??? ??? ?? (????? ???)
+    "M138 156 " +
+    "C172 190 224 186 260 146 " +
+    "C288 114 308 78 324 44 " +
+    "L331 10 " +
+    // ???? ?? ??? ?? ??
+    "L352 68 " +
+    "L333 56 " +
+    // ?? "A" ?? ??? ????? ????
+    "L324 76 " +
+    "L358 144 " +
+    "L338 144 " +
+    "L330 126 " +
+    "L301 126 " +
+    "L293 144 " +
+    "L280 144 " +
+    // ???? ????? ????? ??? ?? ??? ????
+    "C246 188 182 198 138 156 Z " +
+    // ? "A" ??? ??? (Counter)
+    "M316 93 L307 112 L324 112 Z";
+
+  // ? "D" ???? ???? ???? ??? ??? ????? ??????? ???
+  const dSliceMaskPath =
+    "M130 156 C168 186 218 178 252 136 C276 106 294 72 310 42 L345 42 L345 195 L130 195 Z";
 
   return (
     <svg
@@ -86,54 +121,21 @@ export default function FaidatechSystemMark({
         }
       `}</style> : null}
 
-      <g className={animate ? "faidatech-logo-settle" : undefined}>
-        <g className={animate ? "faidatech-wordmark-enter" : undefined}>
-          {/* FaiD */}
-          <text
-            x="72"
-            y="144"
-            fill={colors.navy}
-            fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="110"
-            fontWeight="700"
-            letterSpacing="-2.5"
-            textLength="202"
-            lengthAdjust="spacingAndGlyphs"
-          >FaiD</text>
+      <defs>
+        {/* ? "D" ???? ???? ??? ????? ??? */}
+        <mask id={dClipMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
+          <rect width="661" height="213" fill="white" />
+          <path d={dSliceMaskPath} fill="black" />
+        </mask>
 
-          {/* A */}
-          <text
-            x="284"
-            y="144"
-            fill={colors.green}
-            fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="110"
-            fontWeight="700"
-            textLength="76"
-            lengthAdjust="spacingAndGlyphs"
-          >A</text>
-
-          {/* Tech */}
-          <text
-            x="374"
-            y="144"
-            fill={colors.green}
-            fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="110"
-            fontWeight="600"
-            letterSpacing="-2"
-            textLength="214"
-            lengthAdjust="spacingAndGlyphs"
-          >Tech</text>
-        </g>
-
+        {/* ? Animation */}
         <mask id={arrowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="90"
+            strokeWidth="140"
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeDasharray={animate ? "420" : undefined}
@@ -141,17 +143,49 @@ export default function FaidatechSystemMark({
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
         </mask>
+      </defs>
 
-        <g mask={`url(#${arrowMaskId})`}>
-          {/* ????? ???? ??? ?? ??? */}
-          <g fill="none" stroke={colors.cutout} strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
-            <path d={arrowBluePath} />
-            <path d={arrowGreenPath} />
+      <g className={animate ? "faidatech-logo-settle" : undefined}>
+        <g className={animate ? "faidatech-wordmark-enter" : undefined}>
+          {/* F a i (??????? ?? ???? F ????? a ?? i ??? ????) */}
+          <text
+            x="74"
+            y="144"
+            fill={colors.navy}
+            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontSize="108"
+            fontWeight="700"
+            letterSpacing="-2"
+          >Fai</text>
+
+          {/* D (???? ??? ??? ?????) */}
+          <g mask={`url(#${dClipMaskId})`}>
+            <text
+              x="217"
+              y="144"
+              fill={colors.navy}
+              fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+              fontSize="108"
+              fontWeight="700"
+            >D</text>
           </g>
 
-          {/* ???? ???? ?? ????? ???? */}
+          {/* Tech (?? ?? ???? ????) */}
+          <text
+            x="368"
+            y="144"
+            fill={colors.green}
+            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontSize="106"
+            fontWeight="600"
+            letterSpacing="-1.5"
+          >Tech</text>
+        </g>
+
+        {/* ???? ???? ?? ????? (+ A) ??? */}
+        <g mask={`url(#${arrowMaskId})`}>
+          <path d={arrowGreenWithAPath} fill={colors.arrowGreen} fillRule="evenodd" />
           <path d={arrowBluePath} fill={colors.arrowBlue} />
-          <path d={arrowGreenPath} fill={colors.arrowGreen} />
         </g>
       </g>
     </svg>
