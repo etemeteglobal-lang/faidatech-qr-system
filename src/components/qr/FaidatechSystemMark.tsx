@@ -23,7 +23,7 @@ export default function FaidatechSystemMark({
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // ??? ??? ???? ??? ???? ? D ?? ? A ???? ?? ?? ?????? ????
+  // ???? ???? ? D ?? ? A ???? ?? ??? ?? ????? ????
   const arrowSweepPath = "M135 156 C172 186 224 176 260 134 C288 100 309 60 332 10";
 
   // ???? ???? ??? (? D ?? ??? ???)
@@ -37,7 +37,7 @@ export default function FaidatechSystemMark({
     "C308 78 288 114 260 146 " +
     "C224 186 171 190 135 156 Z";
 
-  // ???? ????? ??? (? A ?? ????? ??? ?? ?? ????)
+  // ???? ????? ??? (? A ?? ??? ?? ???? ????)
   const arrowGreenPath =
     "M135 156 " +
     "C171 190 224 186 260 146 " +
@@ -100,7 +100,7 @@ export default function FaidatechSystemMark({
       </defs>
 
       <g>
-        {/* ??? ??? (Fai, ???? D, A, Tech) ???? ?? ????? */}
+        {/* ???: Fai, ???? D, A, Tech */}
         <g>
           <text
             x="74"
@@ -113,7 +113,7 @@ export default function FaidatechSystemMark({
           >Fai</text>
 
           <text
-            x="212"
+            x="204"
             y="144"
             fill={colors.navy}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -122,7 +122,7 @@ export default function FaidatechSystemMark({
           >D</text>
 
           <text
-            x="295"
+            x="306"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -131,7 +131,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="377"
+            x="388"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -141,7 +141,7 @@ export default function FaidatechSystemMark({
           >Tech</text>
         </g>
 
-        {/* ? D ?? ? A ??? ?? ??? ??? ??? ??? ?? ???? ???? */}
+        {/* ??? ?? ? D/A ???? ??? ?? ??? */}
         <g mask={`url(#${arrowRevealMaskId})`}>
           <g fill="none" stroke={colors.cutout} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBluePath} />
