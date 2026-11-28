@@ -23,33 +23,33 @@ export default function FaidatechSystemMark({
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // 1. ??? ??? ???? ??? ???? ?? ?? ???? ?????? ????? ???? (?? ??? ??????)
-  const arrowSweepPath = "M136 155 C172 187 224 177 260 134 C288 99 309 59 331 10";
+  // ??? ??? ???? ??? ???? ?? ?? ???? ?????? ????
+  const arrowSweepPath = "M134 156 C172 189 226 179 262 134 C290 98 310 58 332 8";
 
-  // 2. ???? ???? ???
+  // ???? ???? ???
   const arrowBluePath =
-    "M138 156 " +
-    "C172 182 216 174 248 134 " +
-    "C272 104 290 72 305 44 " +
-    "L276 44 " +
-    "L331 10 " +
-    "L324 44 " +
+    "M134 156 " +
+    "C170 183 216 175 248 134 " +
+    "C272 104 290 72 306 43 " +
+    "L276 43 " +
+    "L332 8 " +
+    "L325 43 " +
     "C308 78 288 114 260 146 " +
-    "C224 186 172 190 138 156 Z";
+    "C224 186 170 190 134 156 Z";
 
-  // 3. ???? ????? ???
+  // ???? ????? ???
   const arrowGreenPath =
-    "M138 156 " +
-    "C172 190 224 186 260 146 " +
-    "C288 114 308 78 324 44 " +
-    "L331 10 " +
-    "L352 68 " +
+    "M134 156 " +
+    "C170 190 224 186 260 146 " +
+    "C288 114 308 78 325 43 " +
+    "L332 8 " +
+    "L353 68 " +
     "L333 56 " +
     "C314 96 292 134 262 166 " +
-    "C226 198 174 196 138 156 Z";
+    "C226 198 172 196 134 156 Z";
 
-  // 4. ???? ?? ?? ???
-  const arrowHeadRightPath = "M331 10 L352 68 L333 56 L324 44 Z";
+  // ???? ?? ?? ???
+  const arrowHeadRightPath = "M332 8 L353 68 L333 56 L325 43 Z";
 
   return (
     <svg
@@ -82,7 +82,6 @@ export default function FaidatechSystemMark({
       `}</style> : null}
 
       <defs>
-        {/* ??? ???? ??? ???? ???? ????? ?????? ???? (strokeWidth ??? ???? ?? ??? ?????) */}
         <mask id={arrowRevealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
@@ -101,7 +100,7 @@ export default function FaidatechSystemMark({
       </defs>
 
       <g>
-        {/* ????? 1: ??? ??? ???? ?? ??? ??? ?? ??? (??? ???? ???? ???? ???) */}
+        {/* ??? ???: F, a, D ?? ?? ? i ???? ??? A ?? Tech */}
         <g>
           <text
             x="74"
@@ -111,7 +110,11 @@ export default function FaidatechSystemMark({
             fontSize="108"
             fontWeight="700"
             letterSpacing="-2"
-          >Fai</text>
+          >Fa</text>
+
+          {/* ? "i" ??? ??? ?? ??? ?? ??? (Circle dot) */}
+          <rect x="184" y="84" width="17" height="60" rx="1.5" fill={colors.navy} />
+          <circle cx="192.5" cy="65" r="9.5" fill={colors.navy} />
 
           <text
             x="216"
@@ -123,7 +126,7 @@ export default function FaidatechSystemMark({
           >D</text>
 
           <text
-            x="290"
+            x="293"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -132,7 +135,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="373"
+            x="375"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -142,16 +145,14 @@ export default function FaidatechSystemMark({
           >Tech</text>
         </g>
 
-        {/* ????? 2: ??? ???? ?? ? D ?? ? A ??? ?? ?? ??? ???? ????? ???? */}
+        {/* ??? ???? ? D ?? ? A ??? ?? ?? ??? ??? ????? ???? */}
         <g mask={`url(#${arrowRevealMaskId})`}>
-          {/* ?? ??? ??? (? D ??? ?? ? A ??? ?? ????? ???? ?????) */}
-          <g fill="none" stroke={colors.cutout} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="none" stroke={colors.cutout} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBluePath} />
             <path d={arrowGreenPath} />
             <path d={arrowHeadRightPath} />
           </g>
 
-          {/* ??? ???? ?? ????? ??? */}
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
           <path d={arrowHeadRightPath} fill={colors.arrowGreen} />
