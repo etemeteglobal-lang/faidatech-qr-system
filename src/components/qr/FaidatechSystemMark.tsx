@@ -61,33 +61,15 @@ export default function FaidatechSystemMark({
               transform: translateY(0px);
             }
           }
-          @keyframes faidatech-arrow-rise-opacity {
-            0% {
-              opacity: 0;
-            }
-            12% {
-              opacity: 1;
-            }
-            100% {
-              opacity: 1;
-            }
-          }
           .faidatech-rise-curtain {
             transform: translateY(220px);
-            animation: faidatech-arrow-rise-rect 2.4s cubic-bezier(0.16, 1, 0.3, 1) 120ms forwards;
+            animation: faidatech-arrow-rise-rect 2.8s cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
             will-change: transform;
-          }
-          .faidatech-arrow-overlay {
-            animation: faidatech-arrow-rise-opacity 2.4s ease-out 120ms both;
           }
           @media (prefers-reduced-motion: reduce) {
             .faidatech-rise-curtain {
               animation: none;
               transform: translateY(0px);
-            }
-            .faidatech-arrow-overlay {
-              animation: none;
-              opacity: 1;
             }
           }
         `}</style>
@@ -109,10 +91,7 @@ export default function FaidatechSystemMark({
         <path d={TRACED_GREEN_PATH} fill={colors.green} />
         <path d={TRACED_NAVY_PATH} fill={colors.navy} />
 
-        <g
-          clipPath={animate ? `url(#${arrowClipId})` : undefined}
-          className={animate ? "faidatech-arrow-overlay" : undefined}
-        >
+        <g clipPath={animate ? `url(#${arrowClipId})` : undefined}>
           <path d={GREEN_ARROW_ONLY_D} fill={colors.green} />
           <path d={NAVY_ARROW_ONLY_D} fill={colors.navy} />
         </g>

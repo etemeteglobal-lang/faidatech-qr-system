@@ -94,8 +94,8 @@ export default function SectorProfileExperience({ payload, shortCode, showcaseIt
 
     setEntryVisible(true);
     setEntryFading(false);
-    const fadeTimer = window.setTimeout(() => setEntryFading(true), 2250);
-    const hideTimer = window.setTimeout(() => setEntryVisible(false), 2750);
+    const fadeTimer = window.setTimeout(() => setEntryFading(true), 3020);
+    const hideTimer = window.setTimeout(() => setEntryVisible(false), 3500);
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
