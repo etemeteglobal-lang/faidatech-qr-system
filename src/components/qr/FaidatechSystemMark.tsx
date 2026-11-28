@@ -20,11 +20,11 @@ export default function FaidatechSystemMark({
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#143C64", green: "#3F7D4C", arrowBlue: "#143C64", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
-  const arrowSweepPath = "M152 162 C172 192 204 202 238 194 C274 184 298 134 323 76 C329 56 332 34 332 12";
-  const arrowBodyGreenPath = "M152 162 C175 196 212 206 248 196 C284 185 312 132 346 48 L323 76 C298 134 274 184 238 194 C204 202 172 192 152 162 Z";
-  const arrowBodyBluePath = "M152 162 C169 186 196 195 226 188 C258 178 282 132 309 78 L294 82 C272 128 250 168 220 179 C194 188 170 180 152 162 Z";
-  const arrowHeadGreenPath = "M332 12 L361 76 L340 62 L309 58 L325 53 Z";
-  const arrowHeadBluePath = "M332 12 L285 52 L309 58 L325 53 Z";
+  const arrowSweepPath = "M164 176 C192 192 226 184 256 154 C282 128 302 92 325 54 C329 42 332 28 332 14";
+  const arrowBodyGreenPath = "M164 176 C196 196 234 188 268 156 C296 128 320 90 347 45 L325 54 C302 92 282 128 256 154 C226 184 192 192 164 176 Z";
+  const arrowBodyBluePath = "M164 176 C188 186 216 176 242 148 C268 120 290 88 314 57 L299 61 C278 90 258 118 234 142 C210 166 186 174 164 176 Z";
+  const arrowHeadGreenPath = "M332 14 L359 75 L339 61 L309 58 L325 54 Z";
+  const arrowHeadBluePath = "M332 14 L286 53 L309 58 L325 54 Z";
 
   return (
     <svg
@@ -137,7 +137,7 @@ export default function FaidatechSystemMark({
         </mask>
 
         <g mask={`url(#${arrowMaskId})`}>
-          <g fill="none" stroke={colors.cutout} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="none" stroke={colors.cutout} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBodyGreenPath} />
             <path d={arrowBodyBluePath} />
             <path d={arrowHeadGreenPath} />
