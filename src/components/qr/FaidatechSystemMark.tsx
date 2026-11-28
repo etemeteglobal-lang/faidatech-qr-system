@@ -25,14 +25,14 @@ export default function FaidatechSystemMark({
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
   // ? Animation ???? ???? (? "a" ?? ???? ??? ??? ??)
-  const arrowSweepPath = "M138 158 C176 190 228 180 264 134 C290 100 310 60 331 12";
+  const arrowSweepPath = "M138 158 C176 190 228 180 264 134 C290 100 310 60 331 10";
 
   // ???? ???? ???
   const arrowBluePath =
     "M138 156 " +
     "C172 182 216 174 248 134 " +
     "C272 104 290 72 305 44 " +
-    "L279 44 " +
+    "L276 44 " +
     "L331 10 " +
     "L324 44 " +
     "C308 78 288 114 260 146 " +
@@ -83,7 +83,6 @@ export default function FaidatechSystemMark({
       `}</style> : null}
 
       <defs>
-        {/* ??? ?? ?? ??? ??????? ??? (???? ?? ??????? ??? ????) */}
         <mask id={arrowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
@@ -99,10 +98,9 @@ export default function FaidatechSystemMark({
           />
         </mask>
 
-        {/* ???? ?? ????? (???? ? D ?? ? A) ???? ?? ???? ????? */}
         <mask id={gapCutoutMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="white" />
-          <g fill="none" stroke="black" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <g fill="none" stroke="black" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round">
             <path d={arrowBluePath} />
             <path d={arrowGreenPath} />
           </g>
@@ -110,7 +108,6 @@ export default function FaidatechSystemMark({
       </defs>
 
       <g>
-        {/* ???? ?? ??????? ????? ??? ?????? ???? ??? ??? ?? ???? ?? ?????? */}
         <g mask={`url(#${gapCutoutMaskId})`}>
           <text
             x="74"
@@ -123,7 +120,7 @@ export default function FaidatechSystemMark({
           >Faid</text>
 
           <text
-            x="282"
+            x="273"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -132,7 +129,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="368"
+            x="365"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -142,7 +139,6 @@ export default function FaidatechSystemMark({
           >Tech</text>
         </g>
 
-        {/* ??? ?? ?? ?? ??? ???? */}
         <g mask={`url(#${arrowMaskId})`}>
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
