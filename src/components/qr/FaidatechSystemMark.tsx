@@ -21,35 +21,40 @@ export default function FaidatechSystemMark({
 
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
-    : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
+    : { navy: "#0C385E", green: "#3E7C4B", arrowBlue: "#0C385E", arrowGreen: "#3E7C4B", cutout: "#FFFFFF" };
 
-  // ??? ??? ???? ???? ?? ?????? ?? ?? ??? ?? ?? ?????? ????
-  const arrowSweepPath = "M135 156 C172 188 226 178 262 134 C290 98 310 58 332 10";
+  // ???? ????? ???? (??? ??? ?? ?? ?? ??? ?? ????)
+  const arrowSweepPath = "M138 164 C176 190 226 178 262 136 C290 102 310 64 332 12";
 
-  // ???? ???? ??? (D? ???? ??? ??????? ??? ??? ????? ???????)
+  // ???? ???? ??? (D? ????? ????? ?? ??? ?? ??????? ?? ?????)
   const arrowBluePath =
-    "M135 156 " +
-    "C172 182 218 174 250 134 " +
-    "C274 104 292 72 308 44 " +
-    "L278 44 " +
-    "L332 10 " +
-    "L325 44 " +
-    "C309 78 289 114 261 146 " +
-    "C225 186 172 190 135 156 Z";
+    "M138 164 " +
+    "C174 184 218 173 250 134 " +
+    "C275 104 293 72 310 42 " +
+    "L276 42 " +
+    "L332 12 " +
+    "L324 52 " +
+    "C307 84 287 116 259 146 " +
+    "C225 182 175 188 138 164 Z";
 
-  // ???? ????? ??? (? A ?? ???? ?????)
+  // ???? ????? ??? (?????? ?? ???? ?A ?? ???? ?????)
   const arrowGreenPath =
-    "M135 156 " +
-    "C172 190 225 186 261 146 " +
-    "C289 114 309 78 325 44 " +
-    "L332 10 " +
-    "L353 68 " +
-    "L334 56 " +
-    "C315 96 293 134 263 166 " +
-    "C227 198 173 196 135 156 Z";
+    "M138 164 " +
+    "C175 188 225 182 259 146 " +
+    "C287 116 307 84 324 52 " +
+    "L332 12 " +
+    "L354 68 " +
+    "L334 57 " +
+    "C315 95 293 131 263 161 " +
+    "C227 195 175 194 138 164 Z";
 
   // ???? ?? ?? ???
-  const arrowHeadRightPath = "M332 10 L353 68 L334 56 L325 44 Z";
+  const arrowHeadRightPath = "M332 12 L354 68 L334 57 L324 52 Z";
+
+  // ? D ?? ? A ???? ?? ?? ???? ????? ????
+  const letterCutoutPath =
+    "M244 142 C270 112 290 78 308 44 " +
+    "M264 158 C290 126 310 90 326 54";
 
   return (
     <svg
@@ -88,8 +93,8 @@ export default function FaidatechSystemMark({
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="88"
-            strokeLinecap="butt"
+            strokeWidth="76"
+            strokeLinecap="round"
             strokeLinejoin="round"
             pathLength="340"
             strokeDasharray={animate ? "340" : undefined}
@@ -103,10 +108,10 @@ export default function FaidatechSystemMark({
         {/* ??? ??? ???? ?? ????? */}
         <g>
           <text
-            x="74"
+            x="72"
             y="144"
             fill={colors.navy}
-            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
             fontSize="108"
             fontWeight="700"
             letterSpacing="-2"
@@ -116,39 +121,43 @@ export default function FaidatechSystemMark({
             x="212"
             y="144"
             fill={colors.navy}
-            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
             fontSize="110"
             fontWeight="700"
           >D</text>
 
           <text
-            x="295"
+            x="293"
             y="144"
             fill={colors.green}
-            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
             fontSize="108"
             fontWeight="700"
           >A</text>
 
           <text
-            x="377"
+            x="375"
             y="144"
             fill={colors.green}
-            fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
             fontSize="106"
             fontWeight="600"
             letterSpacing="-1.5"
           >Tech</text>
         </g>
 
-        {/* ??? ???? ? D ?? ? A ?? ???? ?? ??? ????? ???? */}
-        <g mask={`url(#${arrowRevealMaskId})`}>
-          <g fill="none" stroke={colors.cutout} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d={arrowBluePath} />
-            <path d={arrowGreenPath} />
-            <path d={arrowHeadRightPath} />
-          </g>
+        {/* ? D ?? ? A ?? ?? ???? ?? ???? */}
+        <path
+          d={letterCutoutPath}
+          fill="none"
+          stroke={colors.cutout}
+          strokeWidth="6.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
 
+        {/* ??? ???? ???? ??? */}
+        <g mask={`url(#${arrowRevealMaskId})`}>
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
           <path d={arrowHeadRightPath} fill={colors.arrowGreen} />
