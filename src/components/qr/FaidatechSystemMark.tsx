@@ -22,10 +22,20 @@ const NAVY_ARROW_ONLY_D =
   "m 190.61491,186.60127 c -9.24873,-1.78813 -21.68215,-6.68848 -28.5,-11.23263 -5.30602,-3.53652 -5.41251,-3.56357 -3.0193,-0.76722 1.36438,1.59422 0.0908,0.64858 -2.83025,-2.10142 -2.92102,-2.75 -6.73733,-6.78505 -8.4807,-8.96678 l -3.16975,-3.96678 5.5,4.14566 c 11.6628,8.79089 23.42978,13.0001 39,13.95081 23.57906,1.43974 43.29858,-6.87837 63.08171,-26.60919 14.83744,-14.79821 25.83499,-31.32608 37.63051,-56.553723 5.42777,-11.608616 15.29432,-38.377923 14.35842,-38.956343 -0.39634,-0.244956 -4.86338,-0.75811 -9.92674,-1.140343 -5.06336,-0.382233 -9.3658,-0.966847 -9.56097,-1.299142 -0.45009,-0.766305 48.34252,-39.529001 48.9518,-38.88917 0.14927,0.156749 -0.77277,3.659998 -2.04898,7.784998 -17.68758,57.17049 -18.86547,60.488191 -28.93496,81.500003 -14.52825,30.31582 -32.23271,54.11599 -50.05079,67.28347 -18.18748,13.44046 -42.3766,19.61173 -62,15.8178 z";
 
 // The first closed subpath of each traced mark is exactly its arrow-only path.
-// Leave it out of the static base so the clipped arrow layer is the only arrow.
+// Convert the following relative move to absolute coordinates when omitting it,
+// so every remaining traced letter stays in its original position.
 function staticWordmarkPath(path: string): string {
   const firstSubpathEnd = path.indexOf("z");
-  return firstSubpathEnd === -1 ? path : path.slice(firstSubpathEnd + 1).trim();
+  if (firstSubpathEnd === -1) return path;
+
+  const initialMove = path.match(/^m\s*(-?[\d.]+),(-?[\d.]+)/);
+  const remainingPath = path.slice(firstSubpathEnd + 1).trim();
+  const nextMove = remainingPath.match(/^m\s*(-?[\d.]+),(-?[\d.]+)/);
+  if (!initialMove || !nextMove) return path;
+
+  const absoluteX = (Number(initialMove[1]) + Number(nextMove[1])).toFixed(8);
+  const absoluteY = (Number(initialMove[2]) + Number(nextMove[2])).toFixed(8);
+  return `M ${absoluteX},${absoluteY} ${remainingPath.slice(nextMove[0].length).trim()}`;
 }
 
 export default function FaidatechSystemMark({
