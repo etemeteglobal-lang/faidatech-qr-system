@@ -21,33 +21,40 @@ export default function FaidatechSystemMark({
 
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
-    : { navy: "#0B375D", green: "#3E7D4B", arrowBlue: "#0B375D", arrowGreen: "#3E7D4B", cutout: "#FFFFFF" };
+    : { navy: "#0C385E", green: "#3E7C4B", arrowBlue: "#0C385E", arrowGreen: "#3E7C4B", cutout: "#FFFFFF" };
 
-  // ???? ????? ???? (??? ??? 134,160 ??? ?? ?? 332,8)
-  const arrowCenterline =
-    "M134 160 " +
-    "C173 195 228 183 265 137 " +
-    "C293 102 313 64 332 8";
+  // ???? ????? ???? (??? ??? ?? ?? ?? ??? ?? ????)
+  const arrowSweepPath = "M138 164 C176 190 226 178 262 136 C290 102 310 64 332 12";
 
-  // ???? ??? (50%) ??? - ???? (??? ??? ??? ??? ?? ?? 332,8)
-  const arrowLeftBluePath =
-    "M134 160 " +
-    "C170 191 224 180 262 135 " +
-    "C290 101 310 66 325 42 " +
-    "L274 42 " +
-    "L332 8 " +
-    "C313 64 293 102 265 137 " +
-    "C228 183 173 195 134 160 Z";
+  // ???? ???? ??? (D? ????? ????? ?? ??? ?? ??????? ?? ?????)
+  const arrowBluePath =
+    "M138 164 " +
+    "C174 184 218 173 250 134 " +
+    "C275 104 293 72 310 42 " +
+    "L276 42 " +
+    "L332 12 " +
+    "L324 52 " +
+    "C307 84 287 116 259 146 " +
+    "C225 182 175 188 138 164 Z";
 
-  // ???? ??? (50%) ??? - ????? (??????? ???? ??? ??? ?? ??? ???)
-  const arrowRightGreenPath =
-    "M134 160 " +
-    "C173 195 228 183 265 137 " +
-    "C293 102 313 64 332 8 " +
-    "L358 70 " +
-    "L335 57 " +
-    "C318 96 294 134 264 166 " +
-    "C226 202 172 198 134 160 Z";
+  // ???? ????? ??? (?????? ?? ???? ?A ?? ???? ?????)
+  const arrowGreenPath =
+    "M138 164 " +
+    "C175 188 225 182 259 146 " +
+    "C287 116 307 84 324 52 " +
+    "L332 12 " +
+    "L354 68 " +
+    "L334 57 " +
+    "C315 95 293 131 263 161 " +
+    "C227 195 175 194 138 164 Z";
+
+  // ???? ?? ?? ???
+  const arrowHeadRightPath = "M332 12 L354 68 L334 57 L324 52 Z";
+
+  // ? D ?? ? A ???? ?? ?? ???? ????? ????
+  const letterCutoutPath =
+    "M244 142 C270 112 290 78 308 44 " +
+    "M264 158 C290 126 310 90 326 54";
 
   return (
     <svg
@@ -64,11 +71,11 @@ export default function FaidatechSystemMark({
     >
       {animate ? <style>{`
         @keyframes faidatech-arrow-grow {
-          from { stroke-dashoffset: 360; }
+          from { stroke-dashoffset: 340; }
           to { stroke-dashoffset: 0; }
         }
         .faidatech-arrow-draw {
-          stroke-dasharray: 360;
+          stroke-dasharray: 340;
           animation: faidatech-arrow-grow 1.15s cubic-bezier(.25,.8,.25,1) 150ms both;
         }
         @media (prefers-reduced-motion: reduce) {
@@ -83,23 +90,78 @@ export default function FaidatechSystemMark({
         <mask id={arrowRevealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
-            d={arrowCenterline}
+            d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="98"
+            strokeWidth="76"
             strokeLinecap="round"
             strokeLinejoin="round"
-            pathLength="360"
-            strokeDasharray={animate ? "360" : undefined}
-            strokeDashoffset={animate ? "360" : "0"}
+            pathLength="340"
+            strokeDasharray={animate ? "340" : undefined}
+            strokeDashoffset={animate ? "340" : "0"}
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
         </mask>
       </defs>
 
-      <g mask={`url(#${arrowRevealMaskId})`}>
-        <path d={arrowRightGreenPath} fill={colors.arrowGreen} />
-        <path d={arrowLeftBluePath} fill={colors.arrowBlue} />
+      <g>
+        {/* ??? ??? ???? ?? ????? */}
+        <g>
+          <text
+            x="72"
+            y="144"
+            fill={colors.navy}
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
+            fontSize="108"
+            fontWeight="700"
+            letterSpacing="-2"
+          >Fai</text>
+
+          <text
+            x="212"
+            y="144"
+            fill={colors.navy}
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
+            fontSize="110"
+            fontWeight="700"
+          >D</text>
+
+          <text
+            x="293"
+            y="144"
+            fill={colors.green}
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
+            fontSize="108"
+            fontWeight="700"
+          >A</text>
+
+          <text
+            x="375"
+            y="144"
+            fill={colors.green}
+            fontFamily="'Montserrat', 'Century Gothic', 'Futura', Arial, sans-serif"
+            fontSize="106"
+            fontWeight="600"
+            letterSpacing="-1.5"
+          >Tech</text>
+        </g>
+
+        {/* ? D ?? ? A ?? ?? ???? ?? ???? */}
+        <path
+          d={letterCutoutPath}
+          fill="none"
+          stroke={colors.cutout}
+          strokeWidth="6.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* ??? ???? ???? ??? */}
+        <g mask={`url(#${arrowRevealMaskId})`}>
+          <path d={arrowBluePath} fill={colors.arrowBlue} />
+          <path d={arrowGreenPath} fill={colors.arrowGreen} />
+          <path d={arrowHeadRightPath} fill={colors.arrowGreen} />
+        </g>
       </g>
     </svg>
   );
