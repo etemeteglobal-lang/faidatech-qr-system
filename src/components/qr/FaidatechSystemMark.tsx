@@ -23,33 +23,33 @@ export default function FaidatechSystemMark({
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // ??? ??? ???? ? D ?? ? A ???? ???? ???? ?? ?? ??????? ????
-  const arrowSweepPath = "M138 156 C174 186 225 176 260 134 C287 100 307 60 329 10";
+  // ??? ? D ?? ???? ? A ??? ?????? ???? ?? ?? ??????? ????
+  const arrowSweepPath = "M162 174 C194 192 234 182 268 144 C294 114 312 76 330 14";
 
-  // ???? ???? ??? (? D ?? ??? ???)
+  // ???? ???? ??? (? D ?? ???? ?????? ??? ?? ?? ????)
   const arrowBluePath =
-    "M138 156 " +
-    "C172 182 215 174 246 134 " +
-    "C270 104 288 72 303 44 " +
-    "L274 44 " +
-    "L329 10 " +
-    "L322 44 " +
-    "C306 78 286 114 258 146 " +
-    "C223 186 172 190 138 156 Z";
+    "M162 174 " +
+    "C192 188 228 178 256 144 " +
+    "C278 118 294 86 308 56 " +
+    "L280 56 " +
+    "L330 14 " +
+    "L324 52 " +
+    "C310 86 292 120 266 152 " +
+    "C232 190 192 192 162 174 Z";
 
-  // ???? ????? ??? (? A ?? ????)
+  // ???? ????? ??? (? A ??/??? ?????? ??? ?????)
   const arrowGreenPath =
-    "M138 156 " +
-    "C172 190 223 186 258 146 " +
-    "C286 114 306 78 322 44 " +
-    "L329 10 " +
-    "L350 68 " +
-    "L331 56 " +
-    "C312 96 290 134 260 166 " +
-    "C225 198 173 196 138 156 Z";
+    "M162 174 " +
+    "C192 192 232 190 266 152 " +
+    "C292 120 310 86 324 52 " +
+    "L330 14 " +
+    "L353 72 " +
+    "L334 58 " +
+    "C316 98 296 134 268 166 " +
+    "C234 200 193 196 162 174 Z";
 
   // ???? ?? ?? ???
-  const arrowHeadRightPath = "M329 10 L350 68 L331 56 L322 44 Z";
+  const arrowHeadRightPath = "M330 14 L353 72 L334 58 L324 52 Z";
 
   return (
     <svg
@@ -71,7 +71,7 @@ export default function FaidatechSystemMark({
         }
         .faidatech-arrow-draw {
           stroke-dasharray: 100;
-          animation: faidatech-arrow-grow 1.15s cubic-bezier(.25,.8,.25,1) 150ms both;
+          animation: faidatech-arrow-grow 1.15s cubic-bezier(.25,.8,.25,1) 200ms both;
         }
         @media (prefers-reduced-motion: reduce) {
           .faidatech-arrow-draw {
@@ -88,7 +88,7 @@ export default function FaidatechSystemMark({
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="72"
+            strokeWidth="76"
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength="100"
