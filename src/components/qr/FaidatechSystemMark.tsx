@@ -17,17 +17,16 @@ export default function FaidatechSystemMark({
   animate = false,
 }: FaidatechSystemMarkProps) {
   const uid = useId().replace(/:/g, "");
-  const arrowMaskId = `faidatech-arrow-mask-${uid}`;
-  const gapCutoutMaskId = `faidatech-gap-cutout-${uid}`;
+  const arrowRevealMaskId = `faidatech-arrow-reveal-${uid}`;
 
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#103B66", green: "#3F7D4C", arrowBlue: "#103B66", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
 
-  // ???? ??? ??? ?? ?? ??? ?? ????? ??? ????? ???? ????
-  const arrowSweepPath = "M138 156 C174 188 226 178 262 134 C290 98 310 58 331 10";
+  // 1. ??? ??? ???? ??? ???? ?? ?? ???? ?????? ????? ???? (?? ??? ??????)
+  const arrowSweepPath = "M136 155 C172 187 224 177 260 134 C288 99 309 59 331 10";
 
-  // ???? ???? ???
+  // 2. ???? ???? ???
   const arrowBluePath =
     "M138 156 " +
     "C172 182 216 174 248 134 " +
@@ -38,7 +37,7 @@ export default function FaidatechSystemMark({
     "C308 78 288 114 260 146 " +
     "C224 186 172 190 138 156 Z";
 
-  // ????? ???? ???
+  // 3. ???? ????? ???
   const arrowGreenPath =
     "M138 156 " +
     "C172 190 224 186 260 146 " +
@@ -49,7 +48,7 @@ export default function FaidatechSystemMark({
     "C314 96 292 134 262 166 " +
     "C226 198 174 196 138 156 Z";
 
-  // ???? ?? ?? ???
+  // 4. ???? ?? ?? ???
   const arrowHeadRightPath = "M331 10 L352 68 L333 56 L324 44 Z";
 
   return (
@@ -66,13 +65,13 @@ export default function FaidatechSystemMark({
       focusable="false"
     >
       {animate ? <style>{`
-        @keyframes faidatech-arrow-sweep {
-          from { stroke-dashoffset: 1000; }
+        @keyframes faidatech-arrow-grow {
+          from { stroke-dashoffset: 340; }
           to { stroke-dashoffset: 0; }
         }
         .faidatech-arrow-draw {
-          stroke-dasharray: 1000;
-          animation: faidatech-arrow-sweep 1.2s cubic-bezier(.22,.78,.28,1) 120ms both;
+          stroke-dasharray: 340;
+          animation: faidatech-arrow-grow 1.15s cubic-bezier(.25,.8,.25,1) 150ms both;
         }
         @media (prefers-reduced-motion: reduce) {
           .faidatech-arrow-draw {
@@ -83,36 +82,27 @@ export default function FaidatechSystemMark({
       `}</style> : null}
 
       <defs>
-        {/* ? mask ??? ???? ???? ?????? stroke-dasharray ??? ????? ??? sweep */}
-        <mask id={arrowMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
+        {/* ??? ???? ??? ???? ???? ????? ?????? ???? (strokeWidth ??? ???? ?? ??? ?????) */}
+        <mask id={arrowRevealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="135"
-            strokeLinecap="round"
+            strokeWidth="84"
+            strokeLinecap="butt"
             strokeLinejoin="round"
-            pathLength="1000"
-            strokeDasharray={animate ? "1000" : undefined}
-            strokeDashoffset={animate ? "1000" : "0"}
+            pathLength="340"
+            strokeDasharray={animate ? "340" : undefined}
+            strokeDashoffset={animate ? "340" : "0"}
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
-        </mask>
-
-        {/* ???? ?? ????? ???? ?? ???? ????? */}
-        <mask id={gapCutoutMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
-          <rect width="661" height="213" fill="white" />
-          <g fill="none" stroke="black" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
-            <path d={arrowBluePath} />
-            <path d={arrowGreenPath} />
-          </g>
         </mask>
       </defs>
 
       <g>
-        {/* ???? ??????? ????? ??? ?????? D ??? ???? ????? ??????? */}
-        <g mask={`url(#${gapCutoutMaskId})`}>
+        {/* ????? 1: ??? ??? ???? ?? ??? ??? ?? ??? (??? ???? ???? ???? ???) */}
+        <g>
           <text
             x="74"
             y="144"
@@ -133,7 +123,7 @@ export default function FaidatechSystemMark({
           >D</text>
 
           <text
-            x="292"
+            x="290"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -142,7 +132,7 @@ export default function FaidatechSystemMark({
           >A</text>
 
           <text
-            x="375"
+            x="373"
             y="144"
             fill={colors.green}
             fontFamily="'Montserrat', 'Futura', 'Century Gothic', Arial, sans-serif"
@@ -152,8 +142,16 @@ export default function FaidatechSystemMark({
           >Tech</text>
         </g>
 
-        {/* ??? ?? ?? ???? ???? ??? ???? */}
-        <g mask={`url(#${arrowMaskId})`}>
+        {/* ????? 2: ??? ???? ?? ? D ?? ? A ??? ?? ?? ??? ???? ????? ???? */}
+        <g mask={`url(#${arrowRevealMaskId})`}>
+          {/* ?? ??? ??? (? D ??? ?? ? A ??? ?? ????? ???? ?????) */}
+          <g fill="none" stroke={colors.cutout} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+            <path d={arrowBluePath} />
+            <path d={arrowGreenPath} />
+            <path d={arrowHeadRightPath} />
+          </g>
+
+          {/* ??? ???? ?? ????? ??? */}
           <path d={arrowBluePath} fill={colors.arrowBlue} />
           <path d={arrowGreenPath} fill={colors.arrowGreen} />
           <path d={arrowHeadRightPath} fill={colors.arrowGreen} />
