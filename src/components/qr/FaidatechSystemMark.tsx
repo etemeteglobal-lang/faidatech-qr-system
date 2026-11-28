@@ -18,36 +18,36 @@ export default function FaidatechSystemMark({
 }: FaidatechSystemMarkProps) {
   const uid = useId().replace(/:/g, "");
   const arrowRevealMaskId = `faidatech-arrow-reveal-${uid}`;
-  const arrowSplitClipId = `faidatech-arrow-split-${uid}`;
 
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
     : { navy: "#0B375D", green: "#3E7D4B", arrowBlue: "#0B375D", arrowGreen: "#3E7D4B", cutout: "#FFFFFF" };
 
-  // ???? ????? ???? (??? ??? ??? ?? ?? ????)
-  const arrowCenterlinePath =
+  // ???? ????? ???? (??? ??? 134,160 ??? ?? ?? 332,8)
+  const arrowCenterline =
     "M134 160 " +
-    "C173 193 228 182 265 136 " +
-    "C293 101 313 63 332 8";
+    "C173 195 228 183 265 137 " +
+    "C293 102 313 64 332 8";
 
-  // ???? ????? ??? ??? (??? ???? ?? ??? ?? ????)
-  const arrowFullShapePath =
+  // ???? ??? (50%) ??? - ???? (??? ??? ??? ??? ?? ?? 332,8)
+  const arrowLeftBluePath =
     "M134 160 " +
-    "C172 194 228 184 266 138 " +
-    "C294 104 314 68 326 42 " +
+    "C171 193 226 182 264 136 " +
+    "C292 102 312 66 325 42 " +
     "L274 42 " +
     "L332 8 " +
+    "C313 64 293 102 265 137 " +
+    "C228 183 173 195 134 160 Z";
+
+  // ???? ??? (50%) ??? - ????? (??? ??? ??? ??? ?? ?? 332,8)
+  const arrowRightGreenPath =
+    "M134 160 " +
+    "C173 195 228 183 265 137 " +
+    "C293 102 313 64 332 8 " +
     "L358 70 " +
     "L335 57 " +
     "C318 96 294 134 264 166 " +
     "C226 202 172 198 134 160 Z";
-
-  // ???????? ???? ????? ????? (50%) ??? ???? clipPath
-  const arrowLeftHalfClipPath =
-    "M134 160 " +
-    "C173 193 228 182 265 136 " +
-    "C293 101 313 63 332 8 " +
-    "L250 0 L60 0 L60 220 L134 160 Z";
 
   return (
     <svg
@@ -83,7 +83,7 @@ export default function FaidatechSystemMark({
         <mask id={arrowRevealMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="661" height="213">
           <rect width="661" height="213" fill="black" />
           <path
-            d={arrowCenterlinePath}
+            d={arrowCenterline}
             fill="none"
             stroke="white"
             strokeWidth="98"
@@ -95,22 +95,11 @@ export default function FaidatechSystemMark({
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
         </mask>
-
-        <clipPath id={arrowSplitClipId}>
-          <path d={arrowLeftHalfClipPath} />
-        </clipPath>
       </defs>
 
       <g mask={`url(#${arrowRevealMaskId})`}>
-        {/* ??? (50%) ??? - ????? */}
-        <path d={arrowFullShapePath} fill={colors.arrowGreen} />
-
-        {/* ??? (50%) ??? - ???? (??????? ???? ????) */}
-        <path
-          d={arrowFullShapePath}
-          fill={colors.arrowBlue}
-          clipPath={`url(#${arrowSplitClipId})`}
-        />
+        <path d={arrowLeftBluePath} fill={colors.arrowBlue} />
+        <path d={arrowRightGreenPath} fill={colors.arrowGreen} />
       </g>
     </svg>
   );
