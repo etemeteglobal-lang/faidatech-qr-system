@@ -19,12 +19,16 @@ export default function FaidatechSystemMark({
   const arrowMaskId = `faidatech-arrow-mask-${useId().replace(/:/g, "")}`;
   const colors = theme === "dark"
     ? { navy: "#8CC7FF", green: "#8FD49A", arrowBlue: "#75B8F5", arrowGreen: "#83CF91", cutout: "#020617" }
-    : { navy: "#143C64", green: "#3F7D4C", arrowBlue: "#143C64", arrowGreen: "#3F7D4C", cutout: "#FFFFFF" };
-  const arrowSweepPath = "M164 176 C192 192 226 184 256 154 C282 128 302 92 325 54 C329 42 332 28 332 14";
-  const arrowBodyGreenPath = "M164 176 C196 196 234 188 268 156 C296 128 320 90 347 45 L325 54 C302 92 282 128 256 154 C226 184 192 192 164 176 Z";
-  const arrowBodyBluePath = "M164 176 C188 186 216 176 242 148 C268 120 290 88 314 57 L299 61 C278 90 258 118 234 142 C210 166 186 174 164 176 Z";
-  const arrowHeadGreenPath = "M332 14 L359 75 L339 61 L309 58 L325 54 Z";
-  const arrowHeadBluePath = "M332 14 L286 53 L309 58 L325 54 Z";
+    : { navy: "#133E68", green: "#3E7B4B", arrowBlue: "#133E68", arrowGreen: "#3E7B4B", cutout: "#FFFFFF" };
+
+  // ? Animation ???? ????
+  const arrowSweepPath = "M154 166 C188 188 228 176 260 138 C288 104 310 66 333 24";
+
+  // ??? ?? ??? ???? ???? ??? (???? ??? ?? ??)
+  const arrowBluePath = "M154 166 C182 180 212 170 238 140 C264 110 286 78 308 46 L284 44 L334 12 L333 26 C312 64 290 102 262 136 C230 174 188 186 154 166 Z";
+
+  // ??? ?? ??? ????? ???? ??? (???? ??? ?? ??)
+  const arrowGreenPath = "M154 166 C190 192 234 182 270 144 C298 114 322 78 345 43 L362 56 L334 12 L333 26 C312 64 290 102 262 136 C230 174 188 186 154 166 Z";
 
   return (
     <svg
@@ -46,7 +50,7 @@ export default function FaidatechSystemMark({
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         @keyframes faidatech-arrow-sweep {
-          from { stroke-dashoffset: 400; }
+          from { stroke-dashoffset: 420; }
           to { stroke-dashoffset: 0; }
         }
         @keyframes faidatech-logo-settle {
@@ -65,7 +69,7 @@ export default function FaidatechSystemMark({
           animation: faidatech-wordmark-enter 460ms cubic-bezier(.2,.75,.25,1) both;
         }
         .faidatech-arrow-draw {
-          stroke-dasharray: 400;
+          stroke-dasharray: 420;
           animation: faidatech-arrow-sweep 1.1s cubic-bezier(.2,.75,.25,1) 460ms both;
         }
         @media (prefers-reduced-motion: reduce) {
@@ -84,39 +88,41 @@ export default function FaidatechSystemMark({
 
       <g className={animate ? "faidatech-logo-settle" : undefined}>
         <g className={animate ? "faidatech-wordmark-enter" : undefined}>
+          {/* FaiD */}
           <text
-            x="75"
-            y="145"
+            x="72"
+            y="144"
             fill={colors.navy}
             fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="112"
-            fontWeight="600"
-            letterSpacing="-3"
-            textLength="203"
+            fontSize="110"
+            fontWeight="700"
+            letterSpacing="-2.5"
+            textLength="202"
             lengthAdjust="spacingAndGlyphs"
           >FaiD</text>
 
+          {/* A - ???? ?? ????? ?????? ??? ?? ?? ???? */}
           <text
-            x="278"
-            y="145"
+            x="284"
+            y="144"
             fill={colors.green}
             fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="112"
-            fontWeight="600"
-            letterSpacing="-2"
-            textLength="77"
+            fontSize="110"
+            fontWeight="700"
+            textLength="76"
             lengthAdjust="spacingAndGlyphs"
           >A</text>
 
+          {/* Tech */}
           <text
-            x="369"
-            y="145"
+            x="374"
+            y="144"
             fill={colors.green}
             fontFamily="Arial, Helvetica, sans-serif"
-            fontSize="112"
+            fontSize="110"
             fontWeight="600"
-            letterSpacing="-3"
-            textLength="216"
+            letterSpacing="-2"
+            textLength="214"
             lengthAdjust="spacingAndGlyphs"
           >Tech</text>
         </g>
@@ -127,26 +133,25 @@ export default function FaidatechSystemMark({
             d={arrowSweepPath}
             fill="none"
             stroke="white"
-            strokeWidth="88"
+            strokeWidth="96"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray={animate ? "400" : undefined}
-            strokeDashoffset={animate ? "400" : "0"}
+            strokeDasharray={animate ? "420" : undefined}
+            strokeDashoffset={animate ? "420" : "0"}
             className={animate ? "faidatech-arrow-draw" : undefined}
           />
         </mask>
 
         <g mask={`url(#${arrowMaskId})`}>
-          <g fill="none" stroke={colors.cutout} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d={arrowBodyGreenPath} />
-            <path d={arrowBodyBluePath} />
-            <path d={arrowHeadGreenPath} />
-            <path d={arrowHeadBluePath} />
+          {/* ????? ???? ?? ??? (Outer Cutout Only) */}
+          <g fill="none" stroke={colors.cutout} strokeWidth="7" strokeLinejoin="round" strokeLinecap="round">
+            <path d={arrowBluePath} />
+            <path d={arrowGreenPath} />
           </g>
-          <path d={arrowBodyGreenPath} fill={colors.arrowGreen} />
-          <path d={arrowBodyBluePath} fill={colors.arrowBlue} />
-          <path d={arrowHeadGreenPath} fill={colors.arrowGreen} />
-          <path d={arrowHeadBluePath} fill={colors.arrowBlue} />
+
+          {/* ???? ???? ???? (?? ??? ?????) */}
+          <path d={arrowBluePath} fill={colors.arrowBlue} />
+          <path d={arrowGreenPath} fill={colors.arrowGreen} />
         </g>
       </g>
     </svg>
