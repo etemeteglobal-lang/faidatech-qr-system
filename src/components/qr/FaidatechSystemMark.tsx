@@ -106,10 +106,11 @@ export default function FaidatechSystemMark({
 
       <g transform="translate(-5.2872995,-1.057462)">
         <path d={staticWordmarkPath(TRACED_GREEN_PATH)} fill={colors.green} />
-        <path d={staticWordmarkPath(TRACED_NAVY_PATH)} fill={colors.navy} />
-
         <g clipPath={animate ? `url(#${arrowClipId})` : undefined}>
           <path d={GREEN_ARROW_ONLY_D} fill={colors.green} />
+        </g>
+        <path d={staticWordmarkPath(TRACED_NAVY_PATH)} fill={colors.navy} />
+        <g clipPath={animate ? `url(#${arrowClipId})` : undefined}>
           <path d={NAVY_ARROW_ONLY_D} fill={colors.navy} />
         </g>
       </g>
