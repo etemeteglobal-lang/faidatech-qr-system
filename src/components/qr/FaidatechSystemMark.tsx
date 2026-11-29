@@ -111,7 +111,6 @@ export default function FaidatechSystemMark({
             fill="white"
             className={animate ? "faidatech-rise-curtain" : undefined}
           />
-          <rect x="289" y="76" width="84" height="83" rx="7" fill="black" />
         </mask>
         <clipPath id={capitalAClipId} clipPathUnits="userSpaceOnUse">
           <path d="M 298 67 H 365 V 156 H 298 Z M 338 67 H 363 V 80 H 338 Z" clipRule="evenodd" />
