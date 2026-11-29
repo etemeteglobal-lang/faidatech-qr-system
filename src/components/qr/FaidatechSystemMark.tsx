@@ -81,15 +81,15 @@ export default function FaidatechSystemMark({
         <style>{`
           @keyframes faidatech-arrow-rise-rect {
             0% {
-              transform: translateY(220px);
+              transform: translateY(194.95px);
             }
             100% {
               transform: translateY(0px);
             }
           }
           .faidatech-rise-curtain {
-            transform: translateY(220px);
-            animation: faidatech-arrow-rise-rect 2.8s cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+            transform: translateY(194.95px);
+            animation: faidatech-arrow-rise-rect 2.8s cubic-bezier(0.42, 0, 0.58, 1) 0ms forwards;
             will-change: transform;
           }
           @media (prefers-reduced-motion: reduce) {
