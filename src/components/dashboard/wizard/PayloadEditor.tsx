@@ -283,9 +283,17 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
   if (purpose === "LOCAL_PAYMENTS") {
     return (
       <div className="space-y-5">
-        <SectionTitle title="Local checkout destination" note="Create a direct dynamic short link to a Telebirr or other hosted checkout URL." />
-        <TextField label="Payment / checkout URL" value={form.paymentUrl} onChange={(value) => setFormAction({ ...form, paymentUrl: value })} placeholder="https://…" type="url" required />
-        <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-4 text-sm leading-6 text-teal-950"><strong>{t("field.paymentHandling")}</strong> {t("field.paymentHandlingNote")}</div>
+        <SectionTitle title="External destination" note="Create a direct QR link to an external website, checkout, or other HTTP(S) destination. The QR title above is its visitor-facing label." />
+        <TextField label="Destination URL" value={form.paymentUrl} onChange={(value) => setFormAction({ ...form, paymentUrl: value })} placeholder="https://example.com" type="url" required />
+        <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-4">
+          <h3 className="text-sm font-semibold text-slate-900">QR appearance</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-600">Logo upload and QR ink/accent colors are available above. Choose how the logo is placed and tune the QR background and eye color here.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs font-semibold text-slate-700"><span>Logo placement</span><select value={form.profile.qrLogoPlacement} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrLogoPlacement: event.target.value as typeof form.profile.qrLogoPlacement } })} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"><option value="none">No logo</option><option value="center">Center</option><option value="above">Above QR</option></select></label>
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><input type="color" aria-label="QR background color" value={form.profile.qrPageBackground} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrPageBackground: event.target.value.toUpperCase() } })} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /><span>Background <span className="block font-mono text-[10px] text-slate-500">{form.profile.qrPageBackground}</span></span></label>
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><input type="color" aria-label="QR eye color" value={form.profile.qrEyeColor} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrEyeColor: event.target.value.toUpperCase() } })} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /><span>Eyes / frame <span className="block font-mono text-[10px] text-slate-500">{form.profile.qrEyeColor}</span></span></label>
+          </div>
+        </div>
       </div>
     );
   }

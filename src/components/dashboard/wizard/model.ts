@@ -383,6 +383,13 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
   } else if (destinationType === "URL") {
     form.purpose = "LOCAL_PAYMENTS";
     form.paymentUrl = stringAt(payload, "url");
+    const qrLogoPlacement = stringAt(payload, "qrLogoPlacement");
+    form.profile = {
+      ...form.profile,
+      qrPageBackground: stringAt(payload, "qrPageBackground") || form.profile.qrPageBackground,
+      qrEyeColor: stringAt(payload, "qrEyeColor") || form.profile.qrEyeColor,
+      qrLogoPlacement: (qrLogoPlacement === "none" || qrLogoPlacement === "center" || qrLogoPlacement === "above" ? qrLogoPlacement : form.profile.qrLogoPlacement),
+    };
   }
 
   return form;
@@ -710,5 +717,11 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
     });
   }
 
-  return withBranding({ url: form.paymentUrl.trim() });
+  return withBranding({
+    url: form.paymentUrl.trim(),
+    quickLink: true,
+    qrPageBackground: form.profile.qrPageBackground,
+    qrEyeColor: form.profile.qrEyeColor,
+    qrLogoPlacement: form.profile.qrLogoPlacement,
+  });
 }

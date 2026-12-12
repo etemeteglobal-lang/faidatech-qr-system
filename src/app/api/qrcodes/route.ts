@@ -152,11 +152,13 @@ export async function POST(request: NextRequest): Promise<Response> {
       const redirectUrl = getPublicQrUrl(shortCode);
       const rawPayload = payload as Record<string, unknown>;
       const profileBranding = rawPayload.branding && typeof rawPayload.branding === "object" ? rawPayload.branding as Record<string, unknown> : {};
-      const profileLogoUrl = input.destinationType === "SECTOR_PROFILE" && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
-      const profileLogoPlacement = input.destinationType === "SECTOR_PROFILE" && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
+      const profileStyle = input.destinationType === "SECTOR_PROFILE";
+      const quickLinkStyle = input.destinationType === "URL" && rawPayload.quickLink === true;
+      const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
+      const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
       const profileQrDots = input.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
       const profileQrFrame = input.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
-      const profileQrEyeColor = input.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
+      const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
       const qrImageDataUrl = await generateQrImageDataUrl(shortCode, readBrandIdentity(payload)?.qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor);
 
       try {

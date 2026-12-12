@@ -10,6 +10,7 @@ import { parseDestinationPayload } from "@/lib/qr/payload-schemas";
 import { scheduleQrScan } from "@/lib/qr/scan-logging";
 import { SHORT_CODE_PATTERN } from "@/lib/qr/short-code";
 import { shouldHidePublicPromoFooter } from "@/lib/billing/public-footer";
+import QuickLinkRedirectTransition from "@/components/qr/QuickLinkRedirectTransition";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,7 +62,10 @@ export default async function PublicQrPage({ params }: PageProps) {
   const requestHeaders = await headers();
   scheduleQrScan(qrCode, new Headers(requestHeaders));
 
-  if (qrCode.destinationType === "URL" && "url" in payload) redirect(payload.url);
+  if (qrCode.destinationType === "URL" && "url" in payload) {
+    if (payload.quickLink === true) return <QuickLinkRedirectTransition destination={payload.url} title={qrCode.title} />;
+    redirect(payload.url);
+  }
   if (qrCode.destinationType === "PDF" && "fileUrl" in payload) redirect(payload.fileUrl);
 
   const hidePromotionalFooter = await shouldHidePublicPromoFooter(qrCode.organizationId);

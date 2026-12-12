@@ -7,6 +7,7 @@ type FaidatechSystemMarkProps = {
   className?: string;
   title?: string;
   animate?: boolean;
+  animationDurationMs?: number;
 };
 
 const TRACED_GREEN_PATH =
@@ -51,6 +52,7 @@ export default function FaidatechSystemMark({
   className,
   title,
   animate = true,
+  animationDurationMs = 2800,
 }: FaidatechSystemMarkProps) {
   const uid = useId().replace(/:/g, "");
   const arrowRevealMaskId = `faidatech-arrow-reveal-${uid}`;
@@ -89,7 +91,7 @@ export default function FaidatechSystemMark({
           }
           .faidatech-rise-curtain {
             transform: translateY(194.95px);
-            animation: faidatech-arrow-rise-rect 2.8s cubic-bezier(0.42, 0, 0.58, 1) 0ms forwards;
+            animation: faidatech-arrow-rise-rect ${Math.max(1, animationDurationMs)}ms cubic-bezier(0.42, 0, 0.58, 1) 0ms forwards;
             will-change: transform;
           }
           @media (prefers-reduced-motion: reduce) {

@@ -205,8 +205,8 @@ export const sectorProfilePayloadSchema = z.object({
     reviews: z.boolean().default(true),
     contact: z.boolean().default(true),
   }).default({ projects: true, credentials: true, social: true, reviews: true, contact: true }),
-  qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFFFFF"),
-  qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye and frame color must have at least 4.5:1 contrast against white.").default("#0F172A"),
+  qrPageBackground: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FFFFFF"),
+  qrEyeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).refine(isQrForegroundContrastSafe, "QR eye and frame color must have at least 4.5:1 contrast against white.").default("#0F172A"),
   qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).default("rounded"),
   qrDots: z.enum(["square", "round", "circle", "diamond", "heart", "line"]).default("square"),
   qrLogoPlacement: z.enum(["none", "center", "above"]).default("center"),
@@ -237,6 +237,10 @@ export const landingPagePayloadSchema = z
 
 export const urlPayloadSchema = z.object({
   url: webUrl,
+  quickLink: z.literal(true).optional(),
+  qrPageBackground: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  qrEyeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
+  qrLogoPlacement: z.enum(["none", "center", "above"]).optional(),
   description: optionalText(5000),
   localizedContent: localizedContentSchema,
   branding: brandIdentitySchema.optional(),
