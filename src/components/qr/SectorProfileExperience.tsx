@@ -63,6 +63,7 @@ export default function SectorProfileExperience({ payload, shortCode, showcaseIt
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [credentialPreview, setCredentialPreview] = useState<{ title: string; url: string } | null>(null);
+  const [localShowcaseItem, setLocalShowcaseItem] = useState<ShowcaseCardItem | null>(null);
   const [entryVisible, setEntryVisible] = useState(() => !previewMode && !showcaseItemId);
   const [entryFading, setEntryFading] = useState(false);
   const [visitorTheme, setVisitorTheme] = useState<"light" | "dark">("light");
@@ -179,6 +180,33 @@ export default function SectorProfileExperience({ payload, shortCode, showcaseIt
   const showcaseItems = payload.showcaseMode === "PROJECT_PROCESS" ? projectShowcaseItems : catalogShowcaseItems;
   const showcaseTitle = showcaseLabels.sectionTitle;
 
+  function openShowcaseItem(item: ShowcaseCardItem) {
+    if (!item.detailHref) return;
+    const parentId = parentIdForShowcaseItem(item);
+    const parentHref = `/r/${encodeURIComponent(shortCode)}?showcaseParent=${encodeURIComponent(parentId)}#showcase`;
+    window.history.replaceState(null, "", parentHref);
+    window.history.pushState({ faidatechShowcaseItemId: item.id }, "", item.detailHref);
+    setLocalShowcaseItem(item);
+  }
+
+  useEffect(() => {
+    const restoreShowcaseFromHistory = (event: PopStateEvent) => {
+      const itemId = typeof event.state?.faidatechShowcaseItemId === "string" ? event.state.faidatechShowcaseItemId : null;
+      setLocalShowcaseItem(itemId ? findShowcaseItem(showcaseItems, itemId) : null);
+    };
+    window.addEventListener("popstate", restoreShowcaseFromHistory);
+    return () => window.removeEventListener("popstate", restoreShowcaseFromHistory);
+  }, [showcaseItems]);
+
+  if (localShowcaseItem && !showcaseItemId) {
+    const parentId = parentIdForShowcaseItem(localShowcaseItem);
+    return <ShowcaseDetailView
+      item={localShowcaseItem}
+      backHref={`/r/${encodeURIComponent(shortCode)}?showcaseParent=${encodeURIComponent(parentId)}#showcase`}
+      onBack={() => window.history.back()}
+    />;
+  }
+
   if (showcaseItemId) {
     const detailItem = findShowcaseItem(showcaseItems, showcaseItemId);
     if (!detailItem) return null;
@@ -231,7 +259,7 @@ export default function SectorProfileExperience({ payload, shortCode, showcaseIt
         {websiteTarget ? <a href={websiteTarget} target="_blank" rel="noreferrer" className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm font-bold text-violet-950 transition hover:-translate-y-0.5 hover:shadow">↗ {t("profile.websiteAction")}<span className="mt-1 block break-all font-medium text-slate-600">{websiteTarget}</span></a> : null}
         {mapTarget ? <a href={mapTarget} target="_blank" rel="noreferrer" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-950 transition hover:-translate-y-0.5 hover:shadow">⌖ {t("profile.directionsAction")}<span className="mt-1 block font-medium text-slate-600">{payload.address || t("profile.openMap")}</span></a> : null}
       </section> : null}
-      {payload.sectionVisibility.projects && showcaseItems.length ? <section id="showcase" data-visitor-section data-visitor-label={showcaseTitle} aria-label={showcaseTitle}><h2 className="text-lg font-semibold text-faida-navy">{showcaseTitle}</h2><ShowcaseTicker items={showcaseItems} ariaLabel={showcaseTitle} className="-mx-5 mt-3 sm:-mx-8" /></section> : null}
+      {payload.sectionVisibility.projects && showcaseItems.length ? <section id="showcase" data-visitor-section data-visitor-label={showcaseTitle} aria-label={showcaseTitle}><h2 className="text-lg font-semibold text-faida-navy">{showcaseTitle}</h2><ShowcaseTicker items={showcaseItems} ariaLabel={showcaseTitle} className="-mx-5 mt-3 sm:-mx-8" onOpenDetail={openShowcaseItem} /></section> : null}
       {payload.sectionVisibility.credentials && payload.credentials.length ? <section id="credentials" data-visitor-section data-visitor-label={t("profile.credentialsTitle")}>
         <h2 className="text-lg font-semibold text-faida-navy">{t("profile.credentialsTitle")}</h2>
         <div className="mt-3 grid gap-4">{payload.credentials.map((credential) => {

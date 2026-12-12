@@ -4,8 +4,6 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type Poi
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-const SHOWCASE_RETURN_PATH_KEY = "faidatech:showcase-return-path";
-
 export type ShowcaseCardItem = {
   id: string;
   title: string;
@@ -59,9 +57,10 @@ type ShowcaseRailProps = {
   ariaLabel: string;
   className?: string;
   child?: boolean;
+  onOpenDetail?: (item: ShowcaseCardItem) => void;
 };
 
-function ShowcaseRail({ items, ariaLabel, className = "", child = false }: ShowcaseRailProps) {
+function ShowcaseRail({ items, ariaLabel, className = "", child = false, onOpenDetail }: ShowcaseRailProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const sequenceRef = useRef<HTMLDivElement>(null);
   const sequenceWidthRef = useRef(0);
@@ -231,12 +230,13 @@ function ShowcaseRail({ items, ariaLabel, className = "", child = false }: Showc
         item={item}
         decorative={copyIndex > 0}
         child={child}
+        onOpenDetail={onOpenDetail}
       />)}</div>) }
     </div>
   </div>;
 }
 
-function ShowcaseCard({ item, decorative, child }: { item: ShowcaseCardItem; decorative: boolean; child: boolean }) {
+function ShowcaseCard({ item, decorative, child, onOpenDetail }: { item: ShowcaseCardItem; decorative: boolean; child: boolean; onOpenDetail?: (item: ShowcaseCardItem) => void }) {
   if (child) {
     const content = <>
       {item.imageUrl
@@ -251,8 +251,9 @@ function ShowcaseCard({ item, decorative, child }: { item: ShowcaseCardItem; dec
       </span>
     </>;
     return item.detailHref ? <Link href={item.detailHref} onClick={(event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      window.sessionStorage.setItem(SHOWCASE_RETURN_PATH_KEY, `${window.location.pathname}${window.location.search}${window.location.hash}`);
+      if (!onOpenDetail || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      onOpenDetail(item);
     }} className="profile-showcase-child-card" tabIndex={decorative ? -1 : undefined} aria-label={`View details for ${item.title}`} draggable={false}>{content}</Link> : <article className="profile-showcase-child-card">{content}</article>;
   }
 
@@ -277,25 +278,17 @@ function ShowcaseCard({ item, decorative, child }: { item: ShowcaseCardItem; dec
       >{item.linkLabel ?? "View details"}<span aria-hidden="true">↗</span></a> : null}
       {item.children?.length ? <div className="profile-showcase-children">
         <p className="profile-showcase-children-title">{item.childrenLabel ?? "Details"}</p>
-        <ShowcaseRail items={item.children} ariaLabel={`${item.title} ${item.childrenLabel ?? "details"}`} child />
+        <ShowcaseRail items={item.children} ariaLabel={`${item.title} ${item.childrenLabel ?? "details"}`} child onOpenDetail={onOpenDetail} />
       </div> : null}
     </div>
   </article>;
 }
 
-export function ShowcaseDetailView({ item, backHref, backLabel = "Back to showcase" }: { item: ShowcaseCardItem; backHref: string; backLabel?: string }) {
+export function ShowcaseDetailView({ item, backHref, backLabel = "Back to showcase", onBack }: { item: ShowcaseCardItem; backHref: string; backLabel?: string; onBack?: () => void }) {
   const router = useRouter();
   function handleBack(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
-    let canRestorePreviousProfile = false;
-    try {
-      const returnPath = window.sessionStorage.getItem(SHOWCASE_RETURN_PATH_KEY);
-      canRestorePreviousProfile = Boolean(returnPath && new URL(returnPath, window.location.origin).pathname === new URL(backHref, window.location.origin).pathname);
-      if (canRestorePreviousProfile) window.sessionStorage.removeItem(SHOWCASE_RETURN_PATH_KEY);
-    } catch {
-      // Fall back to the explicit profile destination if session history is unavailable.
-    }
-    if (canRestorePreviousProfile) router.back();
+    if (onBack) onBack();
     else router.replace(backHref);
   }
 
@@ -326,7 +319,7 @@ export function ShowcaseDetailView({ item, backHref, backLabel = "Back to showca
   </article>;
 }
 
-export default function ShowcaseTicker({ items, ariaLabel = "Showcase", className = "" }: { items: ShowcaseCardItem[]; ariaLabel?: string; className?: string }) {
+export default function ShowcaseTicker({ items, ariaLabel = "Showcase", className = "", onOpenDetail }: { items: ShowcaseCardItem[]; ariaLabel?: string; className?: string; onOpenDetail?: (item: ShowcaseCardItem) => void }) {
   const [activeIndex, setActiveIndex] = useState(0);
   useEffect(() => {
     const parentId = new URLSearchParams(window.location.search).get("showcaseParent");
@@ -337,7 +330,7 @@ export default function ShowcaseTicker({ items, ariaLabel = "Showcase", classNam
   const activeItem = items[activeIndex] ?? items[0];
   return <>
     <section className={`profile-showcase-parent-stage ${className}`.trim()} aria-label={ariaLabel}>
-      <ShowcaseCard item={activeItem} decorative={false} child={false} />
+      <ShowcaseCard item={activeItem} decorative={false} child={false} onOpenDetail={onOpenDetail} />
       {items.length > 1 ? <nav className="profile-showcase-parent-navigation" aria-label={`${ariaLabel} navigation`}>
         <button type="button" onClick={() => setActiveIndex((current) => (current - 1 + items.length) % items.length)} aria-label={`Previous ${ariaLabel.toLowerCase()} item`} className="profile-showcase-parent-control">‹</button>
         <span aria-live="polite" className="profile-showcase-parent-indicator">{activeIndex + 1} / {items.length}</span>
