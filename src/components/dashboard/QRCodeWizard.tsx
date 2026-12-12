@@ -34,6 +34,22 @@ const purposeCards: { id: WizardPurpose; titleKey: "purpose.profile" | "purpose.
   { id: "LOCAL_PAYMENTS", titleKey: "purpose.payments", summaryKey: "wizard.purposePaymentsSummary", mark: "↗" },
 ];
 
+const purposeSelectionCards: { id: WizardPurpose; title: string; summary: string; mark: string; variant: "link" | "vcard" | "business" | "tourism" | "profile"; badge?: string }[] = [
+  { id: "LOCAL_PAYMENTS", title: "Quick Link / External URL", summary: "Send visitors directly to an external destination.", mark: "↗", variant: "link" },
+  { id: "VCARD", title: "Simple vCard", summary: "Share contact details in a clean digital card.", mark: "VC", variant: "vcard" },
+  { id: "MENU", title: "Focused Business / Menu", summary: "Present a focused menu and its key offerings.", mark: "MENU", variant: "business" },
+  { id: "TOURISM_AUDIO", title: "Tourism & Heritage Guide", summary: "Guide visitors through places, stories, and media.", mark: "MAP", variant: "tourism" },
+  { id: "SECTOR_PROFILE", title: "Full Sector Profile", summary: "Build a complete public profile with showcase sections.", mark: "01", variant: "profile", badge: "FLAGSHIP" },
+];
+
+const purposeSelectionStyles = {
+  link: { card: "rounded-xl border-slate-200 bg-gradient-to-br from-slate-50 to-cyan-50/50 hover:border-cyan-300", active: "border-cyan-500 ring-2 ring-cyan-100", mark: "rounded-lg bg-cyan-100 text-cyan-900", check: "border-cyan-600 bg-cyan-600 text-white", title: "text-faida-navy", summary: "text-faida-slate" },
+  vcard: { card: "rounded-[1.5rem] border-emerald-200 bg-gradient-to-br from-white to-emerald-50/70 hover:border-teal-400", active: "border-teal-500 ring-2 ring-emerald-100", mark: "rounded-2xl bg-emerald-700 text-white", check: "border-emerald-700 bg-emerald-700 text-white", title: "text-faida-navy", summary: "text-faida-slate" },
+  business: { card: "rounded-2xl border-amber-200 bg-amber-50/40 hover:border-amber-400", active: "border-amber-500 ring-2 ring-amber-100", mark: "rounded-lg bg-amber-400 text-amber-950", check: "border-amber-600 bg-amber-500 text-amber-950", title: "text-faida-navy", summary: "text-faida-slate" },
+  tourism: { card: "rounded-[24px_14px_24px_14px] border-teal-200 bg-gradient-to-br from-teal-50/80 via-white to-indigo-50/70 hover:border-teal-500", active: "border-teal-700 ring-2 ring-indigo-100", mark: "rounded-[14px_8px_14px_8px] bg-teal-800 text-teal-50", check: "border-teal-800 bg-teal-800 text-white", title: "text-faida-navy", summary: "text-faida-slate" },
+  profile: { card: "rounded-[1.65rem] border-amber-400/70 bg-gradient-to-br from-faida-navy via-slate-900 to-teal-950 shadow-md hover:border-amber-300", active: "border-amber-300 ring-2 ring-amber-300/40 shadow-lg", mark: "rounded-xl border border-amber-300/40 bg-amber-300/15 text-amber-200", check: "border-amber-300 bg-amber-300 text-faida-navy", title: "text-white", summary: "text-slate-200" },
+} as const;
+
 function formatPreviewEtb(value: string, locale: string): string {
   const amount = Number(value);
   if (!value || !Number.isFinite(amount)) return "ETB —";
@@ -288,12 +304,13 @@ export default function QRCodeWizard() {
             <div>
               <div className="mb-4"><h2 className="text-lg font-semibold text-faida-navy">{t("wizard.whatCreating")}</h2><p className="mt-1 text-sm text-faida-slate">{t("wizard.purposeDescription")}</p></div>
               <div className="grid gap-3 sm:grid-cols-2">
-                {purposeCards.map((card) => {
+                {purposeSelectionCards.map((card) => {
                   const active = form.purpose === card.id;
+                  const style = purposeSelectionStyles[card.variant];
                   return (
-                    <button key={card.id} type="button" onClick={() => setForm({ ...form, purpose: card.id })} aria-pressed={active} className={`group rounded-2xl border p-4 text-start transition ${active ? "border-faida-teal bg-teal-50/60 ring-2 ring-teal-100" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/30"}`}>
-                      <div className="flex items-start justify-between gap-3"><span className={`grid h-10 min-w-10 place-items-center rounded-xl px-2 text-xs font-black ${active ? "bg-faida-green text-faida-navy" : "bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-900"}`}>{card.mark}</span><span className={`mt-1 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${active ? "border-faida-green bg-faida-green text-faida-navy" : "border-slate-300 text-transparent"}`}>✓</span></div>
-                      <h3 className="mt-4 font-semibold text-faida-navy">{t(card.titleKey)}</h3><p className="mt-1 text-xs leading-5 text-faida-slate">{t(card.summaryKey)}</p>
+                    <button key={card.id} type="button" onClick={() => setForm({ ...form, purpose: card.id })} aria-pressed={active} className={`group border p-4 text-start transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${style.card} ${active ? style.active : ""}`}>
+                      <div className="flex items-start justify-between gap-3"><span className={`grid h-10 min-w-10 place-items-center px-2 text-xs font-black ${style.mark}`}>{card.mark}</span><div className="flex items-center gap-2">{card.badge ? <span className="rounded-full border border-amber-300/50 bg-amber-300/10 px-2 py-1 text-[9px] font-black tracking-[0.14em] text-amber-200">{card.badge}</span> : null}<span className={`mt-1 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${active ? style.check : "border-slate-300/80 text-transparent"}`}>✓</span></div></div>
+                      <h3 className={`mt-4 font-semibold ${style.title}`}>{card.title}</h3><p className={`mt-1 text-xs leading-5 ${style.summary}`}>{card.summary}</p>
                     </button>
                   );
                 })}
