@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+const SHOWCASE_RETURN_PATH_KEY = "faidatech:showcase-return-path";
 
 export type ShowcaseCardItem = {
   id: string;
@@ -247,7 +250,10 @@ function ShowcaseCard({ item, decorative, child }: { item: ShowcaseCardItem; dec
         <span className="mt-2 block text-left text-xs font-bold text-emerald-800 underline">View details <span aria-hidden="true">↗</span></span>
       </span>
     </>;
-    return item.detailHref ? <Link href={item.detailHref} className="profile-showcase-child-card" tabIndex={decorative ? -1 : undefined} aria-label={`View details for ${item.title}`} draggable={false}>{content}</Link> : <article className="profile-showcase-child-card">{content}</article>;
+    return item.detailHref ? <Link href={item.detailHref} onClick={(event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      window.sessionStorage.setItem(SHOWCASE_RETURN_PATH_KEY, `${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }} className="profile-showcase-child-card" tabIndex={decorative ? -1 : undefined} aria-label={`View details for ${item.title}`} draggable={false}>{content}</Link> : <article className="profile-showcase-child-card">{content}</article>;
   }
 
   return <article className="profile-showcase-card">
@@ -278,8 +284,23 @@ function ShowcaseCard({ item, decorative, child }: { item: ShowcaseCardItem; dec
 }
 
 export function ShowcaseDetailView({ item, backHref, backLabel = "Back to showcase" }: { item: ShowcaseCardItem; backHref: string; backLabel?: string }) {
+  const router = useRouter();
+  function handleBack(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    let canRestorePreviousProfile = false;
+    try {
+      const returnPath = window.sessionStorage.getItem(SHOWCASE_RETURN_PATH_KEY);
+      canRestorePreviousProfile = Boolean(returnPath && new URL(returnPath, window.location.origin).pathname === new URL(backHref, window.location.origin).pathname);
+      if (canRestorePreviousProfile) window.sessionStorage.removeItem(SHOWCASE_RETURN_PATH_KEY);
+    } catch {
+      // Fall back to the explicit profile destination if session history is unavailable.
+    }
+    if (canRestorePreviousProfile) router.back();
+    else router.replace(backHref);
+  }
+
   return <article className="profile-showcase-detail-page">
-    <a href={backHref} className="profile-showcase-back-link">← {backLabel}</a>
+    <a href={backHref} onClick={handleBack} className="profile-showcase-back-link">← {backLabel}</a>
     {item.imageUrl ? <img src={item.imageUrl} alt={item.imageAlt ?? item.title} className="profile-showcase-detail-media" /> : null}
     <div className="profile-showcase-detail-body">
       {item.kicker ? <p className="profile-showcase-kicker">{item.kicker}</p> : null}
