@@ -149,8 +149,8 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     const quickLinkStyle = updated.destinationType === "URL" && rawPayload.quickLink === true;
     const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
     const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
-    const profileQrDots = updated.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
-    const profileQrFrame = updated.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
+    const profileQrDots = (profileStyle || quickLinkStyle) && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
+    const profileQrFrame = (profileStyle || quickLinkStyle) && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const qrImageDataUrl = await generateQrImageDataUrl(
       updated.shortCode,

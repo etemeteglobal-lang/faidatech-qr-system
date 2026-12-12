@@ -384,10 +384,14 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
     form.purpose = "LOCAL_PAYMENTS";
     form.paymentUrl = stringAt(payload, "url");
     const qrLogoPlacement = stringAt(payload, "qrLogoPlacement");
+    const qrFrame = stringAt(payload, "qrFrame");
+    const qrDots = stringAt(payload, "qrDots");
     form.profile = {
       ...form.profile,
       qrPageBackground: stringAt(payload, "qrPageBackground") || form.profile.qrPageBackground,
       qrEyeColor: stringAt(payload, "qrEyeColor") || form.profile.qrEyeColor,
+      qrFrame: (["none", "square", "rounded", "badge", "circle", "brand"].includes(qrFrame) ? qrFrame : form.profile.qrFrame) as WizardForm["profile"]["qrFrame"],
+      qrDots: (["square", "round", "circle", "diamond", "heart", "line"].includes(qrDots) ? qrDots : form.profile.qrDots) as WizardForm["profile"]["qrDots"],
       qrLogoPlacement: (qrLogoPlacement === "none" || qrLogoPlacement === "center" || qrLogoPlacement === "above" ? qrLogoPlacement : form.profile.qrLogoPlacement),
     };
   }
@@ -722,6 +726,8 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
     quickLink: true,
     qrPageBackground: form.profile.qrPageBackground,
     qrEyeColor: form.profile.qrEyeColor,
+    qrFrame: form.profile.qrFrame,
+    qrDots: form.profile.qrDots,
     qrLogoPlacement: form.profile.qrLogoPlacement,
   });
 }

@@ -38,8 +38,8 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const quickLinkStyle = qrCode.destinationType === "URL" && rawPayload.quickLink === true;
     const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
     const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
-    const profileQrDots = qrCode.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
-    const profileQrFrame = qrCode.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
+    const profileQrDots = (profileStyle || quickLinkStyle) && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
+    const profileQrFrame = (profileStyle || quickLinkStyle) && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const body = format === "svg"
       ? await generateQrSvg(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor)

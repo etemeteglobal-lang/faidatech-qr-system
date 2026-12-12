@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { WizardForm, WizardPurpose } from "@/components/dashboard/wizard/model";
 import { useI18n } from "@/i18n/LocaleProvider";
 import type { MessageKey } from "@/i18n/messages";
@@ -139,6 +140,22 @@ function TextArea({ label, value, onChange, placeholder, rows = 3 }: { label: st
 function SectionTitle({ title, note }: { title: string; note?: string }) {
   const { t } = useI18n();
   return <div className="border-b border-slate-100 pb-3"><h3 className="text-base font-semibold text-faida-navy">{localizedCopy(title, t)}</h3>{note ? <p className="mt-1 text-xs leading-5 text-faida-slate">{localizedCopy(note, t)}</p> : null}</div>;
+}
+
+function QrColorControl({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+
+  return <div className="min-w-0">
+    <p className="mb-1 text-xs font-semibold text-slate-700">{label}</p>
+    <div className="grid grid-cols-[3rem_minmax(0,1fr)] items-end gap-2">
+      <input type="color" aria-label={`${label} color picker`} value={value} onChange={(event) => { const next = event.target.value.toUpperCase(); setDraft(next); onChange(next); }} className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+      <div className="min-w-0">
+        <label htmlFor={`${id}-hex`} className="mb-1 block text-[11px] font-medium text-slate-500">Hex</label>
+        <input id={`${id}-hex`} type="text" inputMode="text" aria-label={`${label} hex color`} value={draft} onChange={(event) => { const next = event.target.value; setDraft(next); if (/^#[0-9a-fA-F]{6}$/.test(next)) onChange(next.toUpperCase()); }} onBlur={() => { if (!/^#[0-9a-fA-F]{6}$/.test(draft)) setDraft(value); }} placeholder="#0F172A" className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 font-mono text-sm font-normal text-faida-navy outline-none focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
+      </div>
+    </div>
+  </div>;
 }
 
 function KeyValueEditor({ title, note, rows, onChange }: { title: string; note?: string; rows: { key: string; value: string }[]; onChange: (rows: { key: string; value: string }[]) => void }) {
@@ -286,12 +303,15 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
         <SectionTitle title="External destination" note="Create a direct QR link to an external website, checkout, or other HTTP(S) destination. The QR title above is its visitor-facing label." />
         <TextField label="Destination URL" value={form.paymentUrl} onChange={(value) => setFormAction({ ...form, paymentUrl: value })} placeholder="https://example.com" type="url" required />
         <div className="rounded-xl border border-cyan-100 bg-cyan-50/70 p-4">
-          <h3 className="text-sm font-semibold text-slate-900">QR appearance</h3>
-          <p className="mt-1 text-xs leading-5 text-slate-600">Logo upload and QR ink/accent colors are available above. Choose how the logo is placed and tune the QR background and eye color here.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-semibold text-slate-700"><span>Logo placement</span><select value={form.profile.qrLogoPlacement} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrLogoPlacement: event.target.value as typeof form.profile.qrLogoPlacement } })} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"><option value="none">No logo</option><option value="center">Center</option><option value="above">Above QR</option></select></label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><input type="color" aria-label="QR background color" value={form.profile.qrPageBackground} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrPageBackground: event.target.value.toUpperCase() } })} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /><span>Background <span className="block font-mono text-[10px] text-slate-500">{form.profile.qrPageBackground}</span></span></label>
-            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"><input type="color" aria-label="QR eye color" value={form.profile.qrEyeColor} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrEyeColor: event.target.value.toUpperCase() } })} className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0" /><span>Eyes / frame <span className="block font-mono text-[10px] text-slate-500">{form.profile.qrEyeColor}</span></span></label>
+          <h3 className="text-sm font-semibold text-slate-900">QR styling and print identity</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-600">Choose the QR colors and shape. Upload or select a logo in Branding above, then choose its placement here.</p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <QrColorControl id="quick-link-page-background" label="Page background" value={form.profile.qrPageBackground} onChange={(value) => setFormAction({ ...form, profile: { ...form.profile, qrPageBackground: value } })} />
+            <QrColorControl id="quick-link-modules-color" label="QR body / modules color" value={form.branding.qrForeground} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, qrForeground: value } })} />
+            <QrColorControl id="quick-link-eye-color" label="QR eyes / frame accent color" value={form.profile.qrEyeColor} onChange={(value) => setFormAction({ ...form, profile: { ...form.profile, qrEyeColor: value } })} />
+            <label className="block text-sm font-semibold text-slate-700"><span>QR frame</span><select value={form.profile.qrFrame} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrFrame: event.target.value as typeof form.profile.qrFrame } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="none">None</option><option value="square">Square</option><option value="rounded">Rounded</option><option value="badge">Badge</option><option value="circle">Circle</option><option value="brand">Brand frame</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>QR modules</span><select value={form.profile.qrDots} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrDots: event.target.value as typeof form.profile.qrDots } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="square">Square</option><option value="round">Round</option><option value="circle">Circle</option><option value="diamond">Diamond</option><option value="heart">Heart</option><option value="line">Line / Bars</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>Logo placement</span><select value={form.profile.qrLogoPlacement} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrLogoPlacement: event.target.value as typeof form.profile.qrLogoPlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="none">No logo</option><option value="center">Center</option><option value="above">Above QR</option></select></label>
           </div>
         </div>
       </div>

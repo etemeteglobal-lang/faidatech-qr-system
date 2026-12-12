@@ -156,8 +156,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       const quickLinkStyle = input.destinationType === "URL" && rawPayload.quickLink === true;
       const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
       const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
-      const profileQrDots = input.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
-      const profileQrFrame = input.destinationType === "SECTOR_PROFILE" && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
+      const profileQrDots = (profileStyle || quickLinkStyle) && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
+      const profileQrFrame = (profileStyle || quickLinkStyle) && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
       const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
       const qrImageDataUrl = await generateQrImageDataUrl(shortCode, readBrandIdentity(payload)?.qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor);
 
