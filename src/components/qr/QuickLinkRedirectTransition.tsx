@@ -14,15 +14,15 @@ export default function QuickLinkRedirectTransition({
 }: QuickLinkRedirectTransitionProps) {
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timeout = window.setTimeout(() => window.location.replace(destination), reducedMotion ? 0 : 1050);
+    const timeout = window.setTimeout(() => window.location.replace(destination), reducedMotion ? 0 : 1900);
     return () => window.clearTimeout(timeout);
   }, [destination]);
 
   return (
     <main className="flex min-h-[100svh] flex-col items-center justify-center gap-7 bg-white px-6 text-center text-slate-900">
       <FaidatechSystemMark
-        size={34}
-        animationDurationMs={900}
+        size={68}
+        animationDurationMs={1800}
         title="Faidatech"
         className="h-auto max-w-full"
       />
