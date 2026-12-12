@@ -158,6 +158,84 @@ function QrColorControl({ id, label, value, onChange }: { id: string; label: str
   </div>;
 }
 
+function QuickLinkStylePreview({ form }: { form: WizardForm }) {
+  const size = 29;
+  const background = form.profile.qrPageBackground;
+  const foreground = form.branding.qrForeground;
+  const eyeColor = form.profile.qrEyeColor;
+  const finderOrigins = [[0, 0], [size - 7, 0], [0, size - 7]] as const;
+  const inFinderArea = (x: number, y: number) =>
+    (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
+  const frameClasses: Record<WizardForm["profile"]["qrFrame"], string> = {
+    none: "border border-transparent",
+    square: "rounded-none border-4 border-slate-900",
+    rounded: "rounded-3xl border-4 border-slate-900",
+    badge: "rounded-3xl border-4 border-slate-900",
+    circle: "rounded-full border-4 border-slate-900",
+    brand: "rounded-3xl border-4 border-emerald-600",
+  };
+  const isLogoVisible = form.profile.qrLogoPlacement !== "none";
+  const logoLabel = form.branding.brandName.trim().slice(0, 2).toUpperCase() || "FT";
+  const renderLogo = (className: string) => (
+    <div className={`grid place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-[10px] font-black text-slate-700 shadow-sm ${className}`}>
+      {form.branding.logoUrl ? <img src={form.branding.logoUrl} alt={form.branding.brandName || "Brand logo"} className="h-full w-full object-contain" /> : logoLabel}
+    </div>
+  );
+
+  return (
+    <div className="mt-4 rounded-xl border border-cyan-100 bg-white p-4">
+      <div className="mb-3">
+        <h4 className="text-sm font-semibold text-slate-800">Live QR preview</h4>
+        <p className="mt-0.5 text-xs text-slate-500">Updates as you change the style controls above.</p>
+      </div>
+      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="flex min-h-56 items-center justify-center rounded-xl bg-slate-100 p-4">
+          <div className={`relative flex w-full max-w-52 flex-col items-center gap-2 p-2 ${frameClasses[form.profile.qrFrame]}`}>
+            {form.profile.qrLogoPlacement === "above" ? renderLogo("h-8 w-8") : null}
+            <div className="relative w-full">
+              <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Live QR styling preview" className="block h-auto w-full" shapeRendering="crispEdges">
+                <rect width={size} height={size} fill={background} />
+                {Array.from({ length: size * size }, (_, index) => {
+                  const x = index % size;
+                  const y = Math.floor(index / size);
+                  if (inFinderArea(x, y)) return null;
+                  const pattern = (x * 17 + y * 31 + x * y * 7 + ((x + y) % 5) * 13) % 19;
+                  if (pattern >= 9) return null;
+                  const key = `${x}-${y}`;
+                  if (form.profile.qrDots === "circle") return <circle key={key} cx={x + 0.5} cy={y + 0.5} r="0.46" fill={foreground} />;
+                  if (form.profile.qrDots === "round") return <rect key={key} x={x + 0.04} y={y + 0.04} width="0.92" height="0.92" rx="0.28" fill={foreground} />;
+                  if (form.profile.qrDots === "diamond") return <path key={key} d={`M ${x + 0.5} ${y + 0.04} L ${x + 0.96} ${y + 0.5} L ${x + 0.5} ${y + 0.96} L ${x + 0.04} ${y + 0.5} Z`} fill={foreground} />;
+                  if (form.profile.qrDots === "heart") return <path key={key} d={`M ${x + 0.5} ${y + 0.92} C ${x + 0.38} ${y + 0.78}, ${x + 0.06} ${y + 0.55}, ${x + 0.06} ${y + 0.31} C ${x + 0.06} ${y + 0.02}, ${x + 0.43} ${y - 0.02}, ${x + 0.5} ${y + 0.25} C ${x + 0.57} ${y - 0.02}, ${x + 0.94} ${y + 0.02}, ${x + 0.94} ${y + 0.31} C ${x + 0.94} ${y + 0.55}, ${x + 0.62} ${y + 0.78}, ${x + 0.5} ${y + 0.92} Z`} fill={foreground} />;
+                  if (form.profile.qrDots === "line") return <rect key={key} x={x + 0.03} y={y + 0.34} width="0.94" height="0.32" rx="0.16" fill={foreground} />;
+                  return <rect key={key} x={x} y={y} width="1" height="1" fill={foreground} />;
+                })}
+                {finderOrigins.map(([x, y], index) => {
+                  const radius = form.profile.qrDots === "circle" ? 3.5 : form.profile.qrDots === "round" ? 1.2 : 0;
+                  return <g key={`finder-${index}`}>
+                    <rect x={x} y={y} width="7" height="7" rx={radius} fill={eyeColor} />
+                    <rect x={x + 1} y={y + 1} width="5" height="5" rx={Math.max(0, radius - 0.4)} fill={background} />
+                    <rect x={x + 2} y={y + 2} width="3" height="3" rx={Math.max(0, radius - 0.8)} fill={eyeColor} />
+                  </g>;
+                })}
+              </svg>
+              {form.profile.qrLogoPlacement === "center" && isLogoVisible ? renderLogo("absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2") : null}
+            </div>
+            {form.profile.qrFrame === "badge" ? <span className="rounded-full bg-slate-900 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white">Scan me</span> : null}
+          </div>
+        </div>
+        <div className="space-y-2 text-xs text-slate-600">
+          <p><span className="font-semibold text-slate-800">Page background:</span> <span className="font-mono">{background}</span></p>
+          <p><span className="font-semibold text-slate-800">Module color:</span> <span className="font-mono">{foreground}</span></p>
+          <p><span className="font-semibold text-slate-800">Eye / frame accent:</span> <span className="font-mono">{eyeColor}</span></p>
+          <p><span className="font-semibold text-slate-800">Modules:</span> {form.profile.qrDots}</p>
+          <p><span className="font-semibold text-slate-800">Frame:</span> {form.profile.qrFrame}</p>
+          <p><span className="font-semibold text-slate-800">Logo:</span> {form.profile.qrLogoPlacement === "none" ? "Hidden" : form.profile.qrLogoPlacement === "above" ? "Above QR" : "Center"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function KeyValueEditor({ title, note, rows, onChange }: { title: string; note?: string; rows: { key: string; value: string }[]; onChange: (rows: { key: string; value: string }[]) => void }) {
   const { t } = useI18n();
   const translatedTitle = localizedCopy(title, t) ?? title;
@@ -313,6 +391,7 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
             <label className="block text-sm font-semibold text-slate-700"><span>QR modules</span><select value={form.profile.qrDots} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrDots: event.target.value as typeof form.profile.qrDots } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="square">Square</option><option value="round">Round</option><option value="circle">Circle</option><option value="diamond">Diamond</option><option value="heart">Heart</option><option value="line">Line / Bars</option></select></label>
             <label className="block text-sm font-semibold text-slate-700"><span>Logo placement</span><select value={form.profile.qrLogoPlacement} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrLogoPlacement: event.target.value as typeof form.profile.qrLogoPlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="none">No logo</option><option value="center">Center</option><option value="above">Above QR</option></select></label>
           </div>
+          <QuickLinkStylePreview form={form} />
         </div>
       </div>
     );
