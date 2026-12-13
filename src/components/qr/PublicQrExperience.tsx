@@ -101,7 +101,9 @@ function useRecyclingStrip(speed = 15) {
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
+      if (event.pointerType === "touch") pauseForInteraction();
       if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+      pauseForInteraction();
       event.currentTarget.scrollLeft = drag.current.scrollLeft - (event.clientX - drag.current.startX);
     },
     onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
@@ -115,25 +117,29 @@ function useRecyclingStrip(speed = 15) {
 export default function PublicQrExperience({ shortCode, title, destinationType, payload, showcaseItemId }: Props) {
   const { locale, t } = useI18n();
   const [visitorTheme, setVisitorTheme] = useState<"light" | "dark">("light");
-  const [entryVisible, setEntryVisible] = useState(false);
+  const [entryVisible, setEntryVisible] = useState(() => destinationType === "VCARD" && !showcaseItemId);
   const [entryFading, setEntryFading] = useState(false);
   const [credentialPreview, setCredentialPreview] = useState<{ url: string; caption: string } | null>(null);
   const credentialCloseRef = useRef<HTMLButtonElement | null>(null);
   const credentialsStrip = useRecyclingStrip(13);
   const portfolioStrip = useRecyclingStrip(18);
   useEffect(() => {
-    const syncTheme = () => setVisitorTheme(document.documentElement.dataset.publicVisitorTheme === "dark" ? "dark" : "light");
+    const syncTheme = () => setVisitorTheme(document.querySelector(".public-visitor-theme")?.getAttribute("data-public-theme") === "dark" ? "dark" : "light");
     syncTheme();
+    const themeRoot = document.querySelector(".public-visitor-theme");
+    if (!themeRoot) return;
     const observer = new MutationObserver(syncTheme);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-public-visitor-theme"] });
+    observer.observe(themeRoot, { attributes: true, attributeFilter: ["data-public-theme"] });
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (destinationType !== "VCARD" || showcaseItemId || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (destinationType !== "VCARD" || showcaseItemId) { setEntryVisible(false); return; }
+    const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) { setEntryVisible(false); return; }
     setEntryVisible(true);
     setEntryFading(false);
-    const fadeTimer = window.setTimeout(() => setEntryFading(true), 940);
-    const hideTimer = window.setTimeout(() => setEntryVisible(false), 1320);
+    const fadeTimer = window.setTimeout(() => setEntryFading(true), 3020);
+    const hideTimer = window.setTimeout(() => setEntryVisible(false), 3500);
     return () => { window.clearTimeout(fadeTimer); window.clearTimeout(hideTimer); };
   }, [destinationType, showcaseItemId]);
   useEffect(() => {
@@ -197,11 +203,12 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     </div>;
     return (
       <div className={`vcard-public w-full rounded-[32px] p-2 sm:p-4 ${darkMode ? "vcard-public--dark" : ""}`} style={{ backgroundColor: pageBackground }}>
-        {entryVisible ? <div className={`vcard-entry-overlay fixed inset-0 z-[70] flex items-center justify-center ${darkMode ? "bg-slate-950 text-white" : "bg-white text-slate-900"}${entryFading ? " vcard-entry-overlay--fading" : ""}`}><div className="vcard-entry-logo flex flex-col items-center gap-4 px-6 text-center">{card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt="" className="h-28 w-28 rounded-3xl border border-slate-200 bg-white object-contain p-3 shadow-xl" /> : <span className="grid h-28 w-28 place-items-center rounded-3xl text-3xl font-black shadow-xl" style={{ backgroundColor: accent, color: accentText }}>{(initials || card.branding?.brandName?.slice(0, 2) || "VC").toUpperCase()}</span>}<span className="text-sm font-semibold">{card.branding?.brandName || fullName || title}</span><span role="status" aria-live="polite" className="sr-only">Opening contact card.</span></div></div> : null}
-        <style jsx global>{`html[data-public-visitor-theme="dark"] .public-visitor-theme:has(.vcard-public){background-color:#0b1220;color:#f8fafc}html[data-public-visitor-theme="dark"] .public-visitor-theme:has(.vcard-public)>header{border-color:#334155;background-color:rgba(17,24,39,.96)}html[data-public-visitor-theme="dark"] .public-visitor-theme:has(.vcard-public) .public-theme-toggle{border-color:#475569;background-color:#1f2937;color:#f8fafc}html[data-public-visitor-theme="dark"] .public-visitor-theme:has(.vcard-public) .vcard-public{color:#f8fafc}.vcard-recycle-strip{scrollbar-width:thin;scroll-behavior:auto;touch-action:pan-x;overscroll-behavior-x:contain}@media(prefers-reduced-motion:reduce){.vcard-recycle-strip{scroll-behavior:auto}}`}</style>
-        <style jsx>{`@keyframes vcardEntryLogo{0%{opacity:0;transform:translateY(14px) scale(.82)}65%{opacity:1;transform:translateY(0) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardEntryFade{to{opacity:0;visibility:hidden}}@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}@keyframes vcardPortfolioScroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 0.5rem))}}.vcard-entry-logo{animation:vcardEntryLogo 720ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry-overlay--fading{animation:vcardEntryFade 380ms ease forwards}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}@media(prefers-reduced-motion:reduce){.vcard-entry-logo,.vcard-entry-overlay--fading,.vcard-avatar-entry,.vcard-entry{animation:none!important}}`}</style>
+        {entryVisible ? <div className={`vcard-entry-overlay fixed inset-0 z-[70] flex items-center justify-center ${darkMode ? "bg-slate-950 text-white" : "bg-white text-slate-900"}${entryFading ? " vcard-entry-overlay--fading" : ""}`}><div className="px-4 text-center"><div className="vcard-entry-logo flex flex-col items-center gap-4">{card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt="" className="h-36 w-36 rounded-3xl bg-white object-contain p-2 shadow-xl" /> : <span className="grid h-36 w-36 place-items-center rounded-3xl text-4xl font-black shadow-xl" style={{ backgroundColor: accent, color: accentText }}>{(initials || card.branding?.brandName?.slice(0, 2) || "VC").toUpperCase()}</span>}<span className="text-sm font-semibold">{card.branding?.brandName || fullName || title}</span></div><span role="status" aria-live="polite" className="sr-only">Opening the current public contact card.</span></div></div> : null}
+        <style jsx global>{`.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public){background:#0b1220!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header{border-color:#263449!important;background:#111827!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header a,.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header button{border-color:#475569!important;background-color:#1f2937!important;color:#e2e8f0!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle{border-color:#475569;background-color:#1f2937;color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle-row{color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>footer{color:#94a3b8}.vcard-entry-overlay{opacity:1;transition:opacity 480ms cubic-bezier(.4,0,.2,1)}.vcard-entry-overlay--fading{opacity:0;pointer-events:none}.vcard-recycle-strip{scrollbar-width:thin;scroll-behavior:auto;touch-action:pan-x;overscroll-behavior-x:contain}@media(prefers-reduced-motion:reduce){.vcard-entry-overlay{display:none!important;transition:none}.vcard-recycle-strip{scroll-behavior:auto}}`}</style>
+        <style jsx>{`@keyframes vcardEntryLogo{0%{opacity:0;transform:translateY(14px) scale(.82)}65%{opacity:1;transform:translateY(0) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}.vcard-entry-logo{animation:vcardEntryLogo 720ms cubic-bezier(.2,.8,.2,1) both}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}@media(prefers-reduced-motion:reduce){.vcard-entry-logo,.vcard-avatar-entry,.vcard-entry{animation:none!important}}`}</style>
         <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
+            {imagePlacement === "bannerOverlap" ? <div className="relative mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8"><div aria-hidden="true" className="h-32 sm:h-36" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }} /><div className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-[28px] p-1" style={{ backgroundColor: surfaceBackground }}>{avatar("h-24 w-24 sm:h-28 sm:w-28")}</div></div> : null}
             {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-32 w-32")}</div> : null}
             {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24")}</div> : null}
             {imagePlacement === "left" || imagePlacement === "right" ? <div className={`mb-4 flex ${imagePlacement === "right" ? "justify-end" : "justify-start"}`}>{avatar("h-24 w-24")}</div> : null}
@@ -224,7 +231,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
               </div>
             </section> : null}
             {phone ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard?numberOnly=1`} className="block rounded-xl px-4 py-3.5 text-center text-sm font-extrabold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: accent, color: accentText }} download>Save Number</a> : null}
-            {hasAdditionalContact ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Open the downloaded .vcf file and choose “Add to Contacts” or “Save” to store the full contact.</p></> : null}
+            {hasAdditionalContact ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Open the downloaded .vcf file and choose “Add to Contacts” or “Save” to store the full contact.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
               <div ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab gap-4 overflow-x-auto pb-3 active:cursor-grabbing">

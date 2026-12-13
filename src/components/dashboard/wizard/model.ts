@@ -131,7 +131,7 @@ export type WizardForm = {
   description: string;
   branding: { brandName: string; logoUrl: string; accentColor: string; qrForeground: string };
   landing: { summary: string; body: string; imageUrl: string; buttonLabel: string; buttonUrl: string };
-  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; website: string; address: string; location: string; locationMapUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
+  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; website: string; address: string; location: string; locationMapUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; description: string; imageUrl: string; isAvailable: boolean }[];
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
@@ -449,7 +449,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       surfaceBackground: stringAt(payload, "surfaceBackground") || form.vcard.surfaceBackground,
       textColor: stringAt(payload, "textColor") || form.vcard.textColor,
       mutedTextColor: stringAt(payload, "mutedTextColor") || form.vcard.mutedTextColor,
-      profileImagePlacement: (["center", "top", "left", "right"].includes(stringAt(payload, "profileImagePlacement")) ? stringAt(payload, "profileImagePlacement") : form.vcard.profileImagePlacement) as WizardForm["vcard"]["profileImagePlacement"],
+      profileImagePlacement: (["center", "top", "left", "right", "bannerOverlap"].includes(stringAt(payload, "profileImagePlacement")) ? stringAt(payload, "profileImagePlacement") : form.vcard.profileImagePlacement) as WizardForm["vcard"]["profileImagePlacement"],
       profileImageShape: vCardShapeFrom(stringAt(payload, "profileImageShape")),
     };
     const qrFrame = stringAt(payload, "qrFrame");
@@ -641,7 +641,7 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     if (form.vcard.website.trim() && !/^https?:\/\//i.test(form.vcard.website.trim())) return { key: "validation.profileWebsite" };
     if (form.vcard.locationMapUrl.trim() && !/^https?:\/\//i.test(form.vcard.locationMapUrl.trim())) return { key: "validation.profileMapUrl" };
     if (form.vcard.verificationImages.some((item) => item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim()))) return { key: "validation.profileFileUrl" };
-    if (form.vcard.portfolioItems.some((item) => item.imageUrl.trim() && (!/^https?:\/\//i.test(item.imageUrl.trim()) || !item.caption.trim()))) return { key: "validation.profileProjectUrl" };
+    if (form.vcard.portfolioItems.some((item) => item.imageUrl.trim() && (!isValidVCardImageUrl(item.imageUrl.trim()) || !item.caption.trim()))) return { key: "validation.profileProjectUrl" };
     if (vCardSocialPresets.some((preset) => form.vcard.socialProfiles[preset].trim() && !normalizeVCardSocialUrl(preset, form.vcard.socialProfiles[preset]))) return { key: "validation.profileSocialUrl" };
     if (form.socialLinks.some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
   }
@@ -677,8 +677,8 @@ function describeInvalidField(form: WizardForm, key: MessageKey): string {
   if (form.purpose === "VCARD" && key === "validation.profileMapUrl" && badUrl(form.vcard.locationMapUrl)) return "Contact details > Location > Map URL";
   if (form.purpose === "VCARD" && key === "validation.profileFileUrl") { const index = form.vcard.verificationImages.findIndex((item) => item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim())); return `Contact details > Verification / credential image ${index + 1} URL`; }
   if (form.purpose === "VCARD" && key === "validation.profileProjectUrl") {
-    const index = form.vcard.portfolioItems.findIndex((item) => badUrl(item.imageUrl) || (item.imageUrl.trim() && !item.caption.trim()));
-    return `Contact details > Recent work / portfolio > Image ${index + 1} (valid URL and caption required)`;
+    const index = form.vcard.portfolioItems.findIndex((item) => (item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim())) || (item.imageUrl.trim() && !item.caption.trim()));
+    return `Contact details > Recent work / portfolio > Image ${index + 1} (valid image URL and caption required)`;
   }
   if (form.purpose === "VCARD" && key === "validation.profileSocialUrl") {
     const invalidPreset = vCardSocialPresets.find((preset) => form.vcard.socialProfiles[preset].trim() && !normalizeVCardSocialUrl(preset, form.vcard.socialProfiles[preset]));
@@ -861,7 +861,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       location: optional(form.vcard.location || form.vcard.address),
       locationMapUrl: optionalWebUrl(form.vcard.locationMapUrl),
       verificationImages: form.vcard.verificationImages.filter((item) => item.imageUrl.trim()).slice(0, 15).map((item) => ({ imageUrl: item.imageUrl.trim(), ...(item.caption.trim() ? { caption: item.caption.trim() } : {}) })),
-      portfolioItems: form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15).map((item) => ({ imageUrl: optionalWebUrl(item.imageUrl), caption: item.caption.trim() })),
+      portfolioItems: form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15).map((item) => ({ imageUrl: item.imageUrl.trim(), caption: item.caption.trim() })),
       socialLinks: [...presetSocialLinks, ...form.socialLinks.filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() }))],
       pageBackground: form.vcard.pageBackground,
       cardBackground: form.vcard.cardBackground,

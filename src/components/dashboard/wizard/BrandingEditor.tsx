@@ -99,7 +99,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
         <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-faida-slate">{t("branding.perQr")}</span>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+      <div className={`mt-4 grid gap-4 ${form.purpose === "VCARD" ? "grid-cols-1" : "lg:grid-cols-[minmax(0,1fr)_220px]"}`}>
         <div className="space-y-4">
           <label className="block text-sm font-semibold text-slate-700">
             <span>{t("branding.name")}</span>
@@ -147,7 +147,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
           {!qrSafe ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t("branding.contrastWarning", { current: colorContrastRatio(brand.qrForeground, qrBackground).toFixed(1), minimum: "4.5" })}</p> : null}
         </div>
 
-        <div className="self-start rounded-2xl border border-slate-200 bg-white p-4 lg:sticky lg:top-4 lg:max-h-[min(70vh,34rem)] lg:overflow-y-auto">
+        {form.purpose !== "VCARD" ? <div className="self-start rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faida-slate">{t("branding.preview")}</p>
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-100 p-3">
             {brand.logoUrl ? <img src={brand.logoUrl} alt={t("branding.logoPreview")} className="h-11 w-11 rounded-xl border border-slate-100 object-contain p-1" /> : <span className="grid h-11 w-11 place-items-center rounded-xl text-lg font-black" style={{ backgroundColor: brand.accentColor, color: accentText }}>{(brand.brandName.trim().slice(0, 1) || "B").toUpperCase()}</span>}
@@ -159,7 +159,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
             </div>
             <p className="mt-2 text-center text-[10px] leading-4 text-faida-slate">{t("branding.illustrativeOnly")}</p>
           </div>
-        </div>
+        </div> : null}
       </div>
     </section>
   );

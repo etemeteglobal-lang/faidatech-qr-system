@@ -276,7 +276,7 @@ const tenantImageUrl = z.string().trim().min(1).max(2048).refine((value) => {
 const vCardImageUrl = z.union([webUrl, tenantImageUrl]);
 const vCardBrandIdentitySchema = brandIdentitySchema.extend({ qrForeground: vCardColor.optional() });
 const vCardPortfolioItemSchema = z.object({
-  imageUrl: webUrl,
+  imageUrl: vCardImageUrl,
   caption: z.string().trim().min(1).max(240),
 }).strict();
 const vCardVerificationImageSchema = z.object({
@@ -308,7 +308,7 @@ export const vCardPayloadSchema = z
     surfaceBackground: vCardColor.optional(),
     textColor: vCardColor.optional(),
     mutedTextColor: vCardColor.optional(),
-    profileImagePlacement: z.enum(["center", "top", "left", "right"]).optional(),
+    profileImagePlacement: z.enum(["center", "top", "left", "right", "bannerOverlap"]).optional(),
     profileImageShape: z.enum(["circle", "squircle", "arch", "roundedSquare", "hexagon", "octagon", "pill", "diamond", "doubleCircle", "square", "rounded", "heart", "flower", "badge"]).optional(),
     qrPageBackground: vCardColor.optional(),
     qrEyeColor: vCardColor.optional(),

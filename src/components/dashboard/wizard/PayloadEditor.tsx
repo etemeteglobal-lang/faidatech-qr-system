@@ -7,6 +7,10 @@ import type { MessageKey } from "@/i18n/messages";
 import { supportedLanguages } from "@/components/dashboard/wizard/model";
 import SectorProfileEditor from "@/components/dashboard/wizard/SectorProfileEditor";
 import VCardIcon from "@/components/qr/VCardIcon";
+import { uploadMultipartFile } from "@/lib/profile/upload";
+import type { ApiErrorEnvelope } from "@/lib/qr/client-types";
+
+type VCardAssetUploadResponse = ApiErrorEnvelope & { data?: { url?: string } };
 
 const copyKeys: Record<string, MessageKey> = {
   "Landing-page content": "field.landingContent",
@@ -268,6 +272,39 @@ function KeyValueEditor({ title, note, rows, onChange }: { title: string; note?:
 export default function PayloadEditor({ form, setFormAction }: { form: WizardForm; setFormAction: (next: WizardForm) => void }) {
   const { t } = useI18n();
   const purpose = form.purpose as WizardPurpose | null;
+  const [uploadingPortfolio, setUploadingPortfolio] = useState<number | null>(null);
+  const [portfolioUploadError, setPortfolioUploadError] = useState("");
+
+  async function cleanupPortfolioAsset(url: string) {
+    if (!url.trim()) return;
+    try {
+      await fetch("/api/assets", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+    } catch {
+      // Saved QR updates also reconcile unreferenced assets if this best-effort cleanup cannot run.
+    }
+  }
+
+  async function uploadPortfolioImage(file: File | undefined, index: number) {
+    if (!file) return;
+    setPortfolioUploadError("");
+    if (file.size > 2 * 1024 * 1024) {
+      setPortfolioUploadError("Each portfolio image must be 2 MB or smaller.");
+      return;
+    }
+    setUploadingPortfolio(index);
+    try {
+      const existingUrl = form.vcard.portfolioItems[index]?.imageUrl ?? "";
+      const response = await uploadMultipartFile<VCardAssetUploadResponse>("/api/assets", file, { fields: existingUrl ? { replaceUrl: existingUrl } : undefined });
+      const result = response.data;
+      if (!response.ok || !result.data?.url) throw new Error(result.error?.message || "Portfolio image upload failed.");
+      if (existingUrl) void cleanupPortfolioAsset(existingUrl);
+      setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: result.data!.url! } : row) } });
+    } catch (error) {
+      setPortfolioUploadError(error instanceof Error ? error.message : "Portfolio image upload failed.");
+    } finally {
+      setUploadingPortfolio(null);
+    }
+  }
 
   if (purpose === "SECTOR_PROFILE") return <SectorProfileEditor form={form} setFormAction={setFormAction} />;
 
@@ -316,12 +353,16 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
           ))}
         </div>
         <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
-          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Recent work / portfolio</h4><p className="mt-0.5 text-xs text-faida-slate">Add up to 15 image URLs with a short caption. Only complete images appear publicly.</p></div><button type="button" disabled={form.vcard.portfolioItems.length >= 15} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: [...form.vcard.portfolioItems, { imageUrl: "", caption: "" }] } })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">＋ Add image</button></div>
+          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Recent work / portfolio</h4><p className="mt-0.5 text-xs text-faida-slate">Add up to 15 images by URL or file upload, with a short caption. Only complete images appear publicly.</p></div><button type="button" disabled={form.vcard.portfolioItems.length >= 15} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: [...form.vcard.portfolioItems, { imageUrl: "", caption: "" }] } })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">＋ Add image</button></div>
           {form.vcard.portfolioItems.map((item, index) => <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1.2fr_1fr_auto]">
-            <TextField label={`Image ${index + 1} URL`} value={item.imageUrl} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: value } : row) } })} placeholder="https://example.com/work.jpg" type="url" />
+            <div>
+              <TextField label={`Image ${index + 1} URL or link`} value={item.imageUrl.startsWith("/manus-storage/") ? "" : item.imageUrl} onChange={(value) => { const previous = form.vcard.portfolioItems[index]?.imageUrl ?? ""; if (previous && previous !== value) void cleanupPortfolioAsset(previous); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: value } : row) } }); }} placeholder="https://example.com/work.jpg" type="url" />
+              <div className="mt-2 flex flex-wrap items-center gap-2"><label htmlFor={`vcard-portfolio-upload-${index}`} className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingPortfolio === index ? "Uploading…" : item.imageUrl.startsWith("/manus-storage/") ? "Replace uploaded file" : "Upload image file"}</label><input id={`vcard-portfolio-upload-${index}`} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingPortfolio !== null} onChange={(event) => { void uploadPortfolioImage(event.currentTarget.files?.[0], index); event.currentTarget.value = ""; }} className="sr-only" />{item.imageUrl.startsWith("/manus-storage/") ? <span className="text-[11px] text-faida-slate">Uploaded image attached</span> : null}</div>
+            </div>
             <TextField label="Caption" value={item.caption} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, caption: value } : row) } })} placeholder="A short description" required={Boolean(item.imageUrl.trim())} />
-            <button type="button" aria-label={`Remove portfolio image ${index + 1}`} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.filter((_, i) => i !== index) } })} className="self-end rounded-lg px-2 py-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
+            <button type="button" aria-label={`Remove portfolio image ${index + 1}`} onClick={() => { void cleanupPortfolioAsset(item.imageUrl); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.filter((_, i) => i !== index) } }); }} className="self-end rounded-lg px-2 py-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
           </div>)}
+          {portfolioUploadError ? <p role="alert" className="text-xs text-rose-700">{portfolioUploadError}</p> : null}
         </div>
         <div className="space-y-4 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
           <SectionTitle title="Profile card design" note="Choose accessible colors and the profile image placement and shape. Upload or replace the image in Branding above." />
@@ -332,7 +373,7 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
             <QrColorControl id="vcard-text-color" label="Text color" value={form.vcard.textColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, textColor: value } })} />
             <QrColorControl id="vcard-muted-text-color" label="Muted text color" value={form.vcard.mutedTextColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, mutedTextColor: value } })} />
             <QrColorControl id="vcard-accent-color" label="Brand accent color" value={form.branding.accentColor} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, accentColor: value } })} />
-            <label className="block text-sm font-semibold text-slate-700"><span>Profile image placement</span><select value={form.vcard.profileImagePlacement} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImagePlacement: event.target.value as typeof form.vcard.profileImagePlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="center">Center</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>Profile image placement</span><select value={form.vcard.profileImagePlacement} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImagePlacement: event.target.value as typeof form.vcard.profileImagePlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="center">Center</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option><option value="bannerOverlap">Banner + Overlap</option></select></label>
             <label className="block text-sm font-semibold text-slate-700"><span>Profile photo / logo shape</span><select value={form.vcard.profileImageShape} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImageShape: event.target.value as typeof form.vcard.profileImageShape } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="circle">Classic Circle</option><option value="squircle">Squircle</option><option value="arch">Arch / Vault</option><option value="roundedSquare">Rounded Square</option><option value="hexagon">Hexagon</option><option value="octagon">Soft Octagon / Jewel Frame</option><option value="pill">Pill / Vertical Capsule</option><option value="diamond">Soft Diamond / Tilted Frame</option><option value="doubleCircle">Framed Circle with Double Border</option><option value="square">Minimal Square / Sharp Frame</option></select></label>
           </div>
         </div>
