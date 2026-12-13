@@ -64,8 +64,6 @@ function useRecyclingStrip(speed = 15) {
     if (paused) return;
     const element = ref.current;
     if (!element) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
     let frame = 0;
     let lastTime = 0;
     const tick = (time: number) => {
@@ -124,8 +122,8 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
   const [entryFading, setEntryFading] = useState(false);
   const [imagePreview, setImagePreview] = useState<{ url: string; caption: string } | null>(null);
   const imageCloseRef = useRef<HTMLButtonElement | null>(null);
-  const credentialsStrip = useRecyclingStrip(10);
-  const portfolioStrip = useRecyclingStrip(12);
+  const credentialsStrip = useRecyclingStrip(16);
+  const portfolioStrip = useRecyclingStrip(18);
   useEffect(() => {
     const syncTheme = () => setVisitorTheme(document.querySelector(".public-visitor-theme")?.getAttribute("data-public-theme") === "dark" ? "dark" : "light");
     syncTheme();
@@ -138,11 +136,10 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
   useEffect(() => {
     if (destinationType !== "VCARD" || showcaseItemId) { setEntryVisible(false); return; }
     const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) { setEntryVisible(false); return; }
     setEntryVisible(true);
     setEntryFading(false);
-    const fadeTimer = window.setTimeout(() => setEntryFading(true), 3020);
-    const hideTimer = window.setTimeout(() => setEntryVisible(false), 3500);
+    const fadeTimer = window.setTimeout(() => setEntryFading(true), prefersReducedMotion ? 700 : 3020);
+    const hideTimer = window.setTimeout(() => setEntryVisible(false), prefersReducedMotion ? 1100 : 3500);
     return () => { window.clearTimeout(fadeTimer); window.clearTimeout(hideTimer); };
   }, [destinationType, showcaseItemId]);
   useEffect(() => {
@@ -192,8 +189,8 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
         : imageShape === "diamond"
           ? "polygon(50% 2%,96% 50%,50% 98%,4% 50%)"
           : undefined;
-    const shapeClass = imageShape === "circle" || imageShape === "doubleCircle" ? "rounded-full" : imageShape === "squircle" ? "rounded-[35%]" : imageShape === "arch" ? "rounded-t-[50%] rounded-b-[12%]" : imageShape === "roundedSquare" ? "rounded-[22%]" : imageShape === "pill" ? "h-32 w-20 rounded-full" : imageShape === "square" ? "rounded-none" : "rounded-none";
-    const avatar = (size: string) => <div className={`vcard-avatar-entry grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${imageShape === "pill" ? "" : size}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${cardBackground}, 0 0 0 5px ${accent}` : undefined }}>
+    const shapeClass = imageShape === "circle" || imageShape === "doubleCircle" ? "rounded-full" : imageShape === "squircle" ? "rounded-[35%]" : imageShape === "arch" ? "rounded-t-[50%] rounded-b-[12%]" : imageShape === "roundedSquare" ? "rounded-[22%]" : imageShape === "pill" ? "rounded-full" : imageShape === "square" ? "rounded-none" : "rounded-none";
+    const avatar = (size: string, pillSize: string) => <div className={`vcard-avatar-entry grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${imageShape === "pill" ? pillSize : size}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${cardBackground}, 0 0 0 5px ${accent}` : undefined }}>
       {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
     </div>;
     const hasContactData = Boolean(fullName || phone || jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImages.length || portfolioItems.length);
@@ -207,14 +204,14 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     return (
       <div className={`vcard-public w-full rounded-[32px] p-2 sm:p-4 ${darkMode ? "vcard-public--dark" : ""}`} style={{ backgroundColor: pageBackground }}>
         {entryVisible ? <div className={`vcard-entry-overlay fixed inset-0 z-[70] flex items-center justify-center ${darkMode ? "bg-slate-950 text-white" : "bg-white text-slate-900"}${entryFading ? " vcard-entry-overlay--fading" : ""}`}><div className="px-4 text-center"><FaidatechSystemMark size={152} theme={darkMode ? "dark" : "light"} animate title="FaiDATech" className="h-auto w-[min(84vw,50rem)]" /><span role="status" aria-live="polite" className="sr-only">Opening the current public contact card.</span></div></div> : null}
-        <style jsx global>{`.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public){background:#0b1220!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header{border-color:#263449!important;background:#111827!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header a,.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header button{border-color:#475569!important;background-color:#1f2937!important;color:#e2e8f0!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle{border-color:#475569;background-color:#1f2937;color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle-row{color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>footer{color:#94a3b8}.vcard-entry-overlay{opacity:1;transition:opacity 480ms cubic-bezier(.4,0,.2,1)}.vcard-entry-overlay--fading{opacity:0;pointer-events:none}.vcard-recycle-strip{scrollbar-width:thin;scroll-behavior:auto;touch-action:pan-y;overscroll-behavior-x:contain}@media(prefers-reduced-motion:reduce){.vcard-entry-overlay{display:none!important;transition:none}.vcard-recycle-strip{scroll-behavior:auto}}`}</style>
+        <style jsx global>{`.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public){background:#0b1220!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header{border-color:#263449!important;background:#111827!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header a,.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header button{border-color:#475569!important;background-color:#1f2937!important;color:#e2e8f0!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle{border-color:#475569;background-color:#1f2937;color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle-row{color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>footer{color:#94a3b8}.vcard-entry-overlay{opacity:1;transition:opacity 480ms cubic-bezier(.4,0,.2,1)}.vcard-entry-overlay--fading{opacity:0;pointer-events:none}.vcard-recycle-strip{scrollbar-width:thin;scroll-behavior:auto;touch-action:pan-y;overscroll-behavior-x:contain}@media(prefers-reduced-motion:reduce){.vcard-entry-overlay{transition:none}.vcard-recycle-strip{scroll-behavior:auto}}`}</style>
         <style jsx>{`@keyframes vcardEntryLogo{0%{opacity:0;transform:translateY(14px) scale(.82)}65%{opacity:1;transform:translateY(0) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}.vcard-entry-logo{animation:vcardEntryLogo 720ms cubic-bezier(.2,.8,.2,1) both}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}@media(prefers-reduced-motion:reduce){.vcard-entry-logo,.vcard-avatar-entry,.vcard-entry{animation:none!important}}`}</style>
         <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
-            {imagePlacement === "bannerOverlap" ? <div className="relative mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8"><div aria-hidden="true" className="h-32 sm:h-36" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }} /><div className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-[28px] p-1" style={{ backgroundColor: surfaceBackground }}>{avatar("h-24 w-24 sm:h-28 sm:w-28")}</div></div> : null}
-            {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-32 w-32")}</div> : null}
-            {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24")}</div> : null}
-            {imagePlacement === "left" || imagePlacement === "right" ? <div className={`mb-5 flex items-center gap-4 ${imagePlacement === "right" ? "flex-row-reverse" : ""}`}>{avatar("h-20 w-20 sm:h-24 sm:w-24")}{heading}</div> : heading}
+            {imagePlacement === "bannerOverlap" ? <div className="relative mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8"><div aria-hidden="true" className="h-32 sm:h-36" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }} /><div className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-[28px] p-1" style={{ backgroundColor: surfaceBackground }}>{avatar("h-24 w-24 sm:h-28 sm:w-28", "h-24 w-16 sm:h-28 sm:w-20")}</div></div> : null}
+            {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-32 w-32", "h-32 w-20")}</div> : null}
+            {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24", "h-24 w-16")}</div> : null}
+            {imagePlacement === "left" || imagePlacement === "right" ? <div className={`mb-5 flex items-center gap-4 ${imagePlacement === "right" ? "flex-row-reverse" : ""}`}>{avatar("h-20 w-20 sm:h-24 sm:w-24", "h-20 w-14 sm:h-24 sm:w-16")}{heading}</div> : heading}
           </header>
           <div className="space-y-3 p-5 sm:p-7">
             {description ? <p className="whitespace-pre-wrap break-words text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
