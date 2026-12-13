@@ -274,8 +274,10 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
   const purpose = form.purpose as WizardPurpose | null;
   const [uploadingPortfolio, setUploadingPortfolio] = useState<number | null>(null);
   const [portfolioUploadError, setPortfolioUploadError] = useState("");
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [bannerUploadError, setBannerUploadError] = useState("");
 
-  async function cleanupPortfolioAsset(url: string) {
+  async function cleanupVCardAsset(url: string) {
     if (!url.trim()) return;
     try {
       await fetch("/api/assets", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
@@ -297,12 +299,36 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
       const response = await uploadMultipartFile<VCardAssetUploadResponse>("/api/assets", file, { fields: existingUrl ? { replaceUrl: existingUrl } : undefined });
       const result = response.data;
       if (!response.ok || !result.data?.url) throw new Error(result.error?.message || "Portfolio image upload failed.");
-      if (existingUrl) void cleanupPortfolioAsset(existingUrl);
+      if (existingUrl) void cleanupVCardAsset(existingUrl);
       setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: result.data!.url! } : row) } });
     } catch (error) {
       setPortfolioUploadError(error instanceof Error ? error.message : "Portfolio image upload failed.");
     } finally {
       setUploadingPortfolio(null);
+    }
+  }
+
+  async function uploadBannerImage(file: File | undefined) {
+    if (!file) return;
+    setBannerUploadError("");
+    if (file.size > 2 * 1024 * 1024) {
+      setBannerUploadError("The banner image must be 2 MB or smaller.");
+      return;
+    }
+    setUploadingBanner(true);
+    try {
+      const existingUrl = form.vcard.bannerImageUrl;
+      const response = await uploadMultipartFile<VCardAssetUploadResponse>("/api/assets", file, {
+        fields: existingUrl.startsWith("/manus-storage/") ? { replaceUrl: existingUrl } : undefined,
+      });
+      const result = response.data;
+      if (!response.ok || !result.data?.url) throw new Error(result.error?.message || "Banner image upload failed.");
+      if (existingUrl.startsWith("/manus-storage/")) void cleanupVCardAsset(existingUrl);
+      setFormAction({ ...form, vcard: { ...form.vcard, bannerImageUrl: result.data!.url! } });
+    } catch (error) {
+      setBannerUploadError(error instanceof Error ? error.message : "Banner image upload failed.");
+    } finally {
+      setUploadingBanner(false);
     }
   }
 
@@ -356,11 +382,11 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
           <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Recent work / portfolio</h4><p className="mt-0.5 text-xs text-faida-slate">Add up to 15 images by URL or file upload, with a short caption. Only complete images appear publicly.</p></div><button type="button" disabled={form.vcard.portfolioItems.length >= 15} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: [...form.vcard.portfolioItems, { imageUrl: "", caption: "" }] } })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">＋ Add image</button></div>
           {form.vcard.portfolioItems.map((item, index) => <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1.2fr_1fr_auto]">
             <div>
-              <TextField label={`Image ${index + 1} URL or link`} value={item.imageUrl.startsWith("/manus-storage/") ? "" : item.imageUrl} onChange={(value) => { const previous = form.vcard.portfolioItems[index]?.imageUrl ?? ""; if (previous && previous !== value) void cleanupPortfolioAsset(previous); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: value } : row) } }); }} placeholder="https://example.com/work.jpg" type="url" />
+              <TextField label={`Image ${index + 1} URL or link`} value={item.imageUrl.startsWith("/manus-storage/") ? "" : item.imageUrl} onChange={(value) => { const previous = form.vcard.portfolioItems[index]?.imageUrl ?? ""; if (previous && previous !== value) void cleanupVCardAsset(previous); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: value } : row) } }); }} placeholder="https://example.com/work.jpg" type="url" />
               <div className="mt-2 flex flex-wrap items-center gap-2"><label htmlFor={`vcard-portfolio-upload-${index}`} className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingPortfolio === index ? "Uploading…" : item.imageUrl.startsWith("/manus-storage/") ? "Replace uploaded file" : "Upload image file"}</label><input id={`vcard-portfolio-upload-${index}`} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingPortfolio !== null} onChange={(event) => { void uploadPortfolioImage(event.currentTarget.files?.[0], index); event.currentTarget.value = ""; }} className="sr-only" />{item.imageUrl.startsWith("/manus-storage/") ? <span className="text-[11px] text-faida-slate">Uploaded image attached</span> : null}</div>
             </div>
             <TextField label="Caption" value={item.caption} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, caption: value } : row) } })} placeholder="A short description" required={Boolean(item.imageUrl.trim())} />
-            <button type="button" aria-label={`Remove portfolio image ${index + 1}`} onClick={() => { void cleanupPortfolioAsset(item.imageUrl); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.filter((_, i) => i !== index) } }); }} className="self-end rounded-lg px-2 py-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
+            <button type="button" aria-label={`Remove portfolio image ${index + 1}`} onClick={() => { void cleanupVCardAsset(item.imageUrl); setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.filter((_, i) => i !== index) } }); }} className="self-end rounded-lg px-2 py-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
           </div>)}
           {portfolioUploadError ? <p role="alert" className="text-xs text-rose-700">{portfolioUploadError}</p> : null}
         </div>
@@ -374,6 +400,14 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
             <QrColorControl id="vcard-muted-text-color" label="Muted text color" value={form.vcard.mutedTextColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, mutedTextColor: value } })} />
             <QrColorControl id="vcard-accent-color" label="Brand accent color" value={form.branding.accentColor} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, accentColor: value } })} />
             <label className="block text-sm font-semibold text-slate-700"><span>Profile image placement</span><select value={form.vcard.profileImagePlacement} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImagePlacement: event.target.value as typeof form.vcard.profileImagePlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="center">Center</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option><option value="bannerOverlap">Banner + Overlap</option></select></label>
+            {form.vcard.profileImagePlacement === "bannerOverlap" ? <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-white p-3">
+              <div><h4 className="text-sm font-semibold text-slate-700">Banner background image</h4><p className="mt-0.5 text-xs text-faida-slate">Optional image displayed behind the overlapping profile photo.</p></div>
+              <div className="mt-2">
+                <TextField label="Banner background image URL" value={form.vcard.bannerImageUrl.startsWith("/manus-storage/") ? "" : form.vcard.bannerImageUrl} onChange={(value) => { const previous = form.vcard.bannerImageUrl; if (previous.startsWith("/manus-storage/") && previous !== value) void cleanupVCardAsset(previous); setFormAction({ ...form, vcard: { ...form.vcard, bannerImageUrl: value } }); }} placeholder="https://example.com/banner.jpg" type="url" />
+                <div className="mt-2 flex flex-wrap items-center gap-2"><label htmlFor="vcard-banner-upload" className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingBanner ? "Uploading…" : form.vcard.bannerImageUrl.startsWith("/manus-storage/") ? "Replace uploaded banner image" : "Upload banner image"}</label><input id="vcard-banner-upload" type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingBanner} onChange={(event) => { void uploadBannerImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />{form.vcard.bannerImageUrl.startsWith("/manus-storage/") ? <span className="text-[11px] text-faida-slate">Uploaded banner image attached</span> : null}{form.vcard.bannerImageUrl ? <button type="button" onClick={() => { void cleanupVCardAsset(form.vcard.bannerImageUrl); setFormAction({ ...form, vcard: { ...form.vcard, bannerImageUrl: "" } }); }} className="rounded-lg px-2 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">Remove banner image</button> : null}</div>
+                {bannerUploadError ? <p role="alert" className="mt-2 text-xs text-rose-700">{bannerUploadError}</p> : null}
+              </div>
+            </div> : null}
             <label className="block text-sm font-semibold text-slate-700"><span>Profile photo / logo shape</span><select value={form.vcard.profileImageShape} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImageShape: event.target.value as typeof form.vcard.profileImageShape } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="circle">Classic Circle</option><option value="squircle">Squircle</option><option value="arch">Arch / Vault</option><option value="roundedSquare">Rounded Square</option><option value="hexagon">Hexagon</option><option value="octagon">Soft Octagon / Jewel Frame</option><option value="pill">Pill / Vertical Capsule</option><option value="diamond">Soft Diamond / Tilted Frame</option><option value="doubleCircle">Framed Circle with Double Border</option><option value="square">Minimal Square / Sharp Frame</option></select></label>
           </div>
         </div>

@@ -298,6 +298,7 @@ export const vCardPayloadSchema = z
     address: optionalText(300),
     location: optionalText(300),
     locationMapUrl: webUrl.optional(),
+    bannerImageUrl: vCardImageUrl.optional(),
     verificationImageUrl: vCardImageUrl.optional(),
     verificationImages: z.array(vCardVerificationImageSchema).max(15).default([]),
     portfolioItems: z.array(vCardPortfolioItemSchema).max(15).default([]),

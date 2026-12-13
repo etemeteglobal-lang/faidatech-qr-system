@@ -131,7 +131,7 @@ export type WizardForm = {
   description: string;
   branding: { brandName: string; logoUrl: string; accentColor: string; qrForeground: string };
   landing: { summary: string; body: string; imageUrl: string; buttonLabel: string; buttonUrl: string };
-  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; website: string; address: string; location: string; locationMapUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
+  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; description: string; imageUrl: string; isAvailable: boolean }[];
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
@@ -203,7 +203,7 @@ export function emptyWizardForm(): WizardForm {
     description: "",
     branding: { brandName: "", logoUrl: "", accentColor: DEFAULT_ACCENT, qrForeground: DEFAULT_QR_FOREGROUND },
     landing: { summary: "", body: "", imageUrl: "", buttonLabel: "", buttonUrl: "" },
-    vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", website: "", address: "", location: "", locationMapUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
+    vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
     socialLinks: [],
     menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
@@ -434,6 +434,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       address: stringAt(payload, "address"),
       location: stringAt(payload, "location") || stringAt(payload, "address"),
       locationMapUrl: stringAt(payload, "locationMapUrl"),
+      bannerImageUrl: stringAt(payload, "bannerImageUrl"),
       verificationImages: Array.isArray(valueAt(payload, "verificationImages"))
         ? (valueAt(payload, "verificationImages") as unknown[]).flatMap((value) => { const item = asRecord(value); const imageUrl = stringAt(item, "imageUrl"); return imageUrl ? [{ imageUrl, caption: stringAt(item, "caption") }] : []; })
         : stringAt(payload, "verificationImageUrl") ? [{ imageUrl: stringAt(payload, "verificationImageUrl"), caption: "" }] : [],
@@ -640,6 +641,7 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     if (form.vcard.email.trim() && !/^\S+@\S+\.\S+$/.test(form.vcard.email.trim())) return { key: "validation.email" };
     if (form.vcard.website.trim() && !/^https?:\/\//i.test(form.vcard.website.trim())) return { key: "validation.profileWebsite" };
     if (form.vcard.locationMapUrl.trim() && !/^https?:\/\//i.test(form.vcard.locationMapUrl.trim())) return { key: "validation.profileMapUrl" };
+    if (form.vcard.bannerImageUrl.trim() && !isValidVCardImageUrl(form.vcard.bannerImageUrl.trim())) return { key: "validation.profileFileUrl" };
     if (form.vcard.verificationImages.some((item) => item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim()))) return { key: "validation.profileFileUrl" };
     if (form.vcard.portfolioItems.some((item) => item.imageUrl.trim() && (!isValidVCardImageUrl(item.imageUrl.trim()) || !item.caption.trim()))) return { key: "validation.profileProjectUrl" };
     if (vCardSocialPresets.some((preset) => form.vcard.socialProfiles[preset].trim() && !normalizeVCardSocialUrl(preset, form.vcard.socialProfiles[preset]))) return { key: "validation.profileSocialUrl" };
@@ -675,7 +677,7 @@ function describeInvalidField(form: WizardForm, key: MessageKey): string {
   const badUrl = (value: string) => Boolean(value.trim()) && !/^https?:\/\//i.test(value.trim());
   if (form.purpose === "VCARD" && key === "validation.profileWebsite" && badUrl(form.vcard.website)) return "Contact details > Website / portfolio URL";
   if (form.purpose === "VCARD" && key === "validation.profileMapUrl" && badUrl(form.vcard.locationMapUrl)) return "Contact details > Location > Map URL";
-  if (form.purpose === "VCARD" && key === "validation.profileFileUrl") { const index = form.vcard.verificationImages.findIndex((item) => item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim())); return `Contact details > Verification / credential image ${index + 1} URL`; }
+  if (form.purpose === "VCARD" && key === "validation.profileFileUrl") { if (form.vcard.bannerImageUrl.trim() && !isValidVCardImageUrl(form.vcard.bannerImageUrl.trim())) return "Contact details > Banner background image URL"; const index = form.vcard.verificationImages.findIndex((item) => item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim())); return `Contact details > Verification / credential image ${index + 1} URL`; }
   if (form.purpose === "VCARD" && key === "validation.profileProjectUrl") {
     const index = form.vcard.portfolioItems.findIndex((item) => (item.imageUrl.trim() && !isValidVCardImageUrl(item.imageUrl.trim())) || (item.imageUrl.trim() && !item.caption.trim()));
     return `Contact details > Recent work / portfolio > Image ${index + 1} (valid image URL and caption required)`;
@@ -860,6 +862,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       address: optional(form.vcard.address),
       location: optional(form.vcard.location || form.vcard.address),
       locationMapUrl: optionalWebUrl(form.vcard.locationMapUrl),
+      bannerImageUrl: optional(form.vcard.bannerImageUrl),
       verificationImages: form.vcard.verificationImages.filter((item) => item.imageUrl.trim()).slice(0, 15).map((item) => ({ imageUrl: item.imageUrl.trim(), ...(item.caption.trim() ? { caption: item.caption.trim() } : {}) })),
       portfolioItems: form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15).map((item) => ({ imageUrl: item.imageUrl.trim(), caption: item.caption.trim() })),
       socialLinks: [...presetSocialLinks, ...form.socialLinks.filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() }))],
