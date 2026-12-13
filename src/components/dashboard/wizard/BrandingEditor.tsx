@@ -17,7 +17,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
   const [uploadError, setUploadError] = useState("");
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadProgress, setUploadProgress] = useState<UploadProgressState>(() => createUploadProgress());
-  const [uploadingCredential, setUploadingCredential] = useState(false);
+  const [uploadingCredential, setUploadingCredential] = useState<number | null>(null);
   const [credentialError, setCredentialError] = useState("");
   const [credentialMessage, setCredentialMessage] = useState("");
   const [credentialProgress, setCredentialProgress] = useState<UploadProgressState>(() => createUploadProgress());
@@ -53,7 +53,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
     }
   }
 
-  async function uploadCredentialImage(file: File | undefined) {
+  async function uploadCredentialImage(file: File | undefined, index: number) {
     if (!file) return;
     setCredentialError("");
     setCredentialMessage("");
@@ -62,24 +62,25 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
       setCredentialProgress(createUploadProgress(file, "failed"));
       return;
     }
-    setUploadingCredential(true);
+    const existing = form.vcard.verificationImages[index]?.imageUrl ?? "";
+    setUploadingCredential(index);
     let latestProgress = createUploadProgress(file, "uploading");
     setCredentialProgress(latestProgress);
     try {
-      const response = await uploadMultipartFile<UploadResponse>("/api/assets", file, { fields: form.vcard.verificationImageUrl ? { replaceUrl: form.vcard.verificationImageUrl } : undefined, onProgress: (progress) => {
+      const response = await uploadMultipartFile<UploadResponse>("/api/assets", file, { fields: existing ? { replaceUrl: existing } : undefined, onProgress: (progress) => {
         latestProgress = { ...latestProgress, ...progress, status: "uploading" };
         setCredentialProgress(latestProgress);
       } });
       const result = response.data;
       if (!response.ok || !result.data?.url) throw new Error(localizedApiError(result, "branding.uploadFallback", t));
-      setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: result.data.url } });
-      setCredentialMessage("Verification image uploaded.");
+      setFormAction({ ...form, vcard: { ...form.vcard, verificationImages: form.vcard.verificationImages.map((item, i) => i === index ? { ...item, imageUrl: result.data!.url! } : item) } });
+      setCredentialMessage("Credential image uploaded.");
       setCredentialProgress({ ...latestProgress, status: "completed", percentage: 100, uploadedBytes: file.size, totalBytes: file.size });
     } catch (reason) {
       setCredentialError(reason instanceof Error ? reason.message : t("branding.uploadFallback"));
       setCredentialProgress({ ...latestProgress, status: "failed" });
     } finally {
-      setUploadingCredential(false);
+      setUploadingCredential(null);
     }
   }
 
@@ -123,18 +124,14 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
             <input type="url" value={brand.logoUrl.startsWith("/manus-storage/") ? "" : brand.logoUrl} onChange={(event) => setFormAction({ ...form, branding: { ...brand, logoUrl: event.target.value } })} placeholder="https://your-site.com/logo.webp" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-faida-navy outline-none transition placeholder:text-slate-400 focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
           </label>
 
-          {form.purpose === "VCARD" ? <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <label className="block text-sm font-semibold text-slate-700" htmlFor="vcard-credential-image">Verification / credential image</label>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <label htmlFor="vcard-credential-image" className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingCredential ? t("branding.uploading") : "Upload credential image"}</label>
-              <input id="vcard-credential-image" type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingCredential} onChange={(event) => { void uploadCredentialImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
-              {form.vcard.verificationImageUrl ? <button type="button" onClick={() => { setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: "" } }); setCredentialMessage(""); }} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700">Remove image</button> : null}
-            </div>
-            <label className="mt-2 block text-xs font-semibold text-slate-600" htmlFor="vcard-credential-image-url">Or paste an image URL</label>
-            <input id="vcard-credential-image-url" type="url" value={form.vcard.verificationImageUrl.startsWith("/manus-storage/") ? "" : form.vcard.verificationImageUrl} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: event.target.value } })} placeholder="https://example.com/credential.jpg" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
-            <UploadProgressFeedback state={credentialProgress} />
-            {credentialMessage ? <p role="status" className="mt-1 text-xs font-medium text-emerald-800">{credentialMessage}</p> : null}
-            {credentialError ? <p role="alert" className="mt-1 text-xs text-rose-700">{credentialError}</p> : null}
+          {form.purpose === "VCARD" ? <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-semibold text-slate-700">Verification / credential images</h4><p className="mt-1 text-xs leading-5 text-faida-slate">Add up to 15 certificates or credentials. Delete removes them from the saved card; replacing an uploaded image releases the previous file.</p></div><button type="button" disabled={form.vcard.verificationImages.length >= 15} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, verificationImages: [...form.vcard.verificationImages, { imageUrl: "", caption: "" }] } })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300 disabled:opacity-40">＋ Add image</button></div>
+            {form.vcard.verificationImages.map((image, index) => <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto]">
+              <div><label className="block text-xs font-semibold text-slate-600">Credential image {index + 1}</label><div className="mt-1.5 flex flex-wrap items-center gap-2"><label htmlFor={`vcard-credential-${index}`} className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingCredential === index ? t("branding.uploading") : image.imageUrl ? "Replace file" : "Upload file"}</label><input id={`vcard-credential-${index}`} type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingCredential !== null} onChange={(event) => { void uploadCredentialImage(event.currentTarget.files?.[0], index); event.currentTarget.value = ""; }} className="sr-only" /></div><input aria-label={`Credential image ${index + 1} URL`} type="url" value={image.imageUrl.startsWith("/manus-storage/") ? "" : image.imageUrl} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, verificationImages: form.vcard.verificationImages.map((item, i) => i === index ? { ...item, imageUrl: event.target.value } : item) } })} placeholder="https://example.com/credential.jpg" className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-faida-teal" /></div>
+              <label className="block text-xs font-semibold text-slate-600">Caption (optional)<input value={image.caption} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, verificationImages: form.vcard.verificationImages.map((item, i) => i === index ? { ...item, caption: event.target.value } : item) } })} placeholder="Certificate, license, credential…" className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-faida-teal" /></label>
+              <button type="button" aria-label={`Delete credential image ${index + 1}`} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, verificationImages: form.vcard.verificationImages.filter((_, i) => i !== index) } })} className="self-end rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">Delete</button>
+            </div>)}
+            <UploadProgressFeedback state={credentialProgress} />{credentialMessage ? <p role="status" className="text-xs font-medium text-emerald-800">{credentialMessage}</p> : null}{credentialError ? <p role="alert" className="text-xs text-rose-700">{credentialError}</p> : null}
           </div> : null}
 
           <div className="grid gap-4 sm:grid-cols-2">

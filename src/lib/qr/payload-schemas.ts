@@ -279,6 +279,10 @@ const vCardPortfolioItemSchema = z.object({
   imageUrl: webUrl,
   caption: z.string().trim().min(1).max(240),
 }).strict();
+const vCardVerificationImageSchema = z.object({
+  imageUrl: vCardImageUrl,
+  caption: z.string().trim().max(240).optional(),
+}).strict();
 
 export const vCardPayloadSchema = z
   .object({
@@ -295,7 +299,8 @@ export const vCardPayloadSchema = z
     location: optionalText(300),
     locationMapUrl: webUrl.optional(),
     verificationImageUrl: vCardImageUrl.optional(),
-    portfolioItems: z.array(vCardPortfolioItemSchema).max(6).default([]),
+    verificationImages: z.array(vCardVerificationImageSchema).max(15).default([]),
+    portfolioItems: z.array(vCardPortfolioItemSchema).max(15).default([]),
     description: optionalText(5000),
     socialLinks: z.array(socialLinkSchema).max(20).default([]),
     pageBackground: vCardColor.optional(),

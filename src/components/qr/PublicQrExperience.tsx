@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { z } from "zod";
 import type { BrandIdentity } from "@/lib/qr/brand";
 import {
@@ -40,6 +41,14 @@ function brandPalette(branding?: BrandIdentity) {
 
 export default function PublicQrExperience({ shortCode, title, destinationType, payload, showcaseItemId }: Props) {
   const { locale, t } = useI18n();
+  const [prefersDarkMode, setPrefersDarkMode] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setPrefersDarkMode(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   if (destinationType === "VCARD") {
     const card = payload as VCardPayload;
     const { accent, accentText } = brandPalette(card.branding);
@@ -48,86 +57,74 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     const lastName = localizedField(copy, "vcard.lastName", card.lastName ?? "") ?? card.lastName ?? "";
     const fullName = localizedField(copy, "vcard.fullName", card.fullName ?? "") || `${firstName} ${lastName}`.trim();
     const displayTitle = localizedText(copy.title, fullName || title);
-    const localizedShortBio = localizedField(copy, "vcard.shortBio", card.shortBio ?? "");
-    const description = localizedShortBio || localizedText(copy.description, card.description ?? "") || "";
+    const description = localizedField(copy, "vcard.shortBio", card.shortBio ?? "") || localizedText(copy.description, card.description ?? "") || "";
     const organization = localizedField(copy, "vcard.organization", card.organization ?? "") ?? card.organization ?? "";
     const jobTitle = localizedField(copy, "vcard.jobTitle", card.jobTitle ?? "") ?? card.jobTitle ?? "";
     const phone = card.phone?.trim() ?? "";
     const email = card.email?.trim() ?? "";
     const website = card.website?.trim() ?? "";
-    const localizedLocation = localizedField(copy, "vcard.location", card.location ?? "");
-    const localizedAddress = localizedField(copy, "vcard.address", card.address ?? "");
-    const address = localizedLocation || localizedAddress || card.location || card.address || "";
+    const address = localizedField(copy, "vcard.location", card.location ?? "") || localizedField(copy, "vcard.address", card.address ?? "") || card.location || card.address || "";
     const socialLinks = (card.socialLinks ?? []).filter((link) => link.url.trim());
     const locationMapUrl = card.locationMapUrl?.trim() || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : "");
-    const verificationImageUrl = card.verificationImageUrl?.trim() ?? "";
-    const portfolioItems = (card.portfolioItems ?? []).filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 6);
-    const pageBackground = card.pageBackground ?? "#F1F5F9";
-    const cardBackground = card.cardBackground ?? "#FFFFFF";
-    const surfaceBackground = card.surfaceBackground ?? "#F8FAFC";
-    const textColor = card.textColor ?? "#0F172A";
-    const mutedTextColor = card.mutedTextColor ?? "#475569";
+    const verificationImages = [
+      ...(card.verificationImages ?? []).map((image) => ({ imageUrl: image.imageUrl?.trim() ?? "", caption: image.caption?.trim() ?? "" })),
+      ...(card.verificationImageUrl?.trim() && !(card.verificationImages ?? []).some((image) => image.imageUrl === card.verificationImageUrl) ? [{ imageUrl: card.verificationImageUrl.trim(), caption: "" }] : []),
+    ].filter((image) => image.imageUrl);
+    const portfolioItems = (card.portfolioItems ?? []).filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15);
+    const pageBackground = card.pageBackground ?? (prefersDarkMode ? "#0B1220" : "#F1F5F9");
+    const cardBackground = card.cardBackground ?? (prefersDarkMode ? "#111827" : "#FFFFFF");
+    const surfaceBackground = card.surfaceBackground ?? (prefersDarkMode ? "#1F2937" : "#F8FAFC");
+    const textColor = card.textColor ?? (prefersDarkMode ? "#F8FAFC" : "#0F172A");
+    const mutedTextColor = card.mutedTextColor ?? (prefersDarkMode ? "#CBD5E1" : "#475569");
     const imagePlacement = card.profileImagePlacement ?? "center";
     const imageShape = card.profileImageShape ?? "circle";
     const initials = (fullName || title).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.slice(0, 1)).join("").toUpperCase();
-    const shapeClip = imageShape === "arch"
-      ? undefined
+    const shapeClip = imageShape === "hexagon"
+      ? "polygon(25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%)"
       : imageShape === "octagon"
-        ? "polygon(25% 3%, 75% 3%, 97% 25%, 97% 75%, 75% 97%, 25% 97%, 3% 75%, 3% 25%)"
-        : imageShape === "hexagon"
-          ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-          : imageShape === "diamond"
-            ? "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)"
-            : imageShape === "heart"
-      ? "polygon(50% 96%, 15% 68%, 3% 49%, 4% 30%, 17% 15%, 34% 14%, 50% 31%, 66% 14%, 83% 15%, 96% 30%, 97% 49%, 85% 68%)"
-      : imageShape === "flower"
-        ? "polygon(50% 0%, 60% 8%, 75% 0%, 80% 18%, 100% 25%, 88% 42%, 100% 50%, 88% 58%, 100% 75%, 80% 82%, 75% 100%, 60% 92%, 50% 100%, 40% 92%, 25% 100%, 20% 82%, 0% 75%, 12% 58%, 0% 50%, 12% 42%, 0% 25%, 20% 18%, 25% 0%, 40% 8%)"
-          : imageShape === "badge"
-            ? "polygon(50% 0%, 92% 18%, 100% 50%, 92% 82%, 50% 100%, 8% 82%, 0% 50%, 8% 18%)"
-            : undefined;
-    const shapeClass = imageShape === "circle" || imageShape === "doubleCircle" || imageShape === "pill" ? "rounded-full" : imageShape === "squircle" ? "rounded-[35%]" : imageShape === "arch" ? "rounded-t-full rounded-b-md" : imageShape === "roundedSquare" || imageShape === "rounded" ? "rounded-2xl" : imageShape === "square" ? "rounded-none" : "";
-    const avatar = (size: string) => {
-      const avatarSize = imageShape === "pill" ? size.replace(/w-(28|20|16)/, (_, width: string) => `w-${width === "28" ? "20" : width === "20" ? "14" : "12"}`) : size;
-      return <div className={`grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${avatarSize}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${surfaceBackground}, 0 0 0 4px ${accent}` : undefined }}>
-      {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
-      </div>;
-    };
-    const hasAdditionalContact = Boolean(jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImageUrl || portfolioItems.length);
+        ? "polygon(30% 2%,70% 2%,98% 30%,98% 70%,70% 98%,30% 98%,2% 70%,2% 30%)"
+        : imageShape === "diamond"
+          ? "polygon(50% 2%,96% 50%,50% 98%,4% 50%)"
+          : undefined;
+    const shapeClass = imageShape === "circle" || imageShape === "doubleCircle" ? "rounded-full" : imageShape === "squircle" ? "rounded-[35%]" : imageShape === "arch" ? "rounded-t-[50%] rounded-b-[12%]" : imageShape === "roundedSquare" ? "rounded-[22%]" : imageShape === "pill" ? "h-32 w-20 rounded-full" : imageShape === "square" ? "rounded-none" : "rounded-none";
+    const avatar = (size: string) => <div className={`vcard-avatar-entry grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${imageShape === "pill" ? "" : size}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${cardBackground}, 0 0 0 5px ${accent}` : undefined }}>
+      {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
+    </div>;
+    const hasAdditionalContact = Boolean(fullName || jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImages.length || portfolioItems.length);
+    const heading = <div className={`min-w-0 ${imagePlacement === "left" ? "text-left" : imagePlacement === "right" ? "text-right" : "text-center"}`}>
+      {card.branding?.brandName ? <p className="mb-2 text-xs font-semibold" style={{ color: mutedTextColor }}>{card.branding.brandName}</p> : null}
+      <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: textColor }}>{t("visitor.digitalBusinessCard")}</p>
+      <h1 className="mt-2 break-words text-2xl font-semibold sm:text-3xl">{displayTitle}</h1>
+      {jobTitle ? <p className="mt-1 break-words text-sm" style={{ color: mutedTextColor }}>{jobTitle}</p> : null}
+      {organization ? <p className="mt-1 break-words text-sm" style={{ color: mutedTextColor }}>{organization}</p> : null}
+    </div>;
     return (
       <div className="w-full rounded-[32px] p-2 sm:p-4" style={{ backgroundColor: pageBackground }}>
-        <section className="mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
+        <style jsx>{`@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}@keyframes vcardPortfolioScroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 0.5rem))}}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}.vcard-portfolio-track{animation:vcardPortfolioScroll 58s linear infinite}.vcard-portfolio:hover .vcard-portfolio-track,.vcard-portfolio:focus-within .vcard-portfolio-track{animation-play-state:paused}@media(prefers-reduced-motion:reduce){.vcard-avatar-entry,.vcard-entry,.vcard-portfolio-track{animation:none!important}}`}</style>
+        <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
-            {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-28 w-28")}</div> : null}
-            {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-20 w-20")}</div> : null}
-            <div className={`flex items-center gap-4 ${imagePlacement === "left" ? "justify-start text-left" : imagePlacement === "right" ? "justify-between text-left" : "justify-center text-center"}`}>
-              {imagePlacement === "left" ? avatar("h-16 w-16") : null}
-              <div className={imagePlacement === "left" || imagePlacement === "right" ? "min-w-0 flex-1" : "min-w-0"}>
-                {card.branding?.brandName ? <p className="mb-2 text-xs font-semibold" style={{ color: mutedTextColor }}>{card.branding.brandName}</p> : null}
-                <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>{t("visitor.digitalBusinessCard")}</p>
-                <h1 className="mt-2 break-words text-2xl font-semibold sm:text-3xl">{displayTitle}</h1>
-                {jobTitle ? <p className="mt-1 text-sm" style={{ color: mutedTextColor }}>{jobTitle}</p> : null}
-                {organization ? <p className="mt-1 text-sm" style={{ color: mutedTextColor }}>{organization}</p> : null}
-              </div>
-              {imagePlacement === "right" ? avatar("h-16 w-16") : null}
-            </div>
+            {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-32 w-32")}</div> : null}
+            {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24")}</div> : null}
+            {imagePlacement === "left" || imagePlacement === "right" ? <div className={`mb-4 flex ${imagePlacement === "right" ? "justify-end" : "justify-start"}`}>{avatar("h-24 w-24")}</div> : null}
+            {heading}
           </header>
           <div className="space-y-3 p-5 sm:p-7">
-            {description ? <p className="whitespace-pre-wrap text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
-            {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="phone" /><span className="min-w-0">{t("visitor.call")} {phone}</span></a> : null}
+            {description ? <p className="whitespace-pre-wrap break-words text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
+            {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="phone" /><span className="min-w-0 break-words">{t("visitor.call")} {phone}</span></a> : null}
             {email ? <a href={`mailto:${encodeURIComponent(email)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="email" /><span className="min-w-0 break-all">{t("visitor.email")} {email}</span></a> : null}
             {website ? <a href={website} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="website" /><span className="min-w-0 break-all">{t("visitor.visitWebsite")}</span></a> : null}
             {locationMapUrl ? <a href={locationMapUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold" style={{ backgroundColor: surfaceBackground, color: mutedTextColor }}><VCardIcon name="location" /><span className="min-w-0 break-words">{address || "Open map"}</span></a> : null}
             {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform)}</span></a>)}</div> : null}
-            {verificationImageUrl ? <figure className="rounded-2xl border p-3" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}><img src={verificationImageUrl} alt="Verification or professional credential" className="mx-auto max-h-72 w-full rounded-xl object-contain" /><figcaption className="mt-2 flex items-center gap-2 text-xs font-semibold" style={{ color: mutedTextColor }}><VCardIcon name="certificate" size={16} />Verification / credential</figcaption></figure> : null}
-            {phone ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard?numberOnly=1`} className="block rounded-xl px-4 py-3.5 text-center text-sm font-extrabold transition hover:opacity-90" style={{ backgroundColor: accent, color: accentText }} download>Save Number</a> : null}
-            {hasAdditionalContact ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90" style={{ borderColor: accent, backgroundColor: cardBackground, color: accent }} download>Save Contact (.vcf)</a> : null}
+            {verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${index}`} className="rounded-2xl border p-3" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}><img src={image.imageUrl} alt={image.caption || `Verification or professional credential ${index + 1}`} loading="lazy" className="mx-auto max-h-72 w-full rounded-xl object-contain object-center" /><figcaption className="mt-2 flex items-center gap-2 text-xs font-semibold" style={{ color: mutedTextColor }}><VCardIcon name="certificate" size={16} />{image.caption || "Verification / credential"}</figcaption></figure>)}
+            {phone ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard?numberOnly=1`} className="block rounded-xl px-4 py-3.5 text-center text-sm font-extrabold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: accent, color: accentText }} download>Save Number</a> : null}
+            {hasAdditionalContact ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Open the downloaded .vcf file and choose “Add to Contacts” or “Save” to store the full contact.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
-              <div className="flex snap-x gap-3 overflow-x-auto pb-2">
-                {portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${index}`} className="w-48 shrink-0 snap-start overflow-hidden rounded-xl border" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}>
-                  <img src={item.imageUrl} alt={item.caption || `Portfolio item ${index + 1}`} loading="lazy" className="h-32 w-full object-cover object-center" />
-                  <figcaption className="min-h-12 px-3 py-2 text-xs leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
-                </figure>)}
+              <div className="vcard-portfolio overflow-hidden" tabIndex={0} aria-label="Portfolio items; pause by hovering or focusing">
+                <div className="vcard-portfolio-track flex w-max gap-4 pb-2">{[...portfolioItems, ...portfolioItems].map((item, index) => <figure key={`${item.imageUrl}-${index}`} className="w-64 shrink-0 overflow-hidden rounded-2xl border sm:w-72" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}>
+                  <img src={item.imageUrl} alt={item.caption} loading={index >= portfolioItems.length ? "lazy" : "eager"} className="h-48 w-full object-cover object-center sm:h-52" />
+                  <figcaption className="min-h-14 px-4 py-3 text-sm leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
+                </figure>)}</div>
               </div>
             </section> : null}
           </div>

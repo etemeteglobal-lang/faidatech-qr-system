@@ -127,26 +127,17 @@ function MobilePreview({ form }: { form: WizardForm }) {
     return url ? [{ platform: vCardSocialLabels[preset], label: vCardSocialLabels[preset], url }] : [];
   });
   const vcardSocialLinks = [...presetSocialLinks, ...form.socialLinks.filter((link) => link.label.trim() && link.url.trim())];
-  const vcardPortfolioItems = form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 6);
+  const vcardPortfolioItems = form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15);
   const vcardMapHref = form.vcard.locationMapUrl.trim() || (form.vcard.location.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.vcard.location)}` : "");
-  const vcardHasAdditionalContact = Boolean(form.vcard.jobTitle || form.vcard.organization || form.vcard.shortBio || form.vcard.email || form.vcard.website || form.vcard.location || form.vcard.locationMapUrl || vcardSocialLinks.length || form.vcard.verificationImageUrl || vcardPortfolioItems.length);
+  const vcardHasAdditionalContact = Boolean(form.vcard.jobTitle || form.vcard.organization || form.vcard.shortBio || form.vcard.email || form.vcard.website || form.vcard.location || form.vcard.locationMapUrl || vcardSocialLinks.length || form.vcard.verificationImages.some((image) => image.imageUrl.trim()) || vcardPortfolioItems.length);
   const vcardShape = form.vcard.profileImageShape;
-  const vcardShapeClass = vcardShape === "circle" || vcardShape === "doubleCircle" || vcardShape === "pill" ? "rounded-full" : vcardShape === "squircle" ? "rounded-[35%]" : vcardShape === "arch" ? "rounded-t-full rounded-b-md" : vcardShape === "roundedSquare" || vcardShape === "rounded" ? "rounded-2xl" : vcardShape === "square" ? "rounded-none" : "";
+  const vcardShapeClass = vcardShape === "circle" || vcardShape === "doubleCircle" ? "rounded-full" : vcardShape === "squircle" ? "rounded-[35%]" : vcardShape === "arch" ? "rounded-t-[50%] rounded-b-[12%]" : vcardShape === "roundedSquare" ? "rounded-[22%]" : vcardShape === "pill" ? "h-16 w-10 rounded-full" : "rounded-none";
   const vcardShapeClip = vcardShape === "octagon"
-    ? "polygon(25% 3%, 75% 3%, 97% 25%, 97% 75%, 75% 97%, 25% 97%, 3% 75%, 3% 25%)"
-    : vcardShape === "diamond"
-      ? "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)"
-      : vcardShape === "heart"
-    ? "polygon(50% 96%, 15% 68%, 3% 49%, 4% 30%, 17% 15%, 34% 14%, 50% 31%, 66% 14%, 83% 15%, 96% 30%, 97% 49%, 85% 68%)"
-    : vcardShape === "flower"
-      ? "polygon(50% 0%, 60% 8%, 75% 0%, 80% 18%, 100% 25%, 88% 42%, 100% 50%, 88% 58%, 100% 75%, 80% 82%, 75% 100%, 60% 92%, 50% 100%, 40% 92%, 25% 100%, 20% 82%, 0% 75%, 12% 58%, 0% 50%, 12% 42%, 0% 25%, 20% 18%, 25% 0%, 40% 8%)"
-      : vcardShape === "hexagon"
-        ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-        : vcardShape === "badge"
-          ? "polygon(50% 0%, 92% 18%, 100% 50%, 92% 82%, 50% 100%, 8% 82%, 0% 50%, 8% 18%)"
-          : undefined;
-  const vcardAvatar = (size: string) => form.branding.logoUrl || vcardInitials ? <span className={`grid shrink-0 place-items-center overflow-hidden border border-white/70 bg-white font-black text-faida-navy shadow-sm ${vcardShapeClass} ${vcardShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${vcardShape === "pill" ? size.replace(/w-(28|20|16)/, (_, width: string) => `w-${width === "28" ? "20" : width === "20" ? "14" : "12"}`) : size}`} style={{ clipPath: vcardShapeClip, borderColor: accent, boxShadow: vcardShape === "doubleCircle" ? `0 0 0 2px ${form.vcard.surfaceBackground}, 0 0 0 4px ${accent}` : undefined }}>
-    {form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-full w-full object-cover" /> : vcardInitials}
+    ? "polygon(30% 2%,70% 2%,98% 30%,98% 70%,70% 98%,30% 98%,2% 70%,2% 30%)"
+    : vcardShape === "diamond" ? "polygon(50% 2%,96% 50%,50% 98%,4% 50%)"
+      : vcardShape === "hexagon" ? "polygon(25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%)" : undefined;
+  const vcardAvatar = (size: string) => form.branding.logoUrl || vcardInitials ? <span className={`grid shrink-0 place-items-center overflow-hidden border border-white/70 bg-white font-black text-faida-navy shadow-sm ${vcardShapeClass} ${vcardShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${vcardShape === "pill" ? "h-16 w-10 rounded-full" : size}`} style={{ clipPath: vcardShapeClip, borderColor: accent, boxShadow: vcardShape === "doubleCircle" ? `0 0 0 2px ${form.vcard.surfaceBackground}, 0 0 0 4px ${accent}` : undefined }}>
+    {form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-full w-full object-cover object-center" /> : vcardInitials}
   </span> : null;
 
   return (
@@ -166,15 +157,15 @@ function MobilePreview({ form }: { form: WizardForm }) {
                   <div className="p-3" style={{ backgroundColor: form.vcard.surfaceBackground }}>
                     {form.vcard.profileImagePlacement === "top" ? <div className="mb-2 flex justify-center">{vcardAvatar("h-14 w-14")}</div> : null}
                     {form.vcard.profileImagePlacement === "center" ? <div className="mb-2 flex justify-center">{vcardAvatar("h-11 w-11")}</div> : null}
-                    <div className={`flex items-center gap-2 ${form.vcard.profileImagePlacement === "left" ? "text-left" : form.vcard.profileImagePlacement === "right" ? "text-left" : "text-center"}`}>
-                      {form.vcard.profileImagePlacement === "left" ? vcardAvatar("h-9 w-9") : null}
+                    <div className={`flex items-center gap-2 ${form.vcard.profileImagePlacement === "left" ? "flex-col items-start text-left" : form.vcard.profileImagePlacement === "right" ? "flex-col items-end text-right" : "text-center"}`}>
+                      {form.vcard.profileImagePlacement === "left" ? vcardAvatar("h-16 w-16") : null}
                       <div className={form.vcard.profileImagePlacement === "left" || form.vcard.profileImagePlacement === "right" ? "min-w-0 flex-1" : "min-w-0 flex-1"}>
                         <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: accent }}>{t("preview.businessCard")}</p>
                         {vcardName || title ? <p className="mt-1 break-words text-sm font-semibold">{vcardName || title}</p> : null}
                         {form.vcard.jobTitle ? <p className="mt-1 break-words text-[10px]" style={{ color: form.vcard.mutedTextColor }}>{form.vcard.jobTitle}</p> : null}
                         {form.vcard.organization ? <p className="mt-0.5 break-words text-[10px]" style={{ color: form.vcard.mutedTextColor }}>{form.vcard.organization}</p> : null}
                       </div>
-                      {form.vcard.profileImagePlacement === "right" ? vcardAvatar("h-9 w-9") : null}
+                      {form.vcard.profileImagePlacement === "right" ? vcardAvatar("h-16 w-16") : null}
                     </div>
                   </div>
                   <div className="space-y-2 p-3">
@@ -184,7 +175,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
                     {form.vcard.website ? <div className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-[10px]" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}><VCardIcon name="website" size={13} /><span className="truncate">{form.vcard.website}</span></div> : null}
                     {vcardMapHref ? <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-[10px]" style={{ backgroundColor: form.vcard.surfaceBackground, color: form.vcard.mutedTextColor }}><VCardIcon name="location" size={13} />{form.vcard.location || "Open map"}</div> : null}
                     {vcardSocialLinks.length ? <div className="flex flex-wrap gap-1">{vcardSocialLinks.map((link, index) => <span key={`${link.platform}-${index}`} className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[8px]" style={{ borderColor: `${accent}66`, color: form.vcard.textColor }}><VCardIcon name={socialIconForPlatform(link.platform)} size={11} />{link.label || link.platform || "Link"}</span>)}</div> : null}
-                    {form.vcard.verificationImageUrl ? <figure className="rounded-lg border p-2" style={{ borderColor: `${accent}44`, backgroundColor: form.vcard.surfaceBackground }}><img src={form.vcard.verificationImageUrl} alt="" className="mx-auto h-20 w-full rounded-md object-contain" /><figcaption className="mt-1 flex items-center gap-1 text-[8px]" style={{ color: form.vcard.mutedTextColor }}><VCardIcon name="certificate" size={11} />Verification / credential</figcaption></figure> : null}
+                    {form.vcard.verificationImages.filter((image) => image.imageUrl.trim()).map((image, index) => <figure key={`${image.imageUrl}-${index}`} className="rounded-lg border p-2" style={{ borderColor: `${accent}44`, backgroundColor: form.vcard.surfaceBackground }}><img src={image.imageUrl} alt="" className="mx-auto h-20 w-full rounded-md object-contain object-center" /><figcaption className="mt-1 flex items-center gap-1 text-[8px]" style={{ color: form.vcard.mutedTextColor }}><VCardIcon name="certificate" size={11} />{image.caption || "Verification / credential"}</figcaption></figure>)}
                     {form.vcard.phone ? <div className="rounded-lg px-3 py-2 text-center text-[9px] font-extrabold" style={{ backgroundColor: accent, color: accentText }}>Save Number</div> : null}
                     {vcardHasAdditionalContact ? <div className="rounded-lg border px-3 py-2 text-center text-[9px] font-bold" style={{ borderColor: accent, color: accent }}>Save Contact (.vcf)</div> : null}
                     {vcardPortfolioItems.length ? <div className="pt-1"><p className="mb-2 text-[9px] font-bold">Recent work / portfolio</p><div className="flex gap-2 overflow-x-auto pb-1">{vcardPortfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${index}`} className="w-24 shrink-0 overflow-hidden rounded-lg border" style={{ borderColor: `${accent}44`, backgroundColor: form.vcard.surfaceBackground }}><img src={item.imageUrl} alt="" className="h-16 w-full object-cover object-center" /><figcaption className="px-1.5 py-1 text-[8px] leading-3" style={{ color: form.vcard.mutedTextColor }}>{item.caption}</figcaption></figure>)}</div></div> : null}

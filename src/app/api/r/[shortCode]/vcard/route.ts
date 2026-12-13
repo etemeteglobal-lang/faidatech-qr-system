@@ -49,6 +49,9 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     const socialLinks = Array.isArray(fields.socialLinks)
       ? fields.socialLinks.filter((link): link is { platform: string; url: string } => typeof link === "object" && link !== null && "platform" in link && "url" in link && typeof link.platform === "string" && typeof link.url === "string")
       : [];
+    const verificationImages = Array.isArray(fields.verificationImages)
+      ? fields.verificationImages.flatMap((image) => typeof image === "object" && image !== null && "imageUrl" in image && typeof image.imageUrl === "string" && /^https?:\/\//i.test(image.imageUrl.trim()) ? [image.imageUrl.trim()] : [])
+      : /^https?:\/\//i.test(text("verificationImageUrl")) ? [text("verificationImageUrl")] : [];
     const lines = [
       "BEGIN:VCARD",
       "VERSION:3.0",
@@ -62,7 +65,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       ...(!numberOnly && text("locationMapUrl") ? [`URL;TYPE=MAP:${escapeVCard(text("locationMapUrl"))}`] : []),
       ...(!numberOnly && (text("location") || text("address")) ? [`ADR;TYPE=WORK:;;${escapeVCard(text("location") || text("address"))};;;;`] : []),
       ...(!numberOnly && (text("shortBio") || text(isSectorProfile ? "bio" : "description")) ? [`NOTE:${escapeVCard(text("shortBio") || text(isSectorProfile ? "bio" : "description"))}`] : []),
-      ...(!numberOnly && /^https?:\/\//i.test(text("verificationImageUrl")) ? [`PHOTO;VALUE=URI:${escapeVCard(text("verificationImageUrl"))}`] : []),
+      ...(!numberOnly ? verificationImages.map((imageUrl) => `PHOTO;VALUE=URI:${escapeVCard(imageUrl)}`) : []),
       ...(!numberOnly ? socialLinks.map((link) => `X-SOCIALPROFILE;TYPE=${escapeVCard(link.platform)}:${escapeVCard(link.url)}`) : []),
       ...(!numberOnly && Array.isArray(fields.portfolioItems) ? fields.portfolioItems.flatMap((item) => {
         if (typeof item !== "object" || item === null || !("imageUrl" in item) || !("caption" in item) || typeof item.imageUrl !== "string" || typeof item.caption !== "string" || !item.imageUrl.trim() || !item.caption.trim()) return [];
