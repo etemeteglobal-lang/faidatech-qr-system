@@ -147,14 +147,14 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
           {!qrSafe ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t("branding.contrastWarning", { current: colorContrastRatio(brand.qrForeground, qrBackground).toFixed(1), minimum: "4.5" })}</p> : null}
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="self-start rounded-2xl border border-slate-200 bg-white p-4 lg:sticky lg:top-4 lg:max-h-[min(70vh,34rem)] lg:overflow-y-auto">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faida-slate">{t("branding.preview")}</p>
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-100 p-3">
             {brand.logoUrl ? <img src={brand.logoUrl} alt={t("branding.logoPreview")} className="h-11 w-11 rounded-xl border border-slate-100 object-contain p-1" /> : <span className="grid h-11 w-11 place-items-center rounded-xl text-lg font-black" style={{ backgroundColor: brand.accentColor, color: accentText }}>{(brand.brandName.trim().slice(0, 1) || "B").toUpperCase()}</span>}
             <span className="min-w-0"><strong className="block truncate text-sm text-faida-navy">{brand.brandName.trim() || t("preview.defaultBrand")}</strong><span className="mt-0.5 block text-[10px] text-faida-slate">{t("branding.visitorExperience")}</span></span>
           </div>
           <div className="mt-3 rounded-xl bg-slate-50 p-3">
-            <div className="mx-auto grid aspect-square w-full max-w-[120px] grid-cols-7 gap-1 rounded-lg bg-white p-2" aria-label="Illustrative QR preview">
+            <div className="mx-auto grid aspect-square w-full max-w-[96px] grid-cols-7 gap-1 rounded-lg bg-white p-2" aria-label="Illustrative QR preview">
               {Array.from({ length: 49 }, (_, index) => <span key={index} className="rounded-[2px]" style={{ backgroundColor: ((index * 17 + Math.floor(index / 7) * 11) % 5 < 2 || [0, 1, 2, 7, 9, 14, 21, 35, 42, 43, 44, 47, 48].includes(index)) ? brand.qrForeground : "transparent" }} />)}
             </div>
             <p className="mt-2 text-center text-[10px] leading-4 text-faida-slate">{t("branding.illustrativeOnly")}</p>
