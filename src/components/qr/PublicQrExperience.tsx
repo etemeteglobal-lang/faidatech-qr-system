@@ -209,7 +209,17 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
         <style jsx>{`@keyframes vcardEntryLogo{0%{opacity:0;transform:translateY(14px) scale(.82)}65%{opacity:1;transform:translateY(0) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}.vcard-entry-logo{animation:vcardEntryLogo 720ms cubic-bezier(.2,.8,.2,1) both}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}@media(prefers-reduced-motion:reduce){.vcard-entry-logo,.vcard-avatar-entry,.vcard-entry{animation:none!important}}`}</style>
         <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
-            {imagePlacement === "bannerOverlap" ? <div className="relative mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8"><div aria-hidden="true" className="relative h-40 overflow-hidden sm:h-44" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }}>{card.bannerImageUrl ? <img src={card.bannerImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" /> : null}</div><div className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-[28px] p-1" style={{ backgroundColor: surfaceBackground }}>{avatar("h-24 w-24 sm:h-28 sm:w-28", "h-24 w-16 sm:h-28 sm:w-20")}</div></div> : null}
+            {imagePlacement === "bannerOverlap" ? (
+              <div className="relative isolate mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8">
+                <div aria-hidden="true" className="relative z-0 h-40 overflow-hidden sm:h-44" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }}>
+                  {card.bannerImageUrl ? <img src={card.bannerImageUrl} alt="" className="absolute inset-0 z-0 h-full w-full object-cover object-center" /> : null}
+                  <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-transparent to-black/10" />
+                </div>
+                <div className={`absolute z-10 -bottom-12 left-1/2 -translate-x-1/2 p-1.5 ${shapeClass}`} style={{ backgroundColor: surfaceBackground, clipPath: shapeClip }}>
+                  {avatar("h-24 w-24 sm:h-28 sm:w-28", "h-24 w-16 sm:h-28 sm:w-20")}
+                </div>
+              </div>
+            ) : null}
             {imagePlacement === "top" ? <div className="relative -mx-5 -mt-5 mb-5 h-40 overflow-hidden sm:-mx-8 sm:-mt-8 sm:h-52">{card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : <div className="grid h-full w-full place-items-center text-4xl font-bold" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})`, color: accentText }}>{initials}</div>}</div> : null}
             {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24", "h-24 w-16")}</div> : null}
             {isSidePlacement ? (

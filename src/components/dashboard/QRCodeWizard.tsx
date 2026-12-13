@@ -157,7 +157,17 @@ function MobilePreview({ form }: { form: WizardForm }) {
                 <div className="overflow-hidden rounded-xl border border-black/10 shadow-sm" style={{ backgroundColor: form.vcard.cardBackground, color: form.vcard.textColor }}>
                   <div className="p-3" style={{ backgroundColor: form.vcard.surfaceBackground }}>
                     {form.vcard.profileImagePlacement === "top" ? <div className="relative -mx-3 -mt-3 mb-3 h-24 overflow-hidden">{form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-full w-full object-cover object-center" /> : <div className="grid h-full w-full place-items-center text-2xl font-bold" style={{ background: `linear-gradient(135deg, ${accent}, ${form.vcard.surfaceBackground})`, color: accentText }}>{vcardInitials}</div>}</div> : null}
-                    {form.vcard.profileImagePlacement === "bannerOverlap" ? <div className="relative mb-9 -mx-3 -mt-3"><div aria-hidden="true" className="relative h-14 overflow-hidden rounded-t-xl" style={{ background: `linear-gradient(135deg, ${accent}, ${form.vcard.surfaceBackground})` }}>{form.vcard.bannerImageUrl ? <img src={form.vcard.bannerImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" /> : null}</div><div className="absolute -bottom-7 left-1/2 -translate-x-1/2 rounded-xl p-1" style={{ backgroundColor: form.vcard.surfaceBackground }}>{vcardAvatar("h-14 w-14", "h-14 w-9")}</div></div> : null}
+                    {form.vcard.profileImagePlacement === "bannerOverlap" ? (
+                      <div className="relative isolate mb-9 -mx-3 -mt-3">
+                        <div aria-hidden="true" className="relative z-0 h-14 overflow-hidden rounded-t-xl" style={{ background: `linear-gradient(135deg, ${accent}, ${form.vcard.surfaceBackground})` }}>
+                          {form.vcard.bannerImageUrl ? <img src={form.vcard.bannerImageUrl} alt="" className="absolute inset-0 z-0 h-full w-full object-cover object-center" /> : null}
+                          <div className="absolute inset-0 z-[1] bg-gradient-to-b from-black/5 via-transparent to-black/10" />
+                        </div>
+                        <div className={`absolute z-10 -bottom-7 left-1/2 -translate-x-1/2 p-1.5 ${vcardShapeClass}`} style={{ backgroundColor: form.vcard.surfaceBackground, clipPath: vcardShapeClip }}>
+                          {vcardAvatar("h-14 w-14", "h-14 w-9")}
+                        </div>
+                      </div>
+                    ) : null}
                     {form.vcard.profileImagePlacement === "center" ? <div className="mb-2 flex justify-center">{vcardAvatar("h-12 w-12", "h-12 w-8")}</div> : null}
                     {isVcardSidePlacement ? (
                       <>
