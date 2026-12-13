@@ -59,9 +59,15 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
       ...(!numberOnly && (isSectorProfile ? text("role") : text("jobTitle")) ? [`TITLE:${escapeVCard(isSectorProfile ? text("role") : text("jobTitle"))}`] : []),
       ...(!numberOnly && text("email") ? [`EMAIL;TYPE=INTERNET:${escapeVCard(text("email"))}`] : []),
       ...(!numberOnly && text("website") ? [`URL:${escapeVCard(text("website"))}`] : []),
+      ...(!numberOnly && text("locationMapUrl") ? [`URL;TYPE=MAP:${escapeVCard(text("locationMapUrl"))}`] : []),
       ...(!numberOnly && (text("location") || text("address")) ? [`ADR;TYPE=WORK:;;${escapeVCard(text("location") || text("address"))};;;;`] : []),
       ...(!numberOnly && (text("shortBio") || text(isSectorProfile ? "bio" : "description")) ? [`NOTE:${escapeVCard(text("shortBio") || text(isSectorProfile ? "bio" : "description"))}`] : []),
+      ...(!numberOnly && /^https?:\/\//i.test(text("verificationImageUrl")) ? [`PHOTO;VALUE=URI:${escapeVCard(text("verificationImageUrl"))}`] : []),
       ...(!numberOnly ? socialLinks.map((link) => `X-SOCIALPROFILE;TYPE=${escapeVCard(link.platform)}:${escapeVCard(link.url)}`) : []),
+      ...(!numberOnly && Array.isArray(fields.portfolioItems) ? fields.portfolioItems.flatMap((item) => {
+        if (typeof item !== "object" || item === null || !("imageUrl" in item) || !("caption" in item) || typeof item.imageUrl !== "string" || typeof item.caption !== "string" || !item.imageUrl.trim() || !item.caption.trim()) return [];
+        return [`X-PORTFOLIO:${escapeVCard(item.imageUrl)}`, `X-PORTFOLIO-CAPTION:${escapeVCard(item.caption)}`];
+      }) : []),
       "END:VCARD",
     ];
 

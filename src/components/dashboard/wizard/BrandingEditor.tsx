@@ -17,6 +17,10 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
   const [uploadError, setUploadError] = useState("");
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadProgress, setUploadProgress] = useState<UploadProgressState>(() => createUploadProgress());
+  const [uploadingCredential, setUploadingCredential] = useState(false);
+  const [credentialError, setCredentialError] = useState("");
+  const [credentialMessage, setCredentialMessage] = useState("");
+  const [credentialProgress, setCredentialProgress] = useState<UploadProgressState>(() => createUploadProgress());
   const brand = form.branding;
 
   async function uploadLogo(file: File | undefined) {
@@ -49,7 +53,38 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
     }
   }
 
-  const qrSafe = isScanSafeQrForeground(brand.qrForeground);
+  async function uploadCredentialImage(file: File | undefined) {
+    if (!file) return;
+    setCredentialError("");
+    setCredentialMessage("");
+    if (file.size > 2 * 1024 * 1024) {
+      setCredentialError(t("error.uploadTooLarge", { size: "2" }));
+      setCredentialProgress(createUploadProgress(file, "failed"));
+      return;
+    }
+    setUploadingCredential(true);
+    let latestProgress = createUploadProgress(file, "uploading");
+    setCredentialProgress(latestProgress);
+    try {
+      const response = await uploadMultipartFile<UploadResponse>("/api/assets", file, { fields: form.vcard.verificationImageUrl ? { replaceUrl: form.vcard.verificationImageUrl } : undefined, onProgress: (progress) => {
+        latestProgress = { ...latestProgress, ...progress, status: "uploading" };
+        setCredentialProgress(latestProgress);
+      } });
+      const result = response.data;
+      if (!response.ok || !result.data?.url) throw new Error(localizedApiError(result, "branding.uploadFallback", t));
+      setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: result.data.url } });
+      setCredentialMessage("Verification image uploaded.");
+      setCredentialProgress({ ...latestProgress, status: "completed", percentage: 100, uploadedBytes: file.size, totalBytes: file.size });
+    } catch (reason) {
+      setCredentialError(reason instanceof Error ? reason.message : t("branding.uploadFallback"));
+      setCredentialProgress({ ...latestProgress, status: "failed" });
+    } finally {
+      setUploadingCredential(false);
+    }
+  }
+
+  const qrBackground = form.purpose === "VCARD" ? form.profile.qrPageBackground : "#FFFFFF";
+  const qrSafe = form.purpose === "VCARD" ? colorContrastRatio(brand.qrForeground, qrBackground) >= 4.5 : isScanSafeQrForeground(brand.qrForeground);
   const accentText = getReadableTextColor(brand.accentColor);
 
   return (
@@ -71,11 +106,11 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
           </label>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700" htmlFor="brand-logo-upload">{t("branding.logoUpload")}</label>
+            <label className="block text-sm font-semibold text-slate-700" htmlFor="brand-logo-upload">{form.purpose === "VCARD" ? "Profile photo / logo" : t("branding.logoUpload")}</label>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <label htmlFor="brand-logo-upload" className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-faida-navy shadow-sm transition hover:border-faida-teal hover:bg-teal-50/40 focus-within:ring-4 focus-within:ring-teal-100">{uploading ? t("branding.uploading") : t("branding.uploadLogo")}</label>
+              <label htmlFor="brand-logo-upload" className="inline-flex cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-faida-navy shadow-sm transition hover:border-faida-teal hover:bg-teal-50/40 focus-within:ring-4 focus-within:ring-teal-100">{uploading ? t("branding.uploading") : form.purpose === "VCARD" ? "Upload photo / logo" : t("branding.uploadLogo")}</label>
               <input id="brand-logo-upload" type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => { void uploadLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
-              {brand.logoUrl ? <button type="button" onClick={() => { setFormAction({ ...form, branding: { ...brand, logoUrl: "" } }); setUploadMessage(""); }} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700">{t("branding.removeLogo")}</button> : null}
+              {brand.logoUrl ? <button type="button" onClick={() => { setFormAction({ ...form, branding: { ...brand, logoUrl: "" } }); setUploadMessage(""); }} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700">{form.purpose === "VCARD" ? "Remove profile photo / logo" : t("branding.removeLogo")}</button> : null}
             </div>
             <p className="mt-1.5 text-[11px] leading-5 text-faida-slate">{t("branding.imageRequirements")}</p>
             <UploadProgressFeedback state={uploadProgress} />
@@ -84,9 +119,23 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
           </div>
 
           <label className="block text-sm font-semibold text-slate-700">
-            <span>{t("branding.hostedLogo")}</span>
+            <span>{form.purpose === "VCARD" ? "Profile photo / logo URL" : t("branding.hostedLogo")}</span>
             <input type="url" value={brand.logoUrl.startsWith("/manus-storage/") ? "" : brand.logoUrl} onChange={(event) => setFormAction({ ...form, branding: { ...brand, logoUrl: event.target.value } })} placeholder="https://your-site.com/logo.webp" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal text-faida-navy outline-none transition placeholder:text-slate-400 focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
           </label>
+
+          {form.purpose === "VCARD" ? <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <label className="block text-sm font-semibold text-slate-700" htmlFor="vcard-credential-image">Verification / credential image</label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <label htmlFor="vcard-credential-image" className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-faida-teal">{uploadingCredential ? t("branding.uploading") : "Upload credential image"}</label>
+              <input id="vcard-credential-image" type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingCredential} onChange={(event) => { void uploadCredentialImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
+              {form.vcard.verificationImageUrl ? <button type="button" onClick={() => { setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: "" } }); setCredentialMessage(""); }} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-700">Remove image</button> : null}
+            </div>
+            <label className="mt-2 block text-xs font-semibold text-slate-600" htmlFor="vcard-credential-image-url">Or paste an image URL</label>
+            <input id="vcard-credential-image-url" type="url" value={form.vcard.verificationImageUrl.startsWith("/manus-storage/") ? "" : form.vcard.verificationImageUrl} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, verificationImageUrl: event.target.value } })} placeholder="https://example.com/credential.jpg" className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
+            <UploadProgressFeedback state={credentialProgress} />
+            {credentialMessage ? <p role="status" className="mt-1 text-xs font-medium text-emerald-800">{credentialMessage}</p> : null}
+            {credentialError ? <p role="alert" className="mt-1 text-xs text-rose-700">{credentialError}</p> : null}
+          </div> : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm font-semibold text-slate-700">
@@ -98,7 +147,7 @@ export default function BrandingEditor({ form, setFormAction }: { form: WizardFo
               <span><span className="block">{t("branding.qrInk")}</span><span className="mt-0.5 block font-mono text-[11px] text-faida-slate">{brand.qrForeground.toUpperCase()}</span></span>
             </label>
           </div>
-          {!qrSafe ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t("branding.contrastWarning", { current: colorContrastRatio(brand.qrForeground, "#FFFFFF").toFixed(1), minimum: "4.5" })}</p> : null}
+          {!qrSafe ? <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">{t("branding.contrastWarning", { current: colorContrastRatio(brand.qrForeground, qrBackground).toFixed(1), minimum: "4.5" })}</p> : null}
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4">

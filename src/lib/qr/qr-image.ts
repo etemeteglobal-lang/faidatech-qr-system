@@ -8,16 +8,28 @@ type LogoPlacement = "none" | "center" | "above";
 type DotStyle = "square" | "round" | "small" | "large" | "styled" | "circle" | "diamond" | "heart" | "line";
 type FrameStyle = "none" | "square" | "rounded" | "badge" | "circle" | "brand";
 
-function optionsFor(qrForeground?: string, qrBackground?: string, qrEyeColor?: string) {
+function customContrastRatio(foreground: string, background: string): number {
+  const luminance = (hex: string) => {
+    const channels = hex.slice(1).match(/.{2}/g)?.map((part) => Number.parseInt(part, 16) / 255) ?? [];
+    const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+  };
+  const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function optionsFor(qrForeground?: string, qrBackground?: string, qrEyeColor?: string, allowCustomContrast = false) {
   const page = qrBackground ?? "#FFFFFF";
   if (!/^#[0-9A-Fa-f]{6}$/.test(page)) throw new Error("QR background color must be a #RRGGBB value.");
   const foreground = qrForeground ?? "#0F172A";
-  if (!/^#[0-9A-Fa-f]{6}$/.test(foreground) || !isQrForegroundContrastSafe(foreground)) {
-    throw new Error("QR foreground color must be a #RRGGBB value with at least 4.5:1 contrast against white.");
+  const foregroundSafe = allowCustomContrast ? customContrastRatio(foreground, page) >= 4.5 : isQrForegroundContrastSafe(foreground);
+  if (!/^#[0-9A-Fa-f]{6}$/.test(foreground) || !foregroundSafe) {
+    throw new Error(`QR foreground color must have at least 4.5:1 contrast against ${allowCustomContrast ? "the selected QR background" : "white"}.`);
   }
   const eyes = qrEyeColor ?? foreground;
-  if (!/^#[0-9A-Fa-f]{6}$/.test(eyes) || !isQrForegroundContrastSafe(eyes)) {
-    throw new Error("QR eye and frame color must be a #RRGGBB value with at least 4.5:1 contrast against white.");
+  const eyesSafe = allowCustomContrast ? customContrastRatio(eyes, page) >= 4.5 : isQrForegroundContrastSafe(eyes);
+  if (!/^#[0-9A-Fa-f]{6}$/.test(eyes) || !eyesSafe) {
+    throw new Error(`QR eye and frame color must have at least 4.5:1 contrast against ${allowCustomContrast ? "the selected QR background" : "white"}.`);
   }
   return { foreground, eyes, page };
 }
@@ -68,8 +80,8 @@ function renderModule(x: number, y: number, scale: number, dots: DotStyle, color
   return `<rect x="${px}" y="${py}" width="${scale}" height="${scale}" rx="${radius}" fill="${color}"/>`;
 }
 
-async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string): Promise<string> {
-  const { foreground, eyes, page } = optionsFor(qrForeground, qrBackground, qrEyeColor);
+async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
+  const { foreground, eyes, page } = optionsFor(qrForeground, qrBackground, qrEyeColor, allowCustomContrast);
   const dots = validDotStyle(dotStyle);
   const frame = validFrameStyle(frameStyle);
   const qr = QRCode.create(getPublicQrUrl(shortCode), { errorCorrectionLevel: "H" });
@@ -87,7 +99,7 @@ async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?
   const background = `<rect width="${viewWidth}" height="${viewHeight}" fill="${page}"/>`;
   const frameRadius = frame === "circle" ? Math.min(viewWidth, viewHeight) / 2 : frame === "rounded" ? 3 : frame === "badge" ? 5 : frame === "brand" ? 4 : 0;
   const frameMarkup = frame === "none" ? "" : `<rect x="0.5" y="0.5" width="${viewWidth - 1}" height="${viewHeight - 1}" rx="${frameRadius}" fill="none" stroke="${eyes}" stroke-width="${frame === "brand" || frame === "badge" ? 1.2 : 0.7}"/>`;
-  const quietZone = `<rect x="${qrX}" y="${qrY}" width="${qrSize}" height="${qrSize}" fill="#FFFFFF"/>`;
+  const quietZone = `<rect x="${qrX}" y="${qrY}" width="${qrSize}" height="${qrSize}" fill="${allowCustomContrast ? page : "#FFFFFF"}"/>`;
   const cells: string[] = [];
   const smallScale = dots === "small" ? 0.62 : dots === "round" || dots === "circle" ? 0.78 : dots === "styled" ? 0.86 : 1;
   for (let y = 0; y < matrix.size; y += 1) {
@@ -115,14 +127,14 @@ async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${viewWidth} ${viewHeight}" width="${outputWidth}" height="${outputHeight}" role="img" aria-label="Scannable QR code"><title>Scannable QR code</title>${background}${frameMarkup}${quietZone}${cells.join("")}${logoMarkup}</svg>`;
 }
 
-export async function generateQrImageDataUrl(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string): Promise<string> {
-  const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor);
+export async function generateQrImageDataUrl(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
+  const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast);
   const png = await sharp(Buffer.from(svg)).png().toBuffer();
   return `data:image/png;base64,${png.toString("base64")}`;
 }
-export async function generateQrPng(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string): Promise<Buffer> {
-  return sharp(Buffer.from(await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor))).png().toBuffer();
+export async function generateQrPng(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<Buffer> {
+  return sharp(Buffer.from(await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast))).png().toBuffer();
 }
-export async function generateQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string): Promise<string> {
-  return makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor);
+export async function generateQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
+  return makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast);
 }

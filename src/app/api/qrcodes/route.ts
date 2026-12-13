@@ -161,7 +161,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       const profileQrDots = usesCustomQrStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
       const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
       const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
-      const qrImageDataUrl = await generateQrImageDataUrl(shortCode, readBrandIdentity(payload)?.qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor);
+      const qrForeground = vCardStyle && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(payload)?.qrForeground;
+      const qrImageDataUrl = await generateQrImageDataUrl(shortCode, qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle);
 
       try {
         const qrCode = await prisma.qRCode.create({

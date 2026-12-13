@@ -268,6 +268,17 @@ function readableContrast(foreground: string, background: string): boolean {
 }
 
 const vCardColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+const tenantImageUrl = z.string().trim().min(1).max(2048).refine((value) => {
+  if (!value.startsWith("/manus-storage/")) return false;
+  const key = value.slice("/manus-storage/".length);
+  return Boolean(key) && /^[A-Za-z0-9._/-]+$/.test(key) && !key.includes("..") && !key.includes("//") && !key.endsWith("/");
+}, "Image URL must be HTTP(S) or a safe /manus-storage path.");
+const vCardImageUrl = z.union([webUrl, tenantImageUrl]);
+const vCardBrandIdentitySchema = brandIdentitySchema.extend({ qrForeground: vCardColor.optional() });
+const vCardPortfolioItemSchema = z.object({
+  imageUrl: webUrl,
+  caption: z.string().trim().min(1).max(240),
+}).strict();
 
 export const vCardPayloadSchema = z
   .object({
@@ -282,6 +293,9 @@ export const vCardPayloadSchema = z
     website: webUrl.optional(),
     address: optionalText(300),
     location: optionalText(300),
+    locationMapUrl: webUrl.optional(),
+    verificationImageUrl: vCardImageUrl.optional(),
+    portfolioItems: z.array(vCardPortfolioItemSchema).max(6).default([]),
     description: optionalText(5000),
     socialLinks: z.array(socialLinkSchema).max(20).default([]),
     pageBackground: vCardColor.optional(),
@@ -290,14 +304,14 @@ export const vCardPayloadSchema = z
     textColor: vCardColor.optional(),
     mutedTextColor: vCardColor.optional(),
     profileImagePlacement: z.enum(["center", "top", "left", "right"]).optional(),
-    profileImageShape: z.enum(["circle", "square", "rounded", "heart", "flower", "hexagon", "badge"]).optional(),
+    profileImageShape: z.enum(["circle", "squircle", "arch", "roundedSquare", "hexagon", "octagon", "pill", "diamond", "doubleCircle", "square", "rounded", "heart", "flower", "badge"]).optional(),
     qrPageBackground: vCardColor.optional(),
-    qrEyeColor: vCardColor.refine(isQrForegroundContrastSafe, "QR eye and frame color must have at least 4.5:1 contrast against white.").optional(),
+    qrEyeColor: vCardColor.optional(),
     qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),
     qrDots: z.enum(["square", "round", "circle", "diamond", "heart", "line"]).optional(),
     qrLogoPlacement: z.enum(["none", "center", "above"]).optional(),
     localizedContent: localizedContentSchema,
-    branding: brandIdentitySchema.optional(),
+    branding: vCardBrandIdentitySchema.optional(),
   })
   .strict()
   .superRefine((card, context) => {

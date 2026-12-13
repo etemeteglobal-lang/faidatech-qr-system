@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { WizardForm, WizardPurpose } from "@/components/dashboard/wizard/model";
+import { vCardSocialLabels, vCardSocialPresets, type WizardForm, type WizardPurpose } from "@/components/dashboard/wizard/model";
 import { useI18n } from "@/i18n/LocaleProvider";
 import type { MessageKey } from "@/i18n/messages";
 import { supportedLanguages } from "@/components/dashboard/wizard/model";
 import SectorProfileEditor from "@/components/dashboard/wizard/SectorProfileEditor";
+import VCardIcon from "@/components/qr/VCardIcon";
 
 const copyKeys: Record<string, MessageKey> = {
   "Landing-page content": "field.landingContent",
@@ -111,6 +112,17 @@ const copyKeys: Record<string, MessageKey> = {
  };
 
 type Translator = ReturnType<typeof useI18n>["t"];
+const vCardSocialPlaceholders = {
+  telegram: "@username",
+  whatsapp: "+251 9… or wa.me link",
+  linkedin: "username or linkedin.com/in/…",
+  x: "@username",
+  instagram: "@username",
+  youtube: "@channel or channel URL",
+  tiktok: "@username",
+  meeting: "calendly.com/username or meeting URL",
+} as const;
+
 function localizedCopy(value: string | undefined, t: Translator): string | undefined {
   if (!value) return value;
   const key = copyKeys[value];
@@ -283,19 +295,33 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
           <TextField label="Email" value={form.vcard.email} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, email: value } })} placeholder="name@example.com" type="email" />
           <TextField label="Website / portfolio" value={form.vcard.website} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, website: value } })} placeholder="https://example.com" type="url" />
           <TextField label="Location / city" value={form.vcard.location} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, location: value, address: value } })} placeholder="Addis Ababa, Ethiopia" />
+          <TextField label="Custom map URL (optional)" value={form.vcard.locationMapUrl} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, locationMapUrl: value } })} placeholder="https://maps.google.com/…" type="url" />
           <div className="sm:col-span-2"><TextArea label="Short bio" value={form.vcard.shortBio} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, shortBio: value } })} placeholder="A brief introduction visitors can read on your card." rows={3} /></div>
         </div>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Social & messaging links</h4><p className="mt-0.5 text-xs text-faida-slate">Add WhatsApp, Telegram, LinkedIn, X/Twitter, a meeting link, or another profile.</p></div><button type="button" onClick={() => setFormAction({ ...form, socialLinks: [...form.socialLinks, { platform: "", label: "", url: "" }] })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300">＋ Add link</button></div>
-          <datalist id="vcard-social-platforms"><option value="WhatsApp" /><option value="Telegram" /><option value="LinkedIn" /><option value="X / Twitter" /><option value="Meeting / Calendar" /></datalist>
+        <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+          <div><h4 className="text-sm font-semibold text-slate-700">Social & messaging profiles</h4><p className="mt-0.5 text-xs text-faida-slate">Enter a username or handle; profile links are built automatically. Paste a full profile URL when you prefer.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {vCardSocialPresets.map((platform) => <label key={platform} className="block text-sm font-semibold text-slate-700">
+              <span className="flex items-center gap-2"><VCardIcon name={platform} size={17} />{vCardSocialLabels[platform]}</span>
+              <input type="text" value={form.vcard.socialProfiles[platform]} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, socialProfiles: { ...form.vcard.socialProfiles, [platform]: event.target.value } } })} placeholder={vCardSocialPlaceholders[platform]} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-normal outline-none focus:border-faida-teal focus:ring-4 focus:ring-teal-50" />
+            </label>)}
+          </div>
+          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Custom links</h4><p className="mt-0.5 text-xs text-faida-slate">Add a label and URL for any other profile or destination.</p></div><button type="button" onClick={() => setFormAction({ ...form, socialLinks: [...form.socialLinks, { platform: "Custom", label: "", url: "" }] })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300">＋ Add custom link</button></div>
           {form.socialLinks.map((link, index) => (
-            <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[0.8fr_0.8fr_1.4fr_auto]">
-              <input list="vcard-social-platforms" aria-label="Social or messaging platform" value={link.platform} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, platform: event.target.value } : item) })} placeholder="Platform" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <input aria-label="Link label" value={link.label} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} placeholder="Link label" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <input aria-label="Social or meeting URL" type="url" value={link.url} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, url: event.target.value } : item) })} placeholder="https://…" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <button type="button" aria-label="Remove social or messaging link" onClick={() => setFormAction({ ...form, socialLinks: form.socialLinks.filter((_, i) => i !== index) })} className="rounded-lg px-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
+            <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1fr_1.5fr_auto]">
+              <input aria-label="Custom link label" value={link.label} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, platform: "Custom", label: event.target.value } : item) })} placeholder="Link label" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
+              <input aria-label="Custom link URL" type="url" value={link.url} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, url: event.target.value } : item) })} placeholder="https://…" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
+              <button type="button" aria-label="Remove custom link" onClick={() => setFormAction({ ...form, socialLinks: form.socialLinks.filter((_, i) => i !== index) })} className="rounded-lg px-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
             </div>
           ))}
+        </div>
+        <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Recent work / portfolio</h4><p className="mt-0.5 text-xs text-faida-slate">Add up to six image URLs with a short caption. Only complete images appear publicly.</p></div><button type="button" disabled={form.vcard.portfolioItems.length >= 6} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: [...form.vcard.portfolioItems, { imageUrl: "", caption: "" }] } })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">＋ Add image</button></div>
+          {form.vcard.portfolioItems.map((item, index) => <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[1.2fr_1fr_auto]">
+            <TextField label={`Image ${index + 1} URL`} value={item.imageUrl} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, imageUrl: value } : row) } })} placeholder="https://example.com/work.jpg" type="url" />
+            <TextField label="Caption" value={item.caption} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.map((row, i) => i === index ? { ...row, caption: value } : row) } })} placeholder="A short description" required={Boolean(item.imageUrl.trim())} />
+            <button type="button" aria-label={`Remove portfolio image ${index + 1}`} onClick={() => setFormAction({ ...form, vcard: { ...form.vcard, portfolioItems: form.vcard.portfolioItems.filter((_, i) => i !== index) } })} className="self-end rounded-lg px-2 py-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
+          </div>)}
         </div>
         <div className="space-y-4 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
           <SectionTitle title="Profile card design" note="Choose accessible colors and the profile image placement and shape. Upload or replace the image in Branding above." />
@@ -307,7 +333,7 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
             <QrColorControl id="vcard-muted-text-color" label="Muted text color" value={form.vcard.mutedTextColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, mutedTextColor: value } })} />
             <QrColorControl id="vcard-accent-color" label="Brand accent color" value={form.branding.accentColor} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, accentColor: value } })} />
             <label className="block text-sm font-semibold text-slate-700"><span>Profile image placement</span><select value={form.vcard.profileImagePlacement} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImagePlacement: event.target.value as typeof form.vcard.profileImagePlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="center">Center</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select></label>
-            <label className="block text-sm font-semibold text-slate-700"><span>Profile image shape</span><select value={form.vcard.profileImageShape} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImageShape: event.target.value as typeof form.vcard.profileImageShape } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="circle">Circle</option><option value="square">Square</option><option value="rounded">Rounded</option><option value="heart">Heart</option><option value="flower">Flower</option><option value="hexagon">Hexagon</option><option value="badge">Badge</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>Profile photo / logo shape</span><select value={form.vcard.profileImageShape} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImageShape: event.target.value as typeof form.vcard.profileImageShape } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="circle">Classic Circle</option><option value="squircle">Squircle</option><option value="arch">Arch / Vault</option><option value="roundedSquare">Rounded Square</option><option value="hexagon">Hexagon</option><option value="octagon">Soft Octagon / Jewel Frame</option><option value="pill">Pill / Vertical Capsule</option><option value="diamond">Soft Diamond / Tilted Frame</option><option value="doubleCircle">Framed Circle with Double Border</option><option value="square">Minimal Square / Sharp Frame</option></select></label>
           </div>
         </div>
         <div className="space-y-4 rounded-2xl border border-cyan-100 bg-cyan-50/70 p-4">

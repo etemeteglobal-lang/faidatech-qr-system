@@ -30,20 +30,22 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
       throw new ApiError(404, "qr_not_found", "QR code not found.");
     }
 
-    const qrForeground = readBrandIdentity(qrCode.payload)?.qrForeground;
     const rawPayload = qrCode.payload && typeof qrCode.payload === "object" && !Array.isArray(qrCode.payload) ? qrCode.payload as Record<string, unknown> : {};
     const qrBackground = typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined;
     const profileBranding = rawPayload.branding && typeof rawPayload.branding === "object" ? rawPayload.branding as Record<string, unknown> : {};
     const profileStyle = qrCode.destinationType === "SECTOR_PROFILE";
     const quickLinkStyle = qrCode.destinationType === "URL" && rawPayload.quickLink === true;
-    const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
-    const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
-    const profileQrDots = (profileStyle || quickLinkStyle) && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
-    const profileQrFrame = (profileStyle || quickLinkStyle) && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
-    const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
+    const vCardStyle = qrCode.destinationType === "VCARD";
+    const useStoredStyle = profileStyle || quickLinkStyle || vCardStyle;
+    const qrForeground = vCardStyle && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(qrCode.payload)?.qrForeground;
+    const profileLogoUrl = useStoredStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
+    const profileLogoPlacement = useStoredStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
+    const profileQrDots = useStoredStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
+    const profileQrFrame = useStoredStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
+    const profileQrEyeColor = useStoredStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const body = format === "svg"
-      ? await generateQrSvg(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor)
-      : new Uint8Array(await generateQrPng(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor));
+      ? await generateQrSvg(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle)
+      : new Uint8Array(await generateQrPng(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle));
     const contentType = format === "svg" ? "image/svg+xml; charset=utf-8" : "image/png";
     return new Response(body, {
       headers: {

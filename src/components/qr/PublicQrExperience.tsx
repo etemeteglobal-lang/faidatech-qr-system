@@ -13,6 +13,7 @@ import {
 import InteractiveMenu from "@/components/qr/InteractiveMenu";
 import TourismGuideExperience from "@/components/qr/TourismGuideExperience";
 import SectorProfileExperience from "@/components/qr/SectorProfileExperience";
+import VCardIcon, { socialIconForPlatform } from "@/components/qr/VCardIcon";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 import { localizedField, localizedOverride, localizedText } from "@/i18n/localized-content";
 import { useI18n } from "@/i18n/LocaleProvider";
@@ -58,6 +59,9 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     const localizedAddress = localizedField(copy, "vcard.address", card.address ?? "");
     const address = localizedLocation || localizedAddress || card.location || card.address || "";
     const socialLinks = (card.socialLinks ?? []).filter((link) => link.url.trim());
+    const locationMapUrl = card.locationMapUrl?.trim() || (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : "");
+    const verificationImageUrl = card.verificationImageUrl?.trim() ?? "";
+    const portfolioItems = (card.portfolioItems ?? []).filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 6);
     const pageBackground = card.pageBackground ?? "#F1F5F9";
     const cardBackground = card.cardBackground ?? "#FFFFFF";
     const surfaceBackground = card.surfaceBackground ?? "#F8FAFC";
@@ -66,20 +70,29 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     const imagePlacement = card.profileImagePlacement ?? "center";
     const imageShape = card.profileImageShape ?? "circle";
     const initials = (fullName || title).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.slice(0, 1)).join("").toUpperCase();
-    const shapeClip = imageShape === "heart"
+    const shapeClip = imageShape === "arch"
+      ? undefined
+      : imageShape === "octagon"
+        ? "polygon(25% 3%, 75% 3%, 97% 25%, 97% 75%, 75% 97%, 25% 97%, 3% 75%, 3% 25%)"
+        : imageShape === "hexagon"
+          ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
+          : imageShape === "diamond"
+            ? "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)"
+            : imageShape === "heart"
       ? "polygon(50% 96%, 15% 68%, 3% 49%, 4% 30%, 17% 15%, 34% 14%, 50% 31%, 66% 14%, 83% 15%, 96% 30%, 97% 49%, 85% 68%)"
       : imageShape === "flower"
         ? "polygon(50% 0%, 60% 8%, 75% 0%, 80% 18%, 100% 25%, 88% 42%, 100% 50%, 88% 58%, 100% 75%, 80% 82%, 75% 100%, 60% 92%, 50% 100%, 40% 92%, 25% 100%, 20% 82%, 0% 75%, 12% 58%, 0% 50%, 12% 42%, 0% 25%, 20% 18%, 25% 0%, 40% 8%)"
-        : imageShape === "hexagon"
-          ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
           : imageShape === "badge"
             ? "polygon(50% 0%, 92% 18%, 100% 50%, 92% 82%, 50% 100%, 8% 82%, 0% 50%, 8% 18%)"
             : undefined;
-    const shapeClass = imageShape === "circle" ? "rounded-full" : imageShape === "square" ? "rounded-none" : imageShape === "rounded" ? "rounded-3xl" : "";
-    const avatar = (size: string) => <div className={`grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${size}`} style={{ borderColor: accent, clipPath: shapeClip }}>
+    const shapeClass = imageShape === "circle" || imageShape === "doubleCircle" || imageShape === "pill" ? "rounded-full" : imageShape === "squircle" ? "rounded-[35%]" : imageShape === "arch" ? "rounded-t-full rounded-b-md" : imageShape === "roundedSquare" || imageShape === "rounded" ? "rounded-2xl" : imageShape === "square" ? "rounded-none" : "";
+    const avatar = (size: string) => {
+      const avatarSize = imageShape === "pill" ? size.replace(/w-(28|20|16)/, (_, width: string) => `w-${width === "28" ? "20" : width === "20" ? "14" : "12"}`) : size;
+      return <div className={`grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${avatarSize}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${surfaceBackground}, 0 0 0 4px ${accent}` : undefined }}>
       {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
-    </div>;
-    const hasAdditionalContact = Boolean(jobTitle || organization || description || email || website || address || socialLinks.length);
+      </div>;
+    };
+    const hasAdditionalContact = Boolean(jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImageUrl || portfolioItems.length);
     return (
       <div className="w-full rounded-[32px] p-2 sm:p-4" style={{ backgroundColor: pageBackground }}>
         <section className="mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
@@ -100,13 +113,23 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
           </header>
           <div className="space-y-3 p-5 sm:p-7">
             {description ? <p className="whitespace-pre-wrap text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
-            {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className="block rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}>{t("visitor.call")} {phone}</a> : null}
-            {email ? <a href={`mailto:${encodeURIComponent(email)}`} className="block rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}>{t("visitor.email")} {email}</a> : null}
-            {website ? <a href={website} target="_blank" rel="noreferrer" className="block rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}>{t("visitor.visitWebsite")}</a> : null}
-            {address ? <p className="rounded-xl px-4 py-3 text-sm leading-6" style={{ backgroundColor: surfaceBackground, color: mutedTextColor }}>{address}</p> : null}
-            {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="rounded-full border px-3 py-1.5 text-xs font-semibold" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform)}</a>)}</div> : null}
+            {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="phone" /><span className="min-w-0">{t("visitor.call")} {phone}</span></a> : null}
+            {email ? <a href={`mailto:${encodeURIComponent(email)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="email" /><span className="min-w-0 break-all">{t("visitor.email")} {email}</span></a> : null}
+            {website ? <a href={website} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="website" /><span className="min-w-0 break-all">{t("visitor.visitWebsite")}</span></a> : null}
+            {locationMapUrl ? <a href={locationMapUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold" style={{ backgroundColor: surfaceBackground, color: mutedTextColor }}><VCardIcon name="location" /><span className="min-w-0 break-words">{address || "Open map"}</span></a> : null}
+            {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform)}</span></a>)}</div> : null}
+            {verificationImageUrl ? <figure className="rounded-2xl border p-3" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}><img src={verificationImageUrl} alt="Verification or professional credential" className="mx-auto max-h-72 w-full rounded-xl object-contain" /><figcaption className="mt-2 flex items-center gap-2 text-xs font-semibold" style={{ color: mutedTextColor }}><VCardIcon name="certificate" size={16} />Verification / credential</figcaption></figure> : null}
             {phone ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard?numberOnly=1`} className="block rounded-xl px-4 py-3.5 text-center text-sm font-extrabold transition hover:opacity-90" style={{ backgroundColor: accent, color: accentText }} download>Save Number</a> : null}
             {hasAdditionalContact ? <a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90" style={{ borderColor: accent, backgroundColor: cardBackground, color: accent }} download>Save Contact (.vcf)</a> : null}
+            {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
+              <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
+              <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+                {portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${index}`} className="w-48 shrink-0 snap-start overflow-hidden rounded-xl border" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}>
+                  <img src={item.imageUrl} alt={item.caption || `Portfolio item ${index + 1}`} loading="lazy" className="h-32 w-full object-cover object-center" />
+                  <figcaption className="min-h-12 px-3 py-2 text-xs leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
+                </figure>)}
+              </div>
+            </section> : null}
           </div>
         </section>
       </div>

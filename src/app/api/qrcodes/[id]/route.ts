@@ -154,15 +154,17 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     const profileQrDots = usesCustomQrStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
     const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
+    const qrForeground = vCardStyle && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(updated.payload)?.qrForeground;
     const qrImageDataUrl = await generateQrImageDataUrl(
       updated.shortCode,
-      readBrandIdentity(updated.payload)?.qrForeground,
+      qrForeground,
       typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined,
       profileLogoUrl,
       profileLogoPlacement,
       profileQrDots,
       profileQrFrame,
       profileQrEyeColor,
+      vCardStyle,
     );
 
     return Response.json(
