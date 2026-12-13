@@ -256,22 +256,71 @@ const socialLinkSchema = z
   })
   .strict();
 
+function relativeLuminance(hex: string): number {
+  const channels = hex.slice(1).match(/.{2}/g)?.map((part) => parseInt(part, 16) / 255) ?? [0, 0, 0];
+  const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}
+
+function readableContrast(foreground: string, background: string): boolean {
+  const [light, dark] = [relativeLuminance(foreground), relativeLuminance(background)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05) >= 4.5;
+}
+
+const vCardColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+
 export const vCardPayloadSchema = z
   .object({
-    firstName: z.string().trim().min(1).max(80),
-    lastName: z.string().trim().min(1).max(80),
+    fullName: optionalText(160),
+    firstName: optionalText(80),
+    lastName: optionalText(80),
     organization: optionalText(160),
     jobTitle: optionalText(120),
+    shortBio: optionalText(1500),
     email: z.string().trim().email().optional(),
     phone: optionalText(40),
     website: webUrl.optional(),
     address: optionalText(300),
+    location: optionalText(300),
     description: optionalText(5000),
     socialLinks: z.array(socialLinkSchema).max(20).default([]),
+    pageBackground: vCardColor.optional(),
+    cardBackground: vCardColor.optional(),
+    surfaceBackground: vCardColor.optional(),
+    textColor: vCardColor.optional(),
+    mutedTextColor: vCardColor.optional(),
+    profileImagePlacement: z.enum(["center", "top", "left", "right"]).optional(),
+    profileImageShape: z.enum(["circle", "square", "rounded", "heart", "flower", "hexagon", "badge"]).optional(),
+    qrPageBackground: vCardColor.optional(),
+    qrEyeColor: vCardColor.refine(isQrForegroundContrastSafe, "QR eye and frame color must have at least 4.5:1 contrast against white.").optional(),
+    qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),
+    qrDots: z.enum(["square", "round", "circle", "diamond", "heart", "line"]).optional(),
+    qrLogoPlacement: z.enum(["none", "center", "above"]).optional(),
     localizedContent: localizedContentSchema,
     branding: brandIdentitySchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((card, context) => {
+    const cardBackground = card.cardBackground ?? "#FFFFFF";
+    const surfaceBackground = card.surfaceBackground ?? "#F8FAFC";
+    const textColor = card.textColor ?? "#0F172A";
+    const mutedTextColor = card.mutedTextColor ?? "#475569";
+    if (!readableContrast(textColor, cardBackground) || !readableContrast(textColor, surfaceBackground)) {
+      context.addIssue({ code: "custom", path: ["textColor"], message: "Text color must have at least 4.5:1 contrast against the card and surface backgrounds." });
+    }
+    if (!readableContrast(mutedTextColor, cardBackground) || !readableContrast(mutedTextColor, surfaceBackground)) {
+      context.addIssue({ code: "custom", path: ["mutedTextColor"], message: "Muted text color must have at least 4.5:1 contrast against the card and surface backgrounds." });
+    }
+    const qrBackground = card.qrPageBackground ?? "#FFFFFF";
+    const qrForeground = card.branding?.qrForeground ?? "#0F172A";
+    const qrEyes = card.qrEyeColor ?? "#0F172A";
+    if (!readableContrast(qrForeground, qrBackground)) {
+      context.addIssue({ code: "custom", path: ["branding", "qrForeground"], message: "QR module color must have at least 4.5:1 contrast against the QR background." });
+    }
+    if (!readableContrast(qrEyes, qrBackground)) {
+      context.addIssue({ code: "custom", path: ["qrEyeColor"], message: "QR eye color must have at least 4.5:1 contrast against the QR background." });
+    }
+  });
 
 const menuItemSchema = z
   .object({

@@ -109,7 +109,6 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const label = purposeCard ? t(purposeCard.titleKey) : t("preview.selectPurpose");
   const copy = localizedOverride(form.localizedContent, locale);
   const title = localizedText(copy.title, form.title.trim() || t("preview.defaultTitle"));
-  const initials = `${form.vcard.firstName.slice(0, 1)}${form.vcard.lastName.slice(0, 1)}`.toUpperCase() || "QR";
   const brandName = localizedText(copy.displayName, form.branding.brandName.trim() || t("preview.defaultBrand"));
   const description = localizedText(copy.description, form.description);
   const landingSummary = localizedText(copy.summary, form.landing.summary || form.landing.body || t("preview.story"));
@@ -117,6 +116,24 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const buttonLabel = localizedText(copy.buttonLabel, form.landing.buttonLabel);
   const accent = form.branding.accentColor;
   const accentText = getReadableTextColor(accent);
+  const vcardName = form.vcard.fullName.trim() || `${form.vcard.firstName} ${form.vcard.lastName}`.trim();
+  const vcardInitials = vcardName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.slice(0, 1)).join("").toUpperCase();
+  const vcardSocialLinks = form.socialLinks.filter((link) => link.url.trim());
+  const vcardHasAdditionalContact = Boolean(form.vcard.jobTitle || form.vcard.organization || form.vcard.shortBio || form.vcard.email || form.vcard.website || form.vcard.location || vcardSocialLinks.length);
+  const vcardShape = form.vcard.profileImageShape;
+  const vcardShapeClass = vcardShape === "circle" ? "rounded-full" : vcardShape === "square" ? "rounded-none" : vcardShape === "rounded" ? "rounded-xl" : "";
+  const vcardShapeClip = vcardShape === "heart"
+    ? "polygon(50% 96%, 15% 68%, 3% 49%, 4% 30%, 17% 15%, 34% 14%, 50% 31%, 66% 14%, 83% 15%, 96% 30%, 97% 49%, 85% 68%)"
+    : vcardShape === "flower"
+      ? "polygon(50% 0%, 60% 8%, 75% 0%, 80% 18%, 100% 25%, 88% 42%, 100% 50%, 88% 58%, 100% 75%, 80% 82%, 75% 100%, 60% 92%, 50% 100%, 40% 92%, 25% 100%, 20% 82%, 0% 75%, 12% 58%, 0% 50%, 12% 42%, 0% 25%, 20% 18%, 25% 0%, 40% 8%)"
+      : vcardShape === "hexagon"
+        ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
+        : vcardShape === "badge"
+          ? "polygon(50% 0%, 92% 18%, 100% 50%, 92% 82%, 50% 100%, 8% 82%, 0% 50%, 8% 18%)"
+          : undefined;
+  const vcardAvatar = (size: string) => form.branding.logoUrl || vcardInitials ? <span className={`grid shrink-0 place-items-center overflow-hidden border border-white/70 bg-white font-black text-faida-navy shadow-sm ${vcardShapeClass} ${size}`} style={{ clipPath: vcardShapeClip, borderColor: accent }}>
+    {form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-full w-full object-cover" /> : vcardInitials}
+  </span> : null;
 
   return (
     <aside className="flex max-h-[70dvh] min-h-0 flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:max-h-[calc(100dvh-7rem)]">
@@ -130,7 +147,34 @@ function MobilePreview({ form }: { form: WizardForm }) {
             {description ? <p className="mt-2 line-clamp-2 text-[9px] leading-4 text-faida-slate">{description}</p> : null}
             {purpose === "LANDING_PAGE" ? <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">{form.landing.imageUrl ? <img src={form.landing.imageUrl} alt="" className="h-24 w-full object-cover" /> : <div className="grid h-20 place-items-center text-xs font-bold" style={{ backgroundColor: `${accent}22`, color: "#0F172A" }}>{brandName}</div>}<div className="p-3"><p className="truncate text-sm font-semibold text-faida-navy">{title}</p><p className="mt-1 line-clamp-3 text-[10px] leading-4 text-faida-slate">{landingSummary}</p>{buttonLabel ? <span className="mt-3 inline-flex rounded-lg px-3 py-1.5 text-[9px] font-bold" style={{ backgroundColor: accent, color: accentText }}>{buttonLabel}</span> : null}{landingBody && landingBody !== landingSummary ? <span className="sr-only">{landingBody}</span> : null}</div></div> : null}
             {purpose === "VCARD" ? (
-              <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="bg-faida-navy px-4 py-5 text-white"><span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-xs font-black" style={{ backgroundColor: accent, color: accentText }}>{form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-full w-full object-contain" /> : initials}</span><p className="mt-3 text-[9px] font-bold uppercase tracking-widest" style={{ color: accent }}>{t("preview.businessCard")}</p><p className="mt-1 truncate text-sm font-semibold">{`${form.vcard.firstName} ${form.vcard.lastName}`.trim() || title}</p><p className="mt-1 truncate text-[10px] text-slate-300">{form.vcard.jobTitle || form.vcard.organization || t("preview.contactDetails")}</p></div><div className="space-y-2 p-3">{form.vcard.phone ? <div className="rounded-lg border border-slate-100 px-3 py-2 text-[10px] text-slate-500">{form.vcard.phone}</div> : null}{form.vcard.email ? <div className="truncate rounded-lg border border-slate-100 px-3 py-2 text-[10px] text-slate-500">{form.vcard.email}</div> : null}<div className="rounded-lg px-3 py-2 text-center text-[10px] font-bold" style={{ backgroundColor: accent, color: accentText }}>{t("preview.saveContact")}</div></div></div>
+              <div className="mt-5 rounded-2xl p-2" style={{ backgroundColor: form.vcard.pageBackground }}>
+                <div className="overflow-hidden rounded-xl border border-black/10 shadow-sm" style={{ backgroundColor: form.vcard.cardBackground, color: form.vcard.textColor }}>
+                  <div className="p-3" style={{ backgroundColor: form.vcard.surfaceBackground }}>
+                    {form.vcard.profileImagePlacement === "top" ? <div className="mb-2 flex justify-center">{vcardAvatar("h-14 w-14")}</div> : null}
+                    {form.vcard.profileImagePlacement === "center" ? <div className="mb-2 flex justify-center">{vcardAvatar("h-11 w-11")}</div> : null}
+                    <div className={`flex items-center gap-2 ${form.vcard.profileImagePlacement === "left" ? "text-left" : form.vcard.profileImagePlacement === "right" ? "text-left" : "text-center"}`}>
+                      {form.vcard.profileImagePlacement === "left" ? vcardAvatar("h-9 w-9") : null}
+                      <div className={form.vcard.profileImagePlacement === "left" || form.vcard.profileImagePlacement === "right" ? "min-w-0 flex-1" : "min-w-0 flex-1"}>
+                        <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: accent }}>{t("preview.businessCard")}</p>
+                        {vcardName || title ? <p className="mt-1 break-words text-sm font-semibold">{vcardName || title}</p> : null}
+                        {form.vcard.jobTitle ? <p className="mt-1 break-words text-[10px]" style={{ color: form.vcard.mutedTextColor }}>{form.vcard.jobTitle}</p> : null}
+                        {form.vcard.organization ? <p className="mt-0.5 break-words text-[10px]" style={{ color: form.vcard.mutedTextColor }}>{form.vcard.organization}</p> : null}
+                      </div>
+                      {form.vcard.profileImagePlacement === "right" ? vcardAvatar("h-9 w-9") : null}
+                    </div>
+                  </div>
+                  <div className="space-y-2 p-3">
+                    {form.vcard.shortBio ? <p className="whitespace-pre-wrap text-[10px] leading-4">{form.vcard.shortBio}</p> : null}
+                    {form.vcard.phone ? <div className="rounded-lg border px-3 py-2 text-[10px]" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}>{form.vcard.phone}</div> : null}
+                    {form.vcard.email ? <div className="truncate rounded-lg border px-3 py-2 text-[10px]" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}>{form.vcard.email}</div> : null}
+                    {form.vcard.website ? <div className="truncate rounded-lg border px-3 py-2 text-[10px]" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}>{form.vcard.website}</div> : null}
+                    {form.vcard.location ? <div className="rounded-lg px-3 py-2 text-[10px]" style={{ backgroundColor: form.vcard.surfaceBackground, color: form.vcard.mutedTextColor }}>{form.vcard.location}</div> : null}
+                    {vcardSocialLinks.length ? <div className="flex flex-wrap gap-1">{vcardSocialLinks.map((link, index) => <span key={`${link.platform}-${index}`} className="rounded-full border px-2 py-1 text-[8px]" style={{ borderColor: `${accent}66`, color: form.vcard.textColor }}>{link.label || link.platform || "Link"}</span>)}</div> : null}
+                    {form.vcard.phone ? <div className="rounded-lg px-3 py-2 text-center text-[9px] font-extrabold" style={{ backgroundColor: accent, color: accentText }}>Save Number</div> : null}
+                    {vcardHasAdditionalContact ? <div className="rounded-lg border px-3 py-2 text-center text-[9px] font-bold" style={{ borderColor: accent, color: accent }}>Save Contact (.vcf)</div> : null}
+                  </div>
+                </div>
+              </div>
             ) : null}
             {purpose === "MENU" ? (
               <div className="mt-5 space-y-2"><div className="rounded-2xl bg-faida-navy p-4 text-white"><p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: accent }}>{t("preview.todayMenu", { brand: brandName })}</p><p className="mt-1 truncate text-sm font-semibold">{title}</p><p className="mt-2 inline-flex rounded-md bg-white/10 px-2 py-1 text-[9px]">{t("preview.categories")}</p></div>{form.menuItems.slice(0, 2).map((item, index) => <div key={index} className="rounded-xl border border-slate-200 bg-white p-3"><p className="truncate text-[10px] font-semibold text-faida-navy">{item.name || t("preview.menuItem")}</p><p className="mt-1 flex justify-between text-[9px] text-slate-400"><span>{item.category || t("preview.category")}</span><span className="font-bold" style={{ color: accent }}>{formatPreviewEtb(item.priceETB, localeMetadata[locale].formattingLocale)}</span></p></div>)}</div>

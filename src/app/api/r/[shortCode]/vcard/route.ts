@@ -12,13 +12,14 @@ type RouteContext = {
 };
 
 function escapeVCard(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+  return value.replace(/\\/g, "\\\\").replace(/\r\n|\n|\r/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
 }
 
-export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
   try {
     ensurePostgresConfigured();
     const shortCode = shortCodeSchema.parse((await context.params).shortCode);
+    const numberOnly = new URL(request.url).searchParams.get("numberOnly") === "1";
     const qrCode = await prisma.qRCode.findFirst({
       where: {
         shortCode,
@@ -26,7 +27,7 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
         deletedAt: null,
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
-      select: { destinationType: true, payload: true },
+      select: { title: true, destinationType: true, payload: true },
     });
 
     if (!qrCode || (qrCode.destinationType !== "VCARD" && qrCode.destinationType !== "SECTOR_PROFILE")) {
@@ -34,33 +35,40 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
     }
 
     const payload = parseDestinationPayload(qrCode.destinationType, qrCode.payload);
-    if (!("firstName" in payload)) {
-      throw new ApiError(500, "invalid_vcard_payload", "The contact card is misconfigured.");
-    }
-
-    const firstName = typeof payload.firstName === "string" ? payload.firstName : "";
-    const lastName = typeof payload.lastName === "string" ? payload.lastName : "";
-    const fullName = `${firstName} ${lastName}`.trim() || ("organization" in payload && payload.organization) || "FaidATech contact";
     const isSectorProfile = qrCode.destinationType === "SECTOR_PROFILE";
+    const fields = payload as unknown as Record<string, unknown>;
+    const text = (key: string) => typeof fields[key] === "string" ? (fields[key] as string).trim() : "";
+    const firstName = text("firstName");
+    const lastName = text("lastName");
+    const fullName = text("fullName") || `${firstName} ${lastName}`.trim() || text("organization") || qrCode.title || "FaidATech contact";
+    const nameParts = fullName.split(/\s+/).filter(Boolean);
+    const contactFirstName = firstName || nameParts[0] || "";
+    const contactLastName = lastName || nameParts.slice(1).join(" ");
+    const phone = text("phone");
+    if (numberOnly && !phone) throw new ApiError(404, "phone_not_found", "This contact card does not include a phone number.");
+    const socialLinks = Array.isArray(fields.socialLinks)
+      ? fields.socialLinks.filter((link): link is { platform: string; url: string } => typeof link === "object" && link !== null && "platform" in link && "url" in link && typeof link.platform === "string" && typeof link.url === "string")
+      : [];
     const lines = [
       "BEGIN:VCARD",
       "VERSION:3.0",
-      `N:${escapeVCard(lastName)};${escapeVCard(firstName)};;;`,
+      `N:${escapeVCard(contactLastName)};${escapeVCard(contactFirstName)};;;`,
       `FN:${escapeVCard(fullName)}`,
-      ...(payload.organization ? [`ORG:${escapeVCard(payload.organization)}`] : []),
-      ...(isSectorProfile && "role" in payload && payload.role ? [`TITLE:${escapeVCard(payload.role)}`] : "jobTitle" in payload && payload.jobTitle ? [`TITLE:${escapeVCard(payload.jobTitle)}`] : []),
-      ...(payload.phone ? [`TEL;TYPE=CELL:${escapeVCard(payload.phone)}`] : []),
-      ...(payload.email ? [`EMAIL;TYPE=INTERNET:${escapeVCard(payload.email)}`] : []),
-      ...(payload.website ? [`URL:${escapeVCard(payload.website)}`] : []),
-      ...(payload.address ? [`ADR;TYPE=HOME:;;${escapeVCard(payload.address)};;;;`] : []),
-      ...payload.socialLinks.map((link) => `X-SOCIALPROFILE;TYPE=${escapeVCard(link.platform)}:${escapeVCard(link.url)}`),
+      ...(phone ? [`TEL;TYPE=CELL:${escapeVCard(phone)}`] : []),
+      ...(!numberOnly && text("organization") ? [`ORG:${escapeVCard(text("organization"))}`] : []),
+      ...(!numberOnly && (isSectorProfile ? text("role") : text("jobTitle")) ? [`TITLE:${escapeVCard(isSectorProfile ? text("role") : text("jobTitle"))}`] : []),
+      ...(!numberOnly && text("email") ? [`EMAIL;TYPE=INTERNET:${escapeVCard(text("email"))}`] : []),
+      ...(!numberOnly && text("website") ? [`URL:${escapeVCard(text("website"))}`] : []),
+      ...(!numberOnly && (text("location") || text("address")) ? [`ADR;TYPE=WORK:;;${escapeVCard(text("location") || text("address"))};;;;`] : []),
+      ...(!numberOnly && (text("shortBio") || text(isSectorProfile ? "bio" : "description")) ? [`NOTE:${escapeVCard(text("shortBio") || text(isSectorProfile ? "bio" : "description"))}`] : []),
+      ...(!numberOnly ? socialLinks.map((link) => `X-SOCIALPROFILE;TYPE=${escapeVCard(link.platform)}:${escapeVCard(link.url)}`) : []),
       "END:VCARD",
     ];
 
     return new Response(`${lines.join("\r\n")}\r\n`, {
       headers: {
         "Content-Type": "text/vcard; charset=utf-8",
-        "Content-Disposition": `attachment; filename="faidatech-contact-${shortCode}.vcf"`,
+        "Content-Disposition": `attachment; filename="faidatech-${numberOnly ? "number" : "contact"}-${shortCode}.vcf"`,
         "Cache-Control": "private, no-store",
       },
     });

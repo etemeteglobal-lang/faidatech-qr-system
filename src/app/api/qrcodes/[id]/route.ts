@@ -147,11 +147,13 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     const profileBranding = rawPayload.branding && typeof rawPayload.branding === "object" ? rawPayload.branding as Record<string, unknown> : {};
     const profileStyle = updated.destinationType === "SECTOR_PROFILE";
     const quickLinkStyle = updated.destinationType === "URL" && rawPayload.quickLink === true;
-    const profileLogoUrl = (profileStyle || quickLinkStyle) && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
-    const profileLogoPlacement = (profileStyle || quickLinkStyle) && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
-    const profileQrDots = (profileStyle || quickLinkStyle) && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
-    const profileQrFrame = (profileStyle || quickLinkStyle) && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
-    const profileQrEyeColor = (profileStyle || quickLinkStyle) && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
+    const vCardStyle = updated.destinationType === "VCARD";
+    const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle;
+    const profileLogoUrl = usesCustomQrStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
+    const profileLogoPlacement = usesCustomQrStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
+    const profileQrDots = usesCustomQrStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
+    const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
+    const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const qrImageDataUrl = await generateQrImageDataUrl(
       updated.shortCode,
       readBrandIdentity(updated.payload)?.qrForeground,

@@ -190,7 +190,7 @@ function QuickLinkStylePreview({ form }: { form: WizardForm }) {
       </div>
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="flex min-h-56 items-center justify-center rounded-xl bg-slate-100 p-4">
-          <div className={`relative flex w-full max-w-52 flex-col items-center gap-2 p-2 ${frameClasses[form.profile.qrFrame]}`}>
+          <div className={`relative flex w-full max-w-52 flex-col items-center gap-2 p-2 ${frameClasses[form.profile.qrFrame]}`} style={{ borderColor: form.profile.qrFrame === "none" ? "transparent" : eyeColor }}>
             {form.profile.qrLogoPlacement === "above" ? renderLogo("h-8 w-8") : null}
             <div className="relative w-full">
               <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Live QR styling preview" className="block h-auto w-full" shapeRendering="crispEdges">
@@ -220,7 +220,7 @@ function QuickLinkStylePreview({ form }: { form: WizardForm }) {
               </svg>
               {form.profile.qrLogoPlacement === "center" && isLogoVisible ? renderLogo("absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2") : null}
             </div>
-            {form.profile.qrFrame === "badge" ? <span className="rounded-full bg-slate-900 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white">Scan me</span> : null}
+            {form.profile.qrFrame === "badge" ? <span className="rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white" style={{ backgroundColor: eyeColor }}>Scan me</span> : null}
           </div>
         </div>
         <div className="space-y-2 text-xs text-slate-600">
@@ -274,27 +274,53 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
   if (purpose === "VCARD") {
     return (
       <div className="space-y-5">
-        <SectionTitle title="Contact details" note="Build a contact card visitors can save to their phone." />
+        <SectionTitle title="Contact details" note="All fields are optional. Add only the details you want visitors to see and save." />
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="First name" value={form.vcard.firstName} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, firstName: value } })} placeholder="Aster" required />
-          <TextField label="Last name" value={form.vcard.lastName} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, lastName: value } })} placeholder="Bekele" required />
-          <TextField label="Phone" value={form.vcard.phone} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, phone: value } })} placeholder="+251 9…" type="tel" />
+          <div className="sm:col-span-2"><TextField label="Full name" value={form.vcard.fullName} onChange={(value) => { const parts = value.trim().split(/\s+/).filter(Boolean); setFormAction({ ...form, vcard: { ...form.vcard, fullName: value, firstName: parts[0] ?? "", lastName: parts.slice(1).join(" ") } }); }} placeholder="Aster Bekele" /></div>
+          <TextField label="Role / title" value={form.vcard.jobTitle} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, jobTitle: value } })} placeholder="Managing Director" />
+          <TextField label="Company / organization" value={form.vcard.organization} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, organization: value } })} placeholder="Company or organization" />
+          <TextField label="Phone number" value={form.vcard.phone} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, phone: value } })} placeholder="+251 9…" type="tel" />
           <TextField label="Email" value={form.vcard.email} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, email: value } })} placeholder="name@example.com" type="email" />
-          <TextField label="Organization" value={form.vcard.organization} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, organization: value } })} placeholder="Company or organization" />
-          <TextField label="Title" value={form.vcard.jobTitle} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, jobTitle: value } })} placeholder="Role or profession" />
-          <TextField label="Website" value={form.vcard.website} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, website: value } })} placeholder="https://example.com" type="url" />
-          <TextField label="Address" value={form.vcard.address} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, address: value } })} placeholder="Optional contact address" />
+          <TextField label="Website / portfolio" value={form.vcard.website} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, website: value } })} placeholder="https://example.com" type="url" />
+          <TextField label="Location / city" value={form.vcard.location} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, location: value, address: value } })} placeholder="Addis Ababa, Ethiopia" />
+          <div className="sm:col-span-2"><TextArea label="Short bio" value={form.vcard.shortBio} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, shortBio: value } })} placeholder="A brief introduction visitors can read on your card." rows={3} /></div>
         </div>
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">{t("field.socialLinks")}</h4><p className="mt-0.5 text-xs text-faida-slate">{t("field.socialLinksNote")}</p></div><button type="button" onClick={() => setFormAction({ ...form, socialLinks: [...form.socialLinks, { platform: t("placeholder.social"), label: t("placeholder.profile"), url: "" }] })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300">＋ {t("field.addLink")}</button></div>
+          <div className="flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-700">Social & messaging links</h4><p className="mt-0.5 text-xs text-faida-slate">Add WhatsApp, Telegram, LinkedIn, X/Twitter, a meeting link, or another profile.</p></div><button type="button" onClick={() => setFormAction({ ...form, socialLinks: [...form.socialLinks, { platform: "", label: "", url: "" }] })} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-faida-navy hover:border-emerald-300">＋ Add link</button></div>
+          <datalist id="vcard-social-platforms"><option value="WhatsApp" /><option value="Telegram" /><option value="LinkedIn" /><option value="X / Twitter" /><option value="Meeting / Calendar" /></datalist>
           {form.socialLinks.map((link, index) => (
             <div key={index} className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[0.8fr_0.8fr_1.4fr_auto]">
-              <input aria-label={t("field.socialPlatform")} value={link.platform} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, platform: event.target.value } : item) })} placeholder={t("field.socialPlatform")} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <input aria-label={t("field.socialLinkLabel")} value={link.label} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} placeholder={t("field.socialLinkLabel")} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <input aria-label={t("field.socialProfileUrl")} type="url" value={link.url} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, url: event.target.value } : item) })} placeholder="https://…" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
-              <button type="button" aria-label={t("field.removeSocialLink")} onClick={() => setFormAction({ ...form, socialLinks: form.socialLinks.filter((_, i) => i !== index) })} className="rounded-lg px-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
+              <input list="vcard-social-platforms" aria-label="Social or messaging platform" value={link.platform} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, platform: event.target.value } : item) })} placeholder="Platform" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
+              <input aria-label="Link label" value={link.label} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} placeholder="Link label" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
+              <input aria-label="Social or meeting URL" type="url" value={link.url} onChange={(event) => setFormAction({ ...form, socialLinks: form.socialLinks.map((item, i) => i === index ? { ...item, url: event.target.value } : item) })} placeholder="https://…" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-faida-teal" />
+              <button type="button" aria-label="Remove social or messaging link" onClick={() => setFormAction({ ...form, socialLinks: form.socialLinks.filter((_, i) => i !== index) })} className="rounded-lg px-2 text-sm text-slate-400 hover:bg-rose-50 hover:text-rose-700">×</button>
             </div>
           ))}
+        </div>
+        <div className="space-y-4 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+          <SectionTitle title="Profile card design" note="Choose accessible colors and the profile image placement and shape. Upload or replace the image in Branding above." />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <QrColorControl id="vcard-page-background" label="Page background" value={form.vcard.pageBackground} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, pageBackground: value } })} />
+            <QrColorControl id="vcard-card-background" label="Card background" value={form.vcard.cardBackground} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, cardBackground: value } })} />
+            <QrColorControl id="vcard-surface-background" label="Surface background" value={form.vcard.surfaceBackground} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, surfaceBackground: value } })} />
+            <QrColorControl id="vcard-text-color" label="Text color" value={form.vcard.textColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, textColor: value } })} />
+            <QrColorControl id="vcard-muted-text-color" label="Muted text color" value={form.vcard.mutedTextColor} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, mutedTextColor: value } })} />
+            <QrColorControl id="vcard-accent-color" label="Brand accent color" value={form.branding.accentColor} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, accentColor: value } })} />
+            <label className="block text-sm font-semibold text-slate-700"><span>Profile image placement</span><select value={form.vcard.profileImagePlacement} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImagePlacement: event.target.value as typeof form.vcard.profileImagePlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="center">Center</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>Profile image shape</span><select value={form.vcard.profileImageShape} onChange={(event) => setFormAction({ ...form, vcard: { ...form.vcard, profileImageShape: event.target.value as typeof form.vcard.profileImageShape } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="circle">Circle</option><option value="square">Square</option><option value="rounded">Rounded</option><option value="heart">Heart</option><option value="flower">Flower</option><option value="hexagon">Hexagon</option><option value="badge">Badge</option></select></label>
+          </div>
+        </div>
+        <div className="space-y-4 rounded-2xl border border-cyan-100 bg-cyan-50/70 p-4">
+          <SectionTitle title="QR styling and print identity" note="These controls match Quick Link QR styling. The logo itself is managed in Branding above." />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <QrColorControl id="vcard-qr-page-background" label="QR page background" value={form.profile.qrPageBackground} onChange={(value) => setFormAction({ ...form, profile: { ...form.profile, qrPageBackground: value } })} />
+            <QrColorControl id="vcard-qr-modules-color" label="QR body / modules color" value={form.branding.qrForeground} onChange={(value) => setFormAction({ ...form, branding: { ...form.branding, qrForeground: value } })} />
+            <QrColorControl id="vcard-qr-eye-color" label="QR eyes / frame accent color" value={form.profile.qrEyeColor} onChange={(value) => setFormAction({ ...form, profile: { ...form.profile, qrEyeColor: value } })} />
+            <label className="block text-sm font-semibold text-slate-700"><span>QR frame</span><select value={form.profile.qrFrame} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrFrame: event.target.value as typeof form.profile.qrFrame } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="none">None</option><option value="square">Square</option><option value="rounded">Rounded</option><option value="badge">Badge</option><option value="circle">Circle</option><option value="brand">Brand frame</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>QR modules</span><select value={form.profile.qrDots} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrDots: event.target.value as typeof form.profile.qrDots } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="square">Square</option><option value="round">Round</option><option value="circle">Circle</option><option value="diamond">Diamond</option><option value="heart">Heart</option><option value="line">Line / Bars</option></select></label>
+            <label className="block text-sm font-semibold text-slate-700"><span>QR logo placement</span><select value={form.profile.qrLogoPlacement} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrLogoPlacement: event.target.value as typeof form.profile.qrLogoPlacement } })} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="none">No logo</option><option value="center">Center</option><option value="above">Above QR</option></select></label>
+          </div>
+          <QuickLinkStylePreview form={form} />
         </div>
       </div>
     );
