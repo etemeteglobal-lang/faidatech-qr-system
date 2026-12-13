@@ -194,12 +194,15 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
       {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
     </div>;
     const hasContactData = Boolean(fullName || phone || jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImages.length || portfolioItems.length);
-    const heading = <div className={`min-w-0 flex-1 ${imagePlacement === "left" || imagePlacement === "right" ? "text-left" : "text-center"}`}>
+    const isSidePlacement = imagePlacement === "left" || imagePlacement === "right";
+    const heading = <div className={`min-w-0 flex-1 ${isSidePlacement ? "text-left" : "text-center"}`}>
       {card.branding?.brandName ? <p className="mb-2 text-xs font-semibold" style={{ color: mutedTextColor }}>{card.branding.brandName}</p> : null}
       <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: textColor }}>{t("visitor.digitalBusinessCard")}</p>
       <h1 className="mt-2 break-words text-2xl font-semibold sm:text-3xl">{displayTitle}</h1>
       {jobTitle ? <p className="mt-1 break-words text-sm" style={{ color: mutedTextColor }}>{jobTitle}</p> : null}
       {organization ? <p className="mt-1 break-words text-sm" style={{ color: mutedTextColor }}>{organization}</p> : null}
+      {isSidePlacement && (address || locationMapUrl) ? <div className="mt-2 flex min-w-0 items-start gap-1.5 text-xs leading-5" style={{ color: mutedTextColor }}><VCardIcon name="location" size={14} /><span className="min-w-0 flex-1 break-words">{address || "View location"}</span></div> : null}
+      {isSidePlacement && description ? <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5" style={{ color: mutedTextColor }}>{description}</p> : null}
     </div>;
     return (
       <div className={`vcard-public w-full rounded-[32px] p-2 sm:p-4 ${darkMode ? "vcard-public--dark" : ""}`} style={{ backgroundColor: pageBackground }}>
@@ -209,16 +212,16 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
         <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
             {imagePlacement === "bannerOverlap" ? <div className="relative mb-16 -mx-5 -mt-5 sm:-mx-8 sm:-mt-8"><div aria-hidden="true" className="h-32 sm:h-36" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})` }} /><div className="absolute -bottom-12 left-1/2 -translate-x-1/2 rounded-[28px] p-1" style={{ backgroundColor: surfaceBackground }}>{avatar("h-24 w-24 sm:h-28 sm:w-28", "h-24 w-16 sm:h-28 sm:w-20")}</div></div> : null}
-            {imagePlacement === "top" ? <div className="mb-5 flex justify-center">{avatar("h-32 w-32", "h-32 w-20")}</div> : null}
+            {imagePlacement === "top" ? <div className="relative -mx-5 -mt-5 mb-5 h-40 overflow-hidden sm:-mx-8 sm:-mt-8 sm:h-52">{card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : <div className="grid h-full w-full place-items-center text-4xl font-bold" style={{ background: `linear-gradient(135deg, ${accent}, ${darkMode ? "#1F2937" : "#D1FAE5"})`, color: accentText }}>{initials}</div>}</div> : null}
             {imagePlacement === "center" ? <div className="mb-4 flex justify-center">{avatar("h-24 w-24", "h-24 w-16")}</div> : null}
-            {imagePlacement === "left" || imagePlacement === "right" ? <div className={`mb-5 flex items-center gap-4 ${imagePlacement === "right" ? "flex-row-reverse" : ""}`}>{avatar("h-20 w-20 sm:h-24 sm:w-24", "h-20 w-14 sm:h-24 sm:w-16")}{heading}</div> : heading}
+            {isSidePlacement ? <div dir="ltr" className={`mb-5 flex w-full min-w-0 items-start gap-3 sm:gap-4 ${imagePlacement === "right" ? "flex-row-reverse" : ""}`}>{avatar("h-16 w-16 sm:h-20 sm:w-20", "h-16 w-12 sm:h-20 sm:w-14")}{heading}</div> : heading}
           </header>
           <div className="space-y-3 p-5 sm:p-7">
-            {description ? <p className="whitespace-pre-wrap break-words text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
+            {description && !isSidePlacement ? <p className="whitespace-pre-wrap break-words text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
             {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="phone" /><span className="min-w-0 break-words">{t("visitor.call")} {phone}</span></a> : null}
             {email ? <a href={`mailto:${encodeURIComponent(email)}`} className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="email" /><span className="min-w-0 break-all">{t("visitor.email")} {email}</span></a> : null}
             {website ? <a href={website} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name="website" /><span className="min-w-0 break-all">{t("visitor.visitWebsite")}</span></a> : null}
-            {locationMapUrl ? <a href={locationMapUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold" style={{ backgroundColor: surfaceBackground, color: mutedTextColor }}><VCardIcon name="location" /><span className="min-w-0 break-words">{address || "Open map"}</span></a> : null}
+            {locationMapUrl && !isSidePlacement ? <a href={locationMapUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold" style={{ backgroundColor: surfaceBackground, color: mutedTextColor }}><VCardIcon name="location" /><span className="min-w-0 break-words">{address || "Open map"}</span></a> : null}
             {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform)}</span></a>)}</div> : null}
             {verificationImages.length ? <section aria-label="Credentials and certificates" className="pt-2">
               <h2 className="mb-3 text-sm font-bold">Credentials & certificates</h2>
