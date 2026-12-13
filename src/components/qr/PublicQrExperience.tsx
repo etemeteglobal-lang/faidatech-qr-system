@@ -35,17 +35,6 @@ type Props = {
   showcaseItemId?: string;
 };
 
-type RecentVCardEntry = {
-  shortCode: string;
-  name: string;
-  role: string;
-  url: string;
-  timestamp: string;
-};
-
-const RECENT_VCARDS_STORAGE_KEY = "faidatech:recent-vcards";
-const MAX_RECENT_VCARDS = 12;
-
 function brandPalette(branding?: BrandIdentity) {
   const accent = branding?.accentColor ?? "#10B981";
   return { accent, accentText: getReadableTextColor(accent) };
@@ -132,7 +121,6 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
   const [entryVisible, setEntryVisible] = useState(() => destinationType === "VCARD" && !showcaseItemId);
   const [entryFading, setEntryFading] = useState(false);
   const [imagePreview, setImagePreview] = useState<{ url: string; title?: string; caption?: string; metadata?: string } | null>(null);
-  const [recentVCardEntries, setRecentVCardEntries] = useState<RecentVCardEntry[]>([]);
   const [shareFeedback, setShareFeedback] = useState("");
   const imageCloseRef = useRef<HTMLButtonElement | null>(null);
   const shareFeedbackTimer = useRef<number | null>(null);
@@ -147,31 +135,6 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     observer.observe(themeRoot, { attributes: true, attributeFilter: ["data-public-theme"] });
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    if (destinationType !== "VCARD" || showcaseItemId) { setRecentVCardEntries([]); return; }
-    const card = payload as VCardPayload;
-    const firstName = card.firstName?.trim() ?? "";
-    const lastName = card.lastName?.trim() ?? "";
-    const name = card.fullName?.trim() || `${firstName} ${lastName}`.trim() || title || "Digital business card";
-    const role = card.jobTitle?.trim() || card.organization?.trim() || card.branding?.brandName?.trim() || title || "";
-    const url = new URL(`/r/${encodeURIComponent(shortCode)}`, window.location.origin).toString();
-    const currentEntry: RecentVCardEntry = { shortCode, name, role, url, timestamp: new Date().toISOString() };
-    let previousEntries: RecentVCardEntry[] = [];
-    try {
-      const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_VCARDS_STORAGE_KEY) ?? "[]");
-      if (Array.isArray(parsed)) {
-        previousEntries = parsed.filter((entry): entry is RecentVCardEntry => Boolean(entry)
-          && typeof entry.shortCode === "string" && typeof entry.name === "string"
-          && typeof entry.role === "string" && typeof entry.url === "string"
-          && typeof entry.timestamp === "string");
-      }
-    } catch {
-      previousEntries = [];
-    }
-    const nextEntries = [currentEntry, ...previousEntries.filter((entry) => entry.shortCode !== shortCode)].slice(0, MAX_RECENT_VCARDS);
-    setRecentVCardEntries(nextEntries);
-    try { window.localStorage.setItem(RECENT_VCARDS_STORAGE_KEY, JSON.stringify(nextEntries)); } catch { /* Keep the current visit usable if storage is unavailable. */ }
-  }, [destinationType, payload, shortCode, showcaseItemId, title]);
   useEffect(() => {
     if (destinationType !== "VCARD" || showcaseItemId) { setEntryVisible(false); return; }
     const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -337,26 +300,6 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
               </div>
             </section> : null}
             {hasContactData ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>If not added automatically, open the downloaded file from Downloads or Contacts.</p></> : null}
-            <section aria-label="Share and recover this card" className="space-y-2 rounded-2xl border p-4" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground }}>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={shareCardLink} className="rounded-xl px-3 py-2.5 text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: accent, color: accentText }}>Share</button>
-                <button type="button" onClick={copyCardLink} className="rounded-xl border px-3 py-2.5 text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }}>{shareFeedback === "Link copied to clipboard." ? "Copied!" : "Copy Link"}</button>
-              </div>
-              {shareFeedback ? <p role="status" aria-live="polite" className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>{shareFeedback}</p> : null}
-              <p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Tip: Bookmark or Add to Home Screen to find this page again. Recent cards are saved on this device.</p>
-            </section>
-            {recentVCardEntries.length ? <section aria-labelledby="recent-vcard-heading" className="rounded-2xl border p-4" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}>
-              <h2 id="recent-vcard-heading" className="text-sm font-bold">Recently Viewed Cards</h2>
-              <p className="mt-1 text-xs leading-5" style={{ color: mutedTextColor }}>Saved on this device so you can return if you lose a tab.</p>
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {recentVCardEntries.map((entry) => <li key={entry.shortCode}>
-                  <a href={entry.url} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: `${accent}44`, backgroundColor: cardBackground, color: textColor }}>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{entry.name}</span>{entry.role ? <span className="block truncate text-xs" style={{ color: mutedTextColor }}>{entry.role}</span> : null}</span>
-                    <time className="shrink-0 text-[10px]" dateTime={entry.timestamp} style={{ color: mutedTextColor }}>{new Date(entry.timestamp).toLocaleDateString()}</time>
-                  </a>
-                </li>)}
-              </ul>
-            </section> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
               <div ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab gap-4 overflow-x-auto pb-3 active:cursor-grabbing">
@@ -366,6 +309,14 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
                 </figure>))}
               </div>
             </section> : null}
+            <section aria-label="Share this card" className="space-y-2 rounded-2xl border p-4" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground }}>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={shareCardLink} className="rounded-xl px-3 py-2.5 text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: accent, color: accentText }}>Share</button>
+                <button type="button" onClick={copyCardLink} className="rounded-xl border px-3 py-2.5 text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }}>{shareFeedback === "Link copied to clipboard." ? "Copied!" : "Copy Link"}</button>
+              </div>
+              {shareFeedback ? <p role="status" aria-live="polite" className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>{shareFeedback}</p> : null}
+              <p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Tip: Bookmark or Add to Home Screen to return to this page.</p>
+            </section>
           </div>
         </section>
         {imagePreview ? <div role="dialog" aria-modal="true" aria-label={imagePreview.title?.trim() || imagePreview.caption?.trim() || "Image preview"} onClick={() => setImagePreview(null)} className={`vcard-image-lightbox fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-8 ${darkMode ? "bg-slate-950/95" : "bg-slate-900/90"}`}><button ref={imageCloseRef} type="button" onClick={() => setImagePreview(null)} className="absolute right-4 top-4 rounded-full border px-4 py-2 text-sm font-bold shadow-lg" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: darkMode ? "#1F2937" : "#FFFFFF", color: darkMode ? "#F8FAFC" : "#0F172A" }}>Close</button><figure className="max-h-full max-w-full text-center" onClick={(event) => event.stopPropagation()}><img src={imagePreview.url} alt={imagePreview.title?.trim() || imagePreview.caption?.trim() || "Image preview"} className="max-h-[82vh] max-w-[94vw] rounded-lg object-contain shadow-2xl" />{imagePreview.title?.trim() ? <h2 className="mt-3 text-center text-base font-bold text-white">{imagePreview.title}</h2> : null}{imagePreview.caption?.trim() ? <figcaption className="mt-2 text-center text-sm font-semibold text-white">{imagePreview.caption}</figcaption> : null}{imagePreview.metadata?.trim() ? <p className="mt-1 text-center text-xs text-slate-200">{imagePreview.metadata}</p> : null}</figure></div> : null}
