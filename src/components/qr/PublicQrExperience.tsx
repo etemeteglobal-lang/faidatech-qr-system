@@ -69,11 +69,14 @@ function useRecyclingStrip(speed = 15) {
     let frame = 0;
     let lastTime = 0;
     const tick = (time: number) => {
-      if (lastTime) {
-        const halfWidth = element.scrollWidth / 2;
-        if (halfWidth > element.clientWidth) {
+      if (lastTime && element.scrollWidth > element.clientWidth) {
+        const cycleStarts = element.querySelectorAll<HTMLElement>("[data-vcard-cycle-start]");
+        const cycleWidth = cycleStarts.length > 1
+          ? cycleStarts[1].getBoundingClientRect().left - cycleStarts[0].getBoundingClientRect().left
+          : 0;
+        if (cycleWidth > 0) {
           element.scrollLeft += Math.min(time - lastTime, 50) * speed / 1000;
-          if (element.scrollLeft >= halfWidth) element.scrollLeft -= halfWidth;
+          if (element.scrollLeft >= cycleWidth) element.scrollLeft %= cycleWidth;
         }
       }
       lastTime = time;
@@ -223,20 +226,20 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
             {verificationImages.length ? <section aria-label="Credentials and certificates" className="pt-2">
               <h2 className="mb-3 text-sm font-bold">Credentials & certificates</h2>
               <div ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} onPointerDown={credentialsStrip.onPointerDown} onPointerMove={credentialsStrip.onPointerMove} onPointerUp={credentialsStrip.onPointerUp} onPointerCancel={credentialsStrip.onPointerCancel} tabIndex={0} aria-label="Credentials strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex gap-4 overflow-x-auto pb-3">
-                {[...verificationImages, ...verificationImages].map((image, index) => <figure key={`${image.imageUrl}-${index}`} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
-                  <button type="button" onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading="lazy" className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
+                {Array.from({ length: 4 }, (_, copyIndex) => verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${copyIndex}-${index}`} data-vcard-cycle-start={index === 0 ? "true" : undefined} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
+                  <button type="button" onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading={copyIndex === 0 ? "eager" : "lazy"} className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
                   <figcaption className="flex min-h-12 items-center gap-2 px-4 py-3 text-sm font-semibold leading-5" style={{ color: textColor }}><VCardIcon name="certificate" size={16} /><span className="line-clamp-2">{image.caption || "Professional credential"}</span></figcaption>
-                </figure>)}
+                </figure>))}
               </div>
             </section> : null}
             {hasContactData ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>Open the downloaded .vcf file and choose “Add to Contacts” or “Save” to store the contact.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
               <div ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab gap-4 overflow-x-auto pb-3 active:cursor-grabbing">
-                {[...portfolioItems, ...portfolioItems].map((item, index) => <figure key={`${item.imageUrl}-${index}`} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
-                  <button type="button" onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={index >= portfolioItems.length ? "lazy" : "eager"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
+                {Array.from({ length: 4 }, (_, copyIndex) => portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${copyIndex}-${index}`} data-vcard-cycle-start={index === 0 ? "true" : undefined} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
+                  <button type="button" onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={copyIndex === 0 ? "eager" : "lazy"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
                   <figcaption className="min-h-14 px-5 py-3 text-sm leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
-                </figure>)}
+                </figure>))}
               </div>
             </section> : null}
           </div>
