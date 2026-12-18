@@ -40,75 +40,6 @@ function brandPalette(branding?: BrandIdentity) {
   return { accent, accentText: getReadableTextColor(accent) };
 }
 
-function useRecyclingStrip(speed = 15) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const resumeTimer = useRef<number | null>(null);
-  const [paused, setPaused] = useState(false);
-
-  function pauseForInteraction() {
-    setPaused(true);
-    if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => setPaused(false), 1600);
-  }
-  function resumeAfterHover() {
-    if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => setPaused(false), 700);
-  }
-
-  useEffect(() => {
-    if (paused) return;
-    const element = ref.current;
-    if (!element) return;
-    const cycles = Array.from(element.querySelectorAll<HTMLElement>("[data-vcard-cycle-start]"));
-    const firstCycle = cycles[0];
-    if (!firstCycle) return;
-    let cycleWidth = 0;
-    const measureCycle = () => {
-      const firstRect = firstCycle.getBoundingClientRect();
-      const secondRect = cycles[1]?.getBoundingClientRect();
-      cycleWidth = secondRect ? Math.abs(secondRect.left - firstRect.left) : firstRect.width;
-    };
-    measureCycle();
-    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureCycle) : null;
-    resizeObserver?.observe(element);
-    cycles.forEach((cycle) => resizeObserver?.observe(cycle));
-    element.querySelectorAll("img").forEach((image) => resizeObserver?.observe(image));
-    element.addEventListener("load", measureCycle, true);
-    window.addEventListener("resize", measureCycle);
-    let frame = 0;
-    let lastTime = 0;
-    const tick = (time: number) => {
-      if (lastTime && cycleWidth > 0) {
-        const nextScrollLeft = element.scrollLeft + Math.min(time - lastTime, 50) * speed / 1000;
-        element.scrollLeft = nextScrollLeft >= cycleWidth ? nextScrollLeft % cycleWidth : nextScrollLeft;
-      }
-      lastTime = time;
-      frame = window.requestAnimationFrame(tick);
-    };
-    frame = window.requestAnimationFrame(tick);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      element.removeEventListener("load", measureCycle, true);
-      window.removeEventListener("resize", measureCycle);
-      resizeObserver?.disconnect();
-    };
-  }, [paused, speed]);
-
-  useEffect(() => () => {
-    if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
-  }, []);
-
-  return {
-    ref,
-    onMouseEnter: pauseForInteraction,
-    onMouseLeave: resumeAfterHover,
-    onWheel: pauseForInteraction,
-    onTouchStart: pauseForInteraction,
-    onFocus: pauseForInteraction,
-    onBlur: resumeAfterHover,
-  };
-}
-
 export default function PublicQrExperience({ shortCode, title, destinationType, payload, showcaseItemId }: Props) {
   const { locale, t } = useI18n();
   const [visitorTheme, setVisitorTheme] = useState<"light" | "dark">("light");
@@ -118,8 +49,6 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
   const [shareFeedback, setShareFeedback] = useState("");
   const imageCloseRef = useRef<HTMLButtonElement | null>(null);
   const shareFeedbackTimer = useRef<number | null>(null);
-  const credentialsStrip = useRecyclingStrip(16);
-  const portfolioStrip = useRecyclingStrip(18);
   useEffect(() => {
     const syncTheme = () => setVisitorTheme(document.querySelector(".public-visitor-theme")?.getAttribute("data-public-theme") === "dark" ? "dark" : "light");
     syncTheme();
@@ -250,6 +179,18 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
       <div className={`vcard-public w-full rounded-[32px] p-2 sm:p-4 ${darkMode ? "vcard-public--dark" : ""}`} style={{ backgroundColor: pageBackground }}>
         {entryVisible ? <div className={`vcard-entry-overlay fixed inset-0 z-[70] flex items-center justify-center ${darkMode ? "bg-slate-950 text-white" : "bg-white text-slate-900"}${entryFading ? " vcard-entry-overlay--fading" : ""}`}><div className="px-4 text-center"><FaidatechSystemMark size={152} theme={darkMode ? "dark" : "light"} animate title="FaiDATech" className="h-auto w-[min(84vw,50rem)]" /><span role="status" aria-live="polite" className="sr-only">Opening the current public contact card.</span></div></div> : null}
         <style jsx global>{`.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public){background:#0b1220!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header{border-color:#263449!important;background:#111827!important;color:#f8fafc!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header a,.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>header button{border-color:#475569!important;background-color:#1f2937!important;color:#e2e8f0!important}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle{border-color:#475569;background-color:#1f2937;color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public) .public-theme-toggle-row{color:#f8fafc}.public-visitor-theme[data-public-theme="dark"]:has(.vcard-public)>footer{color:#94a3b8}.vcard-entry-overlay{opacity:1;transition:opacity 480ms cubic-bezier(.4,0,.2,1)}.vcard-entry-overlay--fading{opacity:0;pointer-events:none}.vcard-recycle-strip{scrollbar-width:thin;scroll-behavior:auto;touch-action:pan-y;overscroll-behavior-x:contain}@media(prefers-reduced-motion:reduce){.vcard-entry-overlay{transition:none}.vcard-recycle-strip{scroll-behavior:auto}}`}</style>
+        <style jsx global>{`
+          @keyframes vcardRecycleMarquee { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+          .vcard-recycle-strip { width: 100%; overflow: hidden; touch-action: pan-y; overscroll-behavior-x: contain; }
+          .vcard-recycle-track { display: flex; width: max-content; min-width: 200%; will-change: transform; }
+          .vcard-recycle-cycle { flex: 1 0 max-content; }
+          .vcard-recycle-track--credentials { animation: vcardRecycleMarquee 48s linear infinite; }
+          .vcard-recycle-track--portfolio { animation: vcardRecycleMarquee 56s linear infinite; }
+          .vcard-recycle-strip:hover .vcard-recycle-track,
+          .vcard-recycle-strip:focus-within .vcard-recycle-track,
+          .vcard-recycle-strip:active .vcard-recycle-track { animation-play-state: paused; }
+          @media (prefers-reduced-motion: reduce) { .vcard-recycle-track { animation: none !important; transform: none !important; } }
+        `}</style>
         <style jsx>{`@keyframes vcardEntryLogo{0%{opacity:0;transform:translateY(14px) scale(.82)}65%{opacity:1;transform:translateY(0) scale(1.04)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardLogoEntry{0%{opacity:0;transform:translateY(10px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}@keyframes vcardFadeEntry{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}.vcard-entry-logo{animation:vcardEntryLogo 720ms cubic-bezier(.2,.8,.2,1) both}.vcard-avatar-entry{animation:vcardLogoEntry 420ms cubic-bezier(.2,.8,.2,1) both}.vcard-entry{animation:vcardFadeEntry 380ms ease-out both}@media(prefers-reduced-motion:reduce){.vcard-entry-logo,.vcard-avatar-entry,.vcard-entry{animation:none!important}}`}</style>
         <section className="vcard-entry mx-auto max-w-xl overflow-hidden rounded-[28px] border border-black/10 shadow-soft" style={{ backgroundColor: cardBackground, color: textColor }}>
           <header className="p-5 sm:p-8" style={{ backgroundColor: surfaceBackground }}>
@@ -291,25 +232,29 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
             {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full border" style={{ borderColor: `${accent}33`, backgroundColor: cardBackground, color: accent }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /></span><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform) || link.label.trim() || link.platform.trim()}</span></a>)}</div> : null}
             {verificationImages.length ? <section aria-label="Credentials and certificates" className="pt-2">
               <h2 className="mb-3 text-sm font-bold">Credentials & certificates</h2>
-              <div dir="ltr" ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} tabIndex={0} aria-label="Credentials strip. Hover, focus, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
-                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`credentials-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
+              <div dir="ltr" tabIndex={0} aria-label="Credentials strip. Hover or focus to pause; activate an item to view it full screen." className="vcard-recycle-strip">
+                <div className="vcard-recycle-track vcard-recycle-track--credentials">
+                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`credentials-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="vcard-recycle-cycle flex gap-4">
                   {verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${copyIndex}-${index}`} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
                     <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption.trim() || undefined })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading={copyIndex === 0 ? "eager" : "lazy"} className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
                     <figcaption className="flex min-h-12 items-center gap-2 px-4 py-3 text-sm font-semibold leading-5" style={{ color: textColor }}><VCardIcon name="certificate" size={16} /><span className="line-clamp-2">{image.caption || "Professional credential"}</span></figcaption>
                   </figure>)}
                 </div>)}
+                </div>
               </div>
             </section> : null}
             {hasContactData ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>If not added automatically, open the downloaded file from Downloads or Contacts.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
-              <div dir="ltr" ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} tabIndex={0} aria-label="Portfolio strip. Hover, focus, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
-                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`portfolio-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
+              <div dir="ltr" tabIndex={0} aria-label="Portfolio strip. Hover or focus to pause; activate an item to view it full screen." className="vcard-recycle-strip">
+                <div className="vcard-recycle-track vcard-recycle-track--portfolio">
+                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`portfolio-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="vcard-recycle-cycle flex gap-4">
                   {portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${copyIndex}-${index}`} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
                     <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption.trim() || undefined })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={copyIndex === 0 ? "eager" : "lazy"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
                     <figcaption className="min-h-14 px-5 py-3 text-sm leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
                   </figure>)}
                 </div>)}
+                </div>
               </div>
             </section> : null}
             <section aria-label="Share this card" className="space-y-2 rounded-2xl border p-4" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground }}>
