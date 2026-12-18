@@ -4,6 +4,7 @@ import type { MessageKey } from "@/i18n/messages";
 import type { LocalizedContent, LocalizedTextOverride } from "@/i18n/localized-content";
 import { type ProfileFieldType, sectorOptions } from "@/lib/profile/sectors";
 import { normalizeAnnouncements, type ProfileAnnouncement } from "@/lib/qr/announcements";
+import { businessSectorIds, type BusinessSectorId } from "@/lib/qr/businessSectors";
 
 export type WizardPurpose = "SECTOR_PROFILE" | "LANDING_PAGE" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "LOCAL_PAYMENTS";
 type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
@@ -133,6 +134,7 @@ export type WizardForm = {
   landing: { summary: string; body: string; imageUrl: string; buttonLabel: string; buttonUrl: string };
   vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
+  menuSectorId: BusinessSectorId | "";
   menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; description: string; imageUrl: string; isAvailable: boolean }[];
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
   audioLinks: Record<LocaleCode, string>;
@@ -205,6 +207,7 @@ export function emptyWizardForm(): WizardForm {
     landing: { summary: "", body: "", imageUrl: "", buttonLabel: "", buttonUrl: "" },
     vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", workingHours: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
     socialLinks: [],
+    menuSectorId: "",
     menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
     audioLinks: emptyLocaleStrings(),
@@ -482,6 +485,9 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
   } else if (destinationType === "MENU") {
     form.purpose = "MENU";
     form.title = stringAt(payload, "displayName") || title;
+    form.description = stringAt(payload, "description") || form.description;
+    const parsedSectorId = stringAt(payload, "sectorId");
+    form.menuSectorId = businessSectorIds.find((sectorId) => sectorId === parsedSectorId) ?? "";
     const categories = Array.isArray(valueAt(payload, "categories")) ? valueAt(payload, "categories") as unknown[] : [];
     form.menuItems = categories.flatMap((value) => {
       const category = asRecord(value);
@@ -907,7 +913,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
           metadata,
         }
       : undefined;
-    return withBranding({ displayName: form.title.trim(), categories: [...grouped.values()], telebirrCheckout: checkout });
+    return withBranding({ displayName: form.title.trim(), description: optional(form.description), sectorId: form.menuSectorId || undefined, categories: [...grouped.values()], telebirrCheckout: checkout });
   }
 
   if (form.purpose === "TOURISM_AUDIO") {

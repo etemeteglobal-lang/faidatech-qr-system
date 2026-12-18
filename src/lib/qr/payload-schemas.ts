@@ -2,6 +2,7 @@ import { z } from "zod";
 import { brandIdentitySchema, isQrForegroundContrastSafe } from "@/lib/qr/brand";
 import { isLocaleCode, uniqueLocaleCodes, type LocaleCode } from "@/i18n/registry";
 import { profileFieldTypes, sectorOptions } from "@/lib/profile/sectors";
+import { businessSectorIds } from "@/lib/qr/businessSectors";
 
 const webUrl = z
   .string()
@@ -374,6 +375,7 @@ export const menuPayloadSchema = z
   .object({
     displayName: z.string().trim().min(1).max(160),
     description: optionalText(5000),
+    sectorId: z.enum(businessSectorIds).optional(),
     categories: z.array(menuCategorySchema).min(1).max(100),
     telebirrCheckout: telebirrCheckoutSchema.optional(),
     localizedContent: localizedContentSchema,

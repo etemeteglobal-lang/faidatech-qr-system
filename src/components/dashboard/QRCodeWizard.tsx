@@ -27,6 +27,7 @@ import { useI18n } from "@/i18n/LocaleProvider";
 import { localeMetadata } from "@/i18n/registry";
 import { localizedOverride, localizedText } from "@/i18n/localized-content";
 import { localizedApiError } from "@/i18n/api-errors";
+import { businessDomains, businessSectors, customBusinessSector, type BusinessDomainId, type BusinessSector } from "@/lib/qr/businessSectors";
 
 const purposeCards: { id: WizardPurpose; titleKey: "purpose.profile" | "purpose.landing" | "purpose.vcard" | "purpose.menu" | "purpose.tourism" | "purpose.pdf" | "purpose.payments"; summaryKey: "wizard.purposeProfileSummary" | "wizard.purposeLandingSummary" | "wizard.purposeVcardSummary" | "wizard.purposeMenuSummary" | "wizard.purposeTourismSummary" | "wizard.purposePdfSummary" | "wizard.purposePaymentsSummary"; mark: string }[] = [
   { id: "SECTOR_PROFILE", titleKey: "purpose.profile", summaryKey: "wizard.purposeProfileSummary", mark: "01" },
@@ -237,9 +238,12 @@ function Field({ label, value, onChange, placeholder, type = "text", required = 
 }
 
 export default function QRCodeWizard() {
-  const { t, direction } = useI18n();
+  const { t, direction, locale } = useI18n();
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
   const [step, setStep] = useState(0);
+  const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
+  const [sectorPickerDomain, setSectorPickerDomain] = useState<BusinessDomainId | "ALL">("ALL");
+  const [sectorSearch, setSectorSearch] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -293,6 +297,10 @@ export default function QRCodeWizard() {
     setError("");
     if (step === 0) {
       if (!form.purpose) return setError(t("validation.choosePurpose"));
+      if (form.purpose === "MENU" && (menuSectorPickerOpen || !form.menuSectorId)) {
+        setMenuSectorPickerOpen(true);
+        return;
+      }
       setStep(1);
     } else if (step === 1) {
       const issue = validateWizardForm(form);
@@ -338,11 +346,63 @@ export default function QRCodeWizard() {
   function startOver() {
     setForm(emptyWizardForm());
     setStep(0);
+    setMenuSectorPickerOpen(false);
+    setSectorPickerDomain("ALL");
+    setSectorSearch("");
     setEditId(null);
     setSuccess(null);
     setError("");
     window.history.replaceState({}, "", "/dashboard/create");
   }
+
+  function choosePurpose(purpose: WizardPurpose) {
+    setError("");
+    setForm((current) => ({ ...current, purpose }));
+    if (purpose === "MENU") {
+      setMenuSectorPickerOpen(true);
+      setSectorPickerDomain("ALL");
+      setSectorSearch("");
+    } else {
+      setMenuSectorPickerOpen(false);
+    }
+  }
+
+  function chooseMenuSector(sector: BusinessSector) {
+    const localeKey = locale === "am" ? "am" : "en";
+    setForm((current) => {
+      const keepExistingMenu = current.purpose === "MENU" && Boolean(current.title.trim() || current.menuItems.some((item) => item.name.trim()));
+      return {
+        ...current,
+        purpose: "MENU",
+        menuSectorId: sector.id,
+        title: keepExistingMenu && current.title.trim() ? current.title : sector.presetTitle[localeKey],
+        description: keepExistingMenu && current.description.trim() ? current.description : sector.description[localeKey],
+        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory[localeKey], categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
+      };
+    });
+    setError("");
+    setMenuSectorPickerOpen(false);
+    setStep(1);
+  }
+
+  const localeKey = locale === "am" ? "am" : "en";
+  const normalizedSectorSearch = sectorSearch.trim().toLowerCase();
+  const filteredBusinessSectors = businessSectors.filter((sector) => {
+    const matchesDomain = sectorPickerDomain === "ALL" || sector.domainId === sectorPickerDomain;
+    if (!matchesDomain) return false;
+    if (!normalizedSectorSearch) return true;
+    const domain = businessDomains.find((item) => item.id === sector.domainId);
+    const searchContent = [
+      sector.label.en,
+      sector.label.am,
+      sector.description.en,
+      sector.description.am,
+      ...sector.searchKeywords,
+      domain?.label.en ?? "",
+      domain?.label.am ?? "",
+    ].join(" ").toLowerCase();
+    return searchContent.includes(normalizedSectorSearch);
+  });
 
   const qrCode = success?.data;
   const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
@@ -381,7 +441,7 @@ export default function QRCodeWizard() {
           {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{error}</div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
 
-          {!loadingRecord && step === 0 ? (
+          {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
               <div className="mb-4"><h2 className="text-lg font-semibold text-faida-navy">{t("wizard.whatCreating")}</h2><p className="mt-1 text-sm text-faida-slate">{t("wizard.purposeDescription")}</p></div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -389,13 +449,93 @@ export default function QRCodeWizard() {
                   const active = form.purpose === card.id;
                   const style = purposeSelectionStyles[card.variant];
                   return (
-                    <button key={card.id} type="button" onClick={() => setForm({ ...form, purpose: card.id })} aria-pressed={active} className={`group border p-4 text-start transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${style.card} ${active ? style.active : ""}`}>
+                    <button key={card.id} type="button" onClick={() => choosePurpose(card.id)} aria-pressed={active} className={`group border p-4 text-start transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${style.card} ${active ? style.active : ""}`}>
                       <div className="flex items-start justify-between gap-3"><span className={`grid h-10 min-w-10 place-items-center px-2 text-xs font-black ${style.mark}`}>{card.mark}</span><div className="flex items-center gap-2">{card.badge ? <span className="rounded-full border border-amber-200 bg-amber-300 px-2.5 py-1 text-[10px] font-black tracking-[0.12em] text-slate-950 shadow-sm">{card.badge}</span> : null}<span className={`mt-1 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${active ? style.check : style.checkIdle}`}>✓</span></div></div>
                       <h3 className={`mt-4 text-base font-bold ${style.title}`}>{card.title}</h3><p className={`mt-1 text-sm leading-6 ${style.summary}`}>{card.summary}</p>
                     </button>
                   );
                 })}
               </div>
+            </div>
+          ) : null}
+
+          {!loadingRecord && step === 0 && menuSectorPickerOpen ? (
+            <div className="space-y-5">
+              <nav aria-label={localeKey === "am" ? "የአሰሳ መንገድ" : "Breadcrumb"} className="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" onClick={() => { setMenuSectorPickerOpen(false); setSectorSearch(""); setError(""); }} className="rounded-md text-slate-500 underline-offset-4 transition hover:text-slate-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">{localeKey === "am" ? "ዓላማዎች" : "Purposes"}</button>
+                <span aria-hidden="true" className="text-slate-300">/</span>
+                <span className="font-semibold text-slate-700">{localeKey === "am" ? "ትኩረት ያደረገ ንግድ / ምናሌ" : "Focused Business / Menu"}</span>
+                <span aria-hidden="true" className="text-slate-300">/</span>
+                <span className="text-slate-500">{localeKey === "am" ? "ዘርፍ ይምረጡ" : "Choose a sector"}</span>
+              </nav>
+
+              <header className="border-b border-slate-100 pb-4">
+                <h2 className="text-xl font-semibold tracking-tight text-slate-900">{localeKey === "am" ? "ከንግድዎ ጋር በጣም የሚቀራረበውን ዘርፍ ይምረጡ" : "Choose the closest business type"}</h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">{localeKey === "am" ? "ለመጀመር ዘርፍ ይምረጡ፤ በሚቀጥለው ደረጃ ሁሉንም ዝርዝር ማስተካከል ይችላሉ።" : "Choose a sector to get helpful menu defaults. You can edit every detail in the shared form next."}</p>
+              </header>
+
+              <div className="grid gap-5 lg:grid-cols-[190px_minmax(0,1fr)]">
+                <nav aria-label={localeKey === "am" ? "የንግድ ዘርፎች" : "Business domains"} className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:border-e lg:border-slate-100 lg:pe-4">
+                  <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] lg:w-full ${sectorPickerDomain === "ALL" ? "border-slate-200 bg-slate-50 text-[#133B5C] lg:border-s-2 lg:border-s-[#3F7A52]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>{localeKey === "am" ? "ሁሉም ዘርፎች" : "All sectors"}</button>
+                  {businessDomains.map((domain) => (
+                    <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-xl border px-3 py-2.5 text-start text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] lg:w-full ${sectorPickerDomain === domain.id ? "border-slate-200 bg-slate-50 font-semibold text-[#133B5C] lg:border-s-2 lg:border-s-[#3F7A52]" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                      <span className="block">{domain.label[localeKey]}</span>
+                      <span className="mt-0.5 hidden text-xs leading-5 text-slate-500 lg:block">{domain.description[localeKey]}</span>
+                    </button>
+                  ))}
+                </nav>
+
+                <div className="min-w-0 space-y-4">
+                  <label className="relative block">
+                    <span className="sr-only">{localeKey === "am" ? "ዘርፍ ፈልግ" : "Search sectors"}</span>
+                    <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13.2 13.2 4 4"/></svg>
+                    <input type="search" value={sectorSearch} onChange={(event) => setSectorSearch(event.target.value)} placeholder={localeKey === "am" ? "ዘርፍ፣ አገልግሎት ወይም ቁልፍ ቃል ፈልግ" : "Search sectors, services, or keywords"} className="w-full rounded-xl border border-slate-200 bg-white py-3 ps-10 pe-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#133B5C] focus:ring-4 focus:ring-[#133B5C]/10" />
+                  </label>
+
+                  <div className="flex gap-2 overflow-x-auto pb-1" aria-label={localeKey === "am" ? "የዘርፍ ማጣሪያዎች" : "Sector filters"}>
+                    <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === "ALL" ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{localeKey === "am" ? "ሁሉም" : "All"}</button>
+                    {businessDomains.map((domain) => (
+                      <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === domain.id ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{domain.label[localeKey]}</button>
+                    ))}
+                  </div>
+
+                  <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {localeKey === "am" ? "ዘርፎች" : filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
+                  {filteredBusinessSectors.length ? (
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                      {filteredBusinessSectors.map((sector) => {
+                        const domain = businessDomains.find((item) => item.id === sector.domainId);
+                        return (
+                          <button key={sector.id} type="button" onClick={() => chooseMenuSector(sector)} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
+                            <div className="relative aspect-[1.55/1] overflow-hidden bg-slate-100">
+                              <img src={sector.imagePath ?? sector.imageFallbackPath} alt="" aria-hidden="true" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                              <span className="absolute inset-0 bg-gradient-to-t from-slate-900/10 to-transparent" aria-hidden="true" />
+                              {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label[localeKey]}</span> : null}
+                            </div>
+                            <div className="p-3 sm:p-4">
+                              <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-900">{sector.label[localeKey]}</h3>
+                              <p className="mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">{sector.description[localeKey]}</p>
+                              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 transition group-hover:text-slate-900">{localeKey === "am" ? "ምረጥ" : "Select"}<span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center text-sm text-slate-600">{localeKey === "am" ? "የሚዛመድ ዘርፍ አልተገኘም። ሌላ ቃል ይሞክሩ ወይም ብጁ ንግድ ይፍጠሩ።" : "No matching sectors. Try another search or create a custom business menu."}</div>
+                  )}
+                </div>
+              </div>
+
+              <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{localeKey === "am" ? "የሚፈልጉትን ዘርፍ አላገኙም?" : "Need something more flexible?"}</p>
+                  <h3 className="mt-1 text-base font-semibold text-slate-900">{customBusinessSector.label[localeKey]}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">{customBusinessSector.description[localeKey]}</p>
+                </div>
+                <button type="button" onClick={() => chooseMenuSector(customBusinessSector)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#133B5C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#0f304b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
+                  <span aria-hidden="true" className="text-lg leading-none">+</span>{localeKey === "am" ? "ብጁ ንግድ / ምናሌ ፍጠር" : "Create Custom Business / Menu"}
+                </button>
+              </section>
             </div>
           ) : null}
 
@@ -439,7 +579,7 @@ export default function QRCodeWizard() {
           {!loadingRecord && step < 3 ? (
             <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
               <button type="button" onClick={() => { setError(""); setStep(Math.max(0, step - 1)); }} disabled={step === 0} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-faida-slate transition hover:bg-slate-50 disabled:invisible">{direction === "rtl" ? "→" : "←"} {t("common.back")}</button>
-              {step < 2 ? <button type="button" onClick={continueStep} className="rounded-xl bg-faida-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">{t("common.continue")} <span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></button> : <button type="button" disabled={saving} onClick={() => void saveQrCode()} className="rounded-xl bg-faida-green px-5 py-2.5 text-sm font-bold text-faida-navy transition hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-60">{saving ? t("wizard.saving") : editId ? t("wizard.saveChanges") : t("wizard.createQrAction")}</button>}
+              {step < 2 ? menuSectorPickerOpen && step === 0 ? null : <button type="button" onClick={continueStep} className="rounded-xl bg-faida-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">{t("common.continue")} <span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></button> : <button type="button" disabled={saving} onClick={() => void saveQrCode()} className="rounded-xl bg-faida-green px-5 py-2.5 text-sm font-bold text-faida-navy transition hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-60">{saving ? t("wizard.saving") : editId ? t("wizard.saveChanges") : t("wizard.createQrAction")}</button>}
             </div>
           ) : null}
         </section>
