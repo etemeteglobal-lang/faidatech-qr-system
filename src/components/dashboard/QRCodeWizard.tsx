@@ -125,6 +125,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const vcardPhone = form.vcard.phone.trim();
   const vcardEmail = form.vcard.email.trim();
   const vcardWebsite = form.vcard.website.trim();
+  const vcardWorkingHours = form.vcard.workingHours.trim();
   const presetSocialLinks = vCardSocialPresets.flatMap((preset) => {
     const url = normalizeVCardSocialUrl(preset, form.vcard.socialProfiles[preset]);
     return url ? [{ platform: vCardSocialLabels[preset], label: vCardSocialLabels[preset], url }] : [];
@@ -133,7 +134,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const vcardPortfolioItems = form.vcard.portfolioItems.filter((item) => item.imageUrl.trim() && item.caption.trim()).slice(0, 15);
   const vcardMapHref = form.vcard.locationMapUrl.trim() || (form.vcard.location.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(form.vcard.location)}` : "");
   const isVcardSidePlacement = form.vcard.profileImagePlacement === "left" || form.vcard.profileImagePlacement === "right";
-  const vcardHasContactData = Boolean(vcardName || vcardPhone || form.vcard.jobTitle || form.vcard.organization || form.vcard.shortBio || vcardEmail || vcardWebsite || form.vcard.location.trim() || form.vcard.locationMapUrl.trim() || vcardSocialLinks.length || form.vcard.verificationImages.some((image) => image.imageUrl.trim()) || vcardPortfolioItems.length);
+  const vcardHasContactData = Boolean(vcardName || vcardPhone || form.vcard.jobTitle || form.vcard.organization || form.vcard.shortBio || vcardEmail || vcardWebsite || vcardWorkingHours || form.vcard.location.trim() || form.vcard.locationMapUrl.trim() || vcardSocialLinks.length || form.vcard.verificationImages.some((image) => image.imageUrl.trim()) || vcardPortfolioItems.length);
   const vcardShape = form.vcard.profileImageShape;
   const vcardShapeClass = vcardShape === "circle" || vcardShape === "doubleCircle" ? "rounded-full" : vcardShape === "squircle" ? "rounded-[35%]" : vcardShape === "arch" ? "rounded-t-[50%] rounded-b-[12%]" : vcardShape === "roundedSquare" ? "rounded-[22%]" : vcardShape === "pill" ? "rounded-full" : "rounded-none";
   const vcardShapeClip = vcardShape === "octagon"
@@ -199,6 +200,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
                   </div>
                   <div className="space-y-2 p-3">
                     {form.vcard.shortBio && !isVcardSidePlacement ? <p className="whitespace-pre-wrap text-[10px] leading-4">{form.vcard.shortBio}</p> : null}
+                    {vcardWorkingHours ? <div className="rounded-lg border px-2.5 py-2 shadow-sm" style={{ borderColor: `${accent}44`, backgroundColor: form.vcard.surfaceBackground }}><p className="text-[8px] font-bold uppercase tracking-wide" style={{ color: accent }}>Working days & hours</p><p className="mt-0.5 whitespace-pre-line break-words text-[9px] leading-3.5" style={{ color: form.vcard.mutedTextColor }}>{vcardWorkingHours}</p></div> : null}
                     {vcardPhone ? <div className="flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-[10px] shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md border" style={{ borderColor: `${accent}33`, backgroundColor: form.vcard.cardBackground, color: accent }}><VCardIcon name="phone" size={13} /></span><span className="min-w-0 break-words">{vcardPhone}</span></div> : null}
                     {vcardEmail ? <div className="flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-[10px] shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md border" style={{ borderColor: `${accent}33`, backgroundColor: form.vcard.cardBackground, color: accent }}><VCardIcon name="email" size={13} /></span><span className="min-w-0 truncate">{vcardEmail}</span></div> : null}
                     {vcardWebsite ? <div className="flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-[10px] shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm" style={{ borderColor: `${accent}55`, backgroundColor: form.vcard.surfaceBackground }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-md border" style={{ borderColor: `${accent}33`, backgroundColor: form.vcard.cardBackground, color: accent }}><VCardIcon name="website" size={13} /></span><span className="min-w-0 truncate">{vcardWebsite}</span></div> : null}

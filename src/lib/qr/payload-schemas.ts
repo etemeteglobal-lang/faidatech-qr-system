@@ -292,6 +292,7 @@ export const vCardPayloadSchema = z
     organization: optionalText(160),
     jobTitle: optionalText(120),
     shortBio: optionalText(1500),
+    workingHours: optionalText(300),
     email: z.string().trim().email().optional(),
     phone: optionalText(40),
     website: webUrl.optional(),

@@ -64,24 +64,31 @@ function useRecyclingStrip(speed = 15) {
     if (paused) return;
     const element = ref.current;
     if (!element) return;
+    const firstCycle = element.querySelector<HTMLElement>("[data-vcard-cycle-start]");
+    if (!firstCycle) return;
+    let cycleWidth = 0;
+    const measureCycle = () => { cycleWidth = firstCycle.getBoundingClientRect().width; };
+    measureCycle();
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureCycle) : null;
+    resizeObserver?.observe(element);
+    resizeObserver?.observe(firstCycle);
+    window.addEventListener("resize", measureCycle);
     let frame = 0;
     let lastTime = 0;
     const tick = (time: number) => {
-      if (lastTime && element.scrollWidth > element.clientWidth) {
-        const cycleStarts = element.querySelectorAll<HTMLElement>("[data-vcard-cycle-start]");
-        const cycleWidth = cycleStarts.length > 1
-          ? cycleStarts[1].getBoundingClientRect().left - cycleStarts[0].getBoundingClientRect().left
-          : 0;
-        if (cycleWidth > 0) {
-          element.scrollLeft += Math.min(time - lastTime, 50) * speed / 1000;
-          if (element.scrollLeft >= cycleWidth) element.scrollLeft %= cycleWidth;
-        }
+      if (lastTime && cycleWidth > 0) {
+        const nextScrollLeft = element.scrollLeft + Math.min(time - lastTime, 50) * speed / 1000;
+        element.scrollLeft = nextScrollLeft >= cycleWidth ? nextScrollLeft % cycleWidth : nextScrollLeft;
       }
       lastTime = time;
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measureCycle);
+      resizeObserver?.disconnect();
+    };
   }, [paused, speed]);
 
   useEffect(() => () => {
@@ -167,6 +174,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     const description = localizedField(copy, "vcard.shortBio", card.shortBio ?? "") || localizedText(copy.description, card.description ?? "") || "";
     const organization = localizedField(copy, "vcard.organization", card.organization ?? "") ?? card.organization ?? "";
     const jobTitle = localizedField(copy, "vcard.jobTitle", card.jobTitle ?? "") ?? card.jobTitle ?? "";
+    const workingHours = card.workingHours?.trim() ?? "";
     const phone = card.phone?.trim() ?? "";
     const email = card.email?.trim() ?? "";
     const website = card.website?.trim() ?? "";
@@ -198,7 +206,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
     const avatar = (size: string, pillSize: string) => <div className={`vcard-avatar-entry grid shrink-0 place-items-center overflow-hidden border-2 bg-white font-bold shadow-sm ${shapeClass} ${imageShape === "doubleCircle" ? "border-4 border-double p-1" : ""} ${imageShape === "pill" ? pillSize : size}`} style={{ borderColor: accent, clipPath: shapeClip, boxShadow: imageShape === "doubleCircle" ? `0 0 0 2px ${cardBackground}, 0 0 0 5px ${accent}` : undefined }}>
       {card.branding?.logoUrl ? <img src={card.branding.logoUrl} alt={`${card.branding.brandName || fullName || t("visitor.organization")} ${t("branding.logoPreview")}`} className="h-full w-full object-cover object-center" /> : initials ? <span className="text-xl" style={{ color: accent }}>{initials}</span> : null}
     </div>;
-    const hasContactData = Boolean(fullName || phone || jobTitle || organization || description || email || website || address || locationMapUrl || socialLinks.length || verificationImages.length || portfolioItems.length);
+    const hasContactData = Boolean(fullName || phone || jobTitle || organization || workingHours || description || email || website || address || locationMapUrl || socialLinks.length || verificationImages.length || portfolioItems.length);
     const isSidePlacement = imagePlacement === "left" || imagePlacement === "right";
     const contactRowClass = "group flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600";
     const contactRowStyle = { borderColor: `${accent}55`, backgroundColor: surfaceBackground, color: textColor };
@@ -288,6 +296,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
           </header>
           <div className="space-y-3 p-5 sm:p-7">
             {description && !isSidePlacement ? <p className="whitespace-pre-wrap break-words text-sm leading-6" style={{ color: textColor }}>{description}</p> : null}
+            {workingHours ? <div aria-label="Working days and hours" className="rounded-2xl border px-4 py-3 shadow-sm" style={{ borderColor: `${accent}44`, backgroundColor: surfaceBackground }}><p className="text-xs font-bold uppercase tracking-wide" style={{ color: accent }}>Working days & hours</p><p className="mt-1 whitespace-pre-line break-words text-sm leading-5" style={{ color: mutedTextColor }}>{workingHours}</p></div> : null}
             {phone ? <a href={`tel:${encodeURIComponent(phone)}`} className={contactRowClass} style={contactRowStyle}>{contactIcon("phone")}<span className="min-w-0 break-words">{t("visitor.call")} {phone}</span></a> : null}
             {email ? <a href={`mailto:${encodeURIComponent(email)}`} className={contactRowClass} style={contactRowStyle}>{contactIcon("email")}<span className="min-w-0 break-all">{t("visitor.email")} {email}</span></a> : null}
             {website ? <a href={website} target="_blank" rel="noreferrer" className={contactRowClass} style={contactRowStyle}>{contactIcon("website")}<span className="min-w-0 break-all">{t("visitor.visitWebsite")}</span></a> : null}
@@ -295,21 +304,25 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
             {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full border" style={{ borderColor: `${accent}33`, backgroundColor: cardBackground, color: accent }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /></span><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform) || link.label.trim() || link.platform.trim()}</span></a>)}</div> : null}
             {verificationImages.length ? <section aria-label="Credentials and certificates" className="pt-2">
               <h2 className="mb-3 text-sm font-bold">Credentials & certificates</h2>
-              <div ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} onPointerDown={credentialsStrip.onPointerDown} onPointerMove={credentialsStrip.onPointerMove} onPointerUp={credentialsStrip.onPointerUp} onPointerCancel={credentialsStrip.onPointerCancel} tabIndex={0} aria-label="Credentials strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex gap-4 overflow-x-auto pb-3">
-                {Array.from({ length: 4 }, (_, copyIndex) => verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${copyIndex}-${index}`} data-vcard-cycle-start={index === 0 ? "true" : undefined} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
-                  <button type="button" onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption.trim() || undefined })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading={copyIndex === 0 ? "eager" : "lazy"} className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
-                  <figcaption className="flex min-h-12 items-center gap-2 px-4 py-3 text-sm font-semibold leading-5" style={{ color: textColor }}><VCardIcon name="certificate" size={16} /><span className="line-clamp-2">{image.caption || "Professional credential"}</span></figcaption>
-                </figure>))}
+              <div ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} onPointerDown={credentialsStrip.onPointerDown} onPointerMove={credentialsStrip.onPointerMove} onPointerUp={credentialsStrip.onPointerUp} onPointerCancel={credentialsStrip.onPointerCancel} tabIndex={0} aria-label="Credentials strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
+                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`credentials-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
+                  {verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${copyIndex}-${index}`} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
+                    <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption.trim() || undefined })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading={copyIndex === 0 ? "eager" : "lazy"} className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
+                    <figcaption className="flex min-h-12 items-center gap-2 px-4 py-3 text-sm font-semibold leading-5" style={{ color: textColor }}><VCardIcon name="certificate" size={16} /><span className="line-clamp-2">{image.caption || "Professional credential"}</span></figcaption>
+                  </figure>)}
+                </div>)}
               </div>
             </section> : null}
             {hasContactData ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>If not added automatically, open the downloaded file from Downloads or Contacts.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
-              <div ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab gap-4 overflow-x-auto pb-3 active:cursor-grabbing">
-                {Array.from({ length: 4 }, (_, copyIndex) => portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${copyIndex}-${index}`} data-vcard-cycle-start={index === 0 ? "true" : undefined} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
-                  <button type="button" onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption.trim() || undefined })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={copyIndex === 0 ? "eager" : "lazy"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
-                  <figcaption className="min-h-14 px-5 py-3 text-sm leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
-                </figure>))}
+              <div ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab overflow-x-auto pb-3 active:cursor-grabbing">
+                {Array.from({ length: 2 }, (_, copyIndex) => <div key={`portfolio-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
+                  {portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${copyIndex}-${index}`} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
+                    <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption.trim() || undefined })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={copyIndex === 0 ? "eager" : "lazy"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
+                    <figcaption className="min-h-14 px-5 py-3 text-sm leading-5" style={{ color: mutedTextColor }}>{item.caption}</figcaption>
+                  </figure>)}
+                </div>)}
               </div>
             </section> : null}
             <section aria-label="Share this card" className="space-y-2 rounded-2xl border p-4" style={{ borderColor: `${accent}55`, backgroundColor: surfaceBackground }}>

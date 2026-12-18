@@ -359,6 +359,7 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
           <TextField label="Website / portfolio" value={form.vcard.website} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, website: value } })} placeholder="https://example.com" type="url" />
           <TextField label="Location / city" value={form.vcard.location} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, location: value, address: value } })} placeholder="Addis Ababa, Ethiopia" />
           <TextField label="Custom map URL (optional)" value={form.vcard.locationMapUrl} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, locationMapUrl: value } })} placeholder="https://maps.google.com/…" type="url" />
+          <div className="sm:col-span-2"><TextArea label="Working days & hours (optional)" value={form.vcard.workingHours} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, workingHours: value } })} placeholder="Monday–Friday, 9:00 AM–5:00 PM" rows={2} /></div>
           <div className="sm:col-span-2"><TextArea label="Short bio" value={form.vcard.shortBio} onChange={(value) => setFormAction({ ...form, vcard: { ...form.vcard, shortBio: value } })} placeholder="A brief introduction visitors can read on your card." rows={3} /></div>
         </div>
         <div className="space-y-3 rounded-2xl border border-slate-200 p-4">

@@ -131,7 +131,7 @@ export type WizardForm = {
   description: string;
   branding: { brandName: string; logoUrl: string; accentColor: string; qrForeground: string };
   landing: { summary: string; body: string; imageUrl: string; buttonLabel: string; buttonUrl: string };
-  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
+  vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; description: string; imageUrl: string; isAvailable: boolean }[];
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
@@ -203,7 +203,7 @@ export function emptyWizardForm(): WizardForm {
     description: "",
     branding: { brandName: "", logoUrl: "", accentColor: DEFAULT_ACCENT, qrForeground: DEFAULT_QR_FOREGROUND },
     landing: { summary: "", body: "", imageUrl: "", buttonLabel: "", buttonUrl: "" },
-    vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
+    vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", workingHours: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
     socialLinks: [],
     menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
@@ -430,6 +430,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       organization: stringAt(payload, "organization"),
       jobTitle: stringAt(payload, "jobTitle"),
       shortBio: stringAt(payload, "shortBio") || stringAt(payload, "description"),
+      workingHours: stringAt(payload, "workingHours"),
       website: stringAt(payload, "website"),
       address: stringAt(payload, "address"),
       location: stringAt(payload, "location") || stringAt(payload, "address"),
@@ -858,6 +859,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       organization: optional(form.vcard.organization),
       jobTitle: optional(form.vcard.jobTitle),
       shortBio: optional(form.vcard.shortBio),
+      workingHours: optional(form.vcard.workingHours),
       website: optionalWebUrl(form.vcard.website),
       address: optional(form.vcard.address),
       location: optional(form.vcard.location || form.vcard.address),
