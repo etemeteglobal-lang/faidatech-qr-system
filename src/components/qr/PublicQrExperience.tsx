@@ -42,7 +42,6 @@ function brandPalette(branding?: BrandIdentity) {
 
 function useRecyclingStrip(speed = 15) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ pointerId: number; startX: number; scrollLeft: number } | null>(null);
   const resumeTimer = useRef<number | null>(null);
   const [paused, setPaused] = useState(false);
 
@@ -107,22 +106,6 @@ function useRecyclingStrip(speed = 15) {
     onTouchStart: pauseForInteraction,
     onFocus: pauseForInteraction,
     onBlur: resumeAfterHover,
-    onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-      pauseForInteraction();
-      if ((event.pointerType !== "mouse" && event.pointerType !== "touch") || (event.pointerType === "mouse" && event.button !== 0)) return;
-      drag.current = { pointerId: event.pointerId, startX: event.clientX, scrollLeft: event.currentTarget.scrollLeft };
-    },
-    onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-      if (event.pointerType === "touch") pauseForInteraction();
-      if (!drag.current || drag.current.pointerId !== event.pointerId) return;
-      pauseForInteraction();
-      event.currentTarget.scrollLeft = drag.current.scrollLeft - (event.clientX - drag.current.startX);
-    },
-    onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
-      if (drag.current?.pointerId === event.pointerId) drag.current = null;
-      resumeAfterHover();
-    },
-    onPointerCancel() { drag.current = null; resumeAfterHover(); },
   };
 }
 
@@ -308,7 +291,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
             {socialLinks.length ? <div className="flex flex-wrap gap-2">{socialLinks.map((link, index) => <a key={`${link.platform}-${link.url}`} href={link.url} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600" style={{ borderColor: `${accent}66`, backgroundColor: surfaceBackground, color: textColor }}><span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full border" style={{ borderColor: `${accent}33`, backgroundColor: cardBackground, color: accent }}><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /></span><span>{localizedField(copy, `vcard.socialLinks[${index}].label`, link.label || link.platform) || link.label.trim() || link.platform.trim()}</span></a>)}</div> : null}
             {verificationImages.length ? <section aria-label="Credentials and certificates" className="pt-2">
               <h2 className="mb-3 text-sm font-bold">Credentials & certificates</h2>
-              <div dir="ltr" ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} onPointerDown={credentialsStrip.onPointerDown} onPointerMove={credentialsStrip.onPointerMove} onPointerUp={credentialsStrip.onPointerUp} onPointerCancel={credentialsStrip.onPointerCancel} tabIndex={0} aria-label="Credentials strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
+              <div dir="ltr" ref={credentialsStrip.ref} onMouseEnter={credentialsStrip.onMouseEnter} onMouseLeave={credentialsStrip.onMouseLeave} onWheel={credentialsStrip.onWheel} onTouchStart={credentialsStrip.onTouchStart} onFocus={credentialsStrip.onFocus} onBlur={credentialsStrip.onBlur} tabIndex={0} aria-label="Credentials strip. Hover, focus, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
                 {Array.from({ length: 2 }, (_, copyIndex) => <div key={`credentials-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
                   {verificationImages.map((image, index) => <figure key={`${image.imageUrl}-${copyIndex}-${index}`} className="w-72 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-80" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
                     <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: image.imageUrl, caption: image.caption.trim() || undefined })} aria-label={`View ${image.caption || `credential ${index + 1}`} full screen`} className="block w-full cursor-zoom-in bg-slate-100 p-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600" style={{ backgroundColor: darkMode ? "#0B1220" : "#F1F5F9" }}><img src={image.imageUrl} alt={image.caption || `Credential ${index + 1}`} loading={copyIndex === 0 ? "eager" : "lazy"} className="aspect-[4/3] w-full rounded-lg object-contain object-center" /></button>
@@ -320,7 +303,7 @@ export default function PublicQrExperience({ shortCode, title, destinationType, 
             {hasContactData ? <><a href={`/api/r/${encodeURIComponent(shortCode)}/vcard`} className="block rounded-xl border px-4 py-3 text-center text-sm font-bold transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ borderColor: accent, backgroundColor: cardBackground, color: darkMode ? "#6EE7C8" : accent }} download>Save Contact (.vcf)</a><p className="text-center text-xs leading-5" style={{ color: mutedTextColor }}>If not added automatically, open the downloaded file from Downloads or Contacts.</p></> : null}
             {portfolioItems.length ? <section className="pt-2" aria-label="Recent work / portfolio">
               <h2 className="mb-3 text-sm font-bold">Recent work / portfolio</h2>
-              <div dir="ltr" ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} onPointerDown={portfolioStrip.onPointerDown} onPointerMove={portfolioStrip.onPointerMove} onPointerUp={portfolioStrip.onPointerUp} onPointerCancel={portfolioStrip.onPointerCancel} tabIndex={0} aria-label="Portfolio strip. Hover, focus, drag, or scroll to pause and browse." className="vcard-recycle-strip flex cursor-grab overflow-x-auto pb-3 active:cursor-grabbing">
+              <div dir="ltr" ref={portfolioStrip.ref} onMouseEnter={portfolioStrip.onMouseEnter} onMouseLeave={portfolioStrip.onMouseLeave} onWheel={portfolioStrip.onWheel} onTouchStart={portfolioStrip.onTouchStart} onFocus={portfolioStrip.onFocus} onBlur={portfolioStrip.onBlur} tabIndex={0} aria-label="Portfolio strip. Hover, focus, or scroll to pause and browse." className="vcard-recycle-strip flex overflow-x-auto pb-3">
                 {Array.from({ length: 2 }, (_, copyIndex) => <div key={`portfolio-cycle-${copyIndex}`} data-vcard-cycle-start="true" aria-hidden={copyIndex === 1} className="flex w-max min-w-full shrink-0 gap-4">
                   {portfolioItems.map((item, index) => <figure key={`${item.imageUrl}-${copyIndex}-${index}`} className="w-80 shrink-0 overflow-hidden rounded-2xl border shadow-sm sm:w-96" style={{ borderColor: darkMode ? "#475569" : "#CBD5E1", backgroundColor: cardBackground }}>
                     <button type="button" tabIndex={copyIndex === 1 ? -1 : undefined} onClick={() => setImagePreview({ url: item.imageUrl, caption: item.caption.trim() || undefined })} aria-label={`View ${item.caption} full screen`} className="block w-full cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-600"><img src={item.imageUrl} alt={item.caption} loading={copyIndex === 0 ? "eager" : "lazy"} className="h-60 w-full object-cover object-center sm:h-72" /></button>
