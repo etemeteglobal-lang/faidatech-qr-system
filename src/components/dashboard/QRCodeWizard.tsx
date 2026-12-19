@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import PayloadEditor from "@/components/dashboard/wizard/PayloadEditor";
 import BrandingEditor from "@/components/dashboard/wizard/BrandingEditor";
 import SectorProfileExperience from "@/components/qr/SectorProfileExperience";
+import GoogleAutoTranslate from "@/components/qr/GoogleAutoTranslate";
 import StorageAllowanceIndicator from "@/components/dashboard/wizard/StorageAllowanceIndicator";
 import DashboardPageHeading from "@/components/dashboard/DashboardPageHeading";
 import {
@@ -239,6 +240,23 @@ function Field({ label, value, onChange, placeholder, type = "text", required = 
 
 export default function QRCodeWizard() {
   const { t, direction, locale } = useI18n();
+  useEffect(() => {
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      const translator = document.querySelector<HTMLSelectElement>(".goog-te-combo");
+      if (translator) {
+        const targetLocale = locale === "en" ? "" : locale;
+        if (translator.value !== targetLocale) {
+          translator.value = targetLocale;
+          translator.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        window.clearInterval(timer);
+      } else if (++attempts >= 40) {
+        window.clearInterval(timer);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [locale]);
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
@@ -405,6 +423,7 @@ export default function QRCodeWizard() {
 
   return (
     <div className="space-y-4">
+      <GoogleAutoTranslate />
       <DashboardPageHeading
         eyebrow={t("wizard.builderEyebrow")}
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
@@ -493,7 +512,7 @@ export default function QRCodeWizard() {
                         return (
                           <button key={sector.id} type="button" onClick={() => { chooseMenuSector(sector); setShowPublicPreview(true); }} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
                             <div className="relative aspect-[1.55/1] overflow-hidden bg-slate-100">
-                              <img src={sector.imagePath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                              {sector.imagePath ? <img src={sector.imagePath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : null}
                               <span className="absolute inset-0 bg-gradient-to-t from-slate-900/10 to-transparent" aria-hidden="true" />
                               {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label}</span> : null}
                             </div>

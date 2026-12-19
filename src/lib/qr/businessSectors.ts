@@ -59,7 +59,7 @@ export type BusinessSector = {
   searchKeywords: readonly string[];
   presetTitle: string;
   presetCategory: string;
-  imagePath: string;
+  imagePath?: string;
   imageFallbackPath: string;
   isCustom?: boolean;
 };
@@ -136,7 +136,7 @@ function toBusinessSector(definition: SectorDefinition): BusinessSector {
     searchKeywords: definition.keywords.split("|").map((keyword) => keyword.trim()),
     presetTitle: definition.en,
     presetCategory: "Menu",
-    imagePath: `/images/sectors/${definition.id}.jpg`,
+    imagePath: undefined,
     imageFallbackPath: fallbackImagePath,
     ...(custom ? { isCustom: true } : {}),
   };
