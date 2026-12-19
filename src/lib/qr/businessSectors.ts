@@ -139,7 +139,7 @@ function toBusinessSector(definition: SectorDefinition): BusinessSector {
     searchKeywords: definition.keywords.split("|").map((keyword) => keyword.trim()),
     presetTitle: { en: definition.en, am: definition.am },
     presetCategory: { en: "Menu", am: "ምናሌ" },
-    imagePath: `/images/sectors/${definition.id}.jpg`,
+    imagePath: `/images/sectors/${definition.id}.webp`,
     imageFallbackPath: fallbackImagePath,
     ...(custom ? { isCustom: true } : {}),
   };
