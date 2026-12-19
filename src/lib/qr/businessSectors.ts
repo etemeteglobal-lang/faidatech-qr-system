@@ -65,6 +65,50 @@ export type BusinessSector = {
   isCustom?: boolean;
 };
 
+
+const sectorImageExtensions: Record<string, string> = {
+  "auto-service-garage": ".jpg",
+  "bakery-pastry": ".jpg",
+  "barbershop-grooming": ".jpg",
+  "beauty-salon-spa": ".jpeg",
+  "bookstore-stationery-gifts": ".jpg",
+  "boutique-clothing-store": ".jpg",
+  "cafe-coffee-shop": ".jpg",
+  "car-rental-shuttle": ".jpg",
+  "car-wash-detailing": ".jpg",
+  "catering-event-food": ".jpg",
+  "cleaning-housekeeping": ".jpg",
+  "cosmetics-perfume-skincare": ".jpg",
+  "custom-business-other": ".jpg",
+  "dental-clinic-care": ".jpg",
+  "electronics-mobile-shop": ".jpg",
+  "event-planner-decoration": ".jpg",
+  "fast-food-takeaway": ".jpg",
+  "footwear-accessories": ".jpg",
+  "furniture-home-decor": ".jpg",
+  "guesthouse-bnb": ".jpg",
+  "gym-fitness-center": ".jpg",
+  "hardware-construction": ".jpg",
+  "home-maintenance": ".jpg",
+  "hotel-resort": ".jpg",
+  "jewelry-watch-shop": ".jpg",
+  "juice-bar-smoothie": ".jpg",
+  "laundry-dry-cleaning": ".jpg",
+  "lounge-bar-wine": ".jpg",
+  "medical-clinic-specialist": ".jpg",
+  "optical-eyewear-shop": ".jpg",
+  "pet-care-veterinary": ".jpg",
+  "pharmacy-medical-supplies": ".jpg",
+  "phone-laptop-repair": ".jpg",
+  "photography-videography": ".jpg",
+  "printing-design-copy": ".jpg",
+  "restaurant-dining": ".jpg",
+  "supermarket-grocery": ".jpg",
+  "tour-travel-agency": ".jpg",
+  "training-academy-tutoring": ".jpg",
+  "yoga-pilates-studio": ".jpg",
+};
+
 const fallbackImagePath = "/images/sectors/sector-fallback.svg";
 
 export const businessDomains: readonly BusinessDomain[] = [
@@ -139,7 +183,7 @@ function toBusinessSector(definition: SectorDefinition): BusinessSector {
     searchKeywords: definition.keywords.split("|").map((keyword) => keyword.trim()),
     presetTitle: { en: definition.en, am: definition.am },
     presetCategory: { en: "Menu", am: "ምናሌ" },
-    imagePath: `/images/sectors/${definition.id}.webp`,
+    imagePath: `/images/sectors/${definition.id}${sectorImageExtensions[definition.id] ?? ".jpg"}`,
     imageFallbackPath: fallbackImagePath,
     ...(custom ? { isCustom: true } : {}),
   };
