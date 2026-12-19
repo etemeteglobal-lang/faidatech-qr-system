@@ -426,7 +426,7 @@ export default function QRCodeWizard() {
       />
 
       <div className={`grid items-start gap-5 xl:gap-7 ${showPublicPreview ? "lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
-        <section className="min-w-0 rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <section className={`min-w-0 border-slate-200 bg-white p-4 sm:p-6 ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:mx-0 sm:w-auto sm:rounded-[24px] sm:border-x sm:shadow-sm" : "rounded-[24px] border shadow-sm"}`}>
           {step < 3 ? (
             <div className="mb-6 flex items-center gap-2" aria-label={t("wizard.progress")}>
               {(["wizard.stepPurpose", "wizard.stepDetails", "wizard.stepReview"] as const).map((labelKey, index) => (
@@ -492,7 +492,7 @@ export default function QRCodeWizard() {
 
                   <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {localeKey === "am" ? "ዘርፎች" : filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
                   {filteredBusinessSectors.length ? (
-                    <div className="grid max-h-[65vh] grid-cols-2 gap-3 overflow-y-auto overscroll-contain pr-1 sm:gap-4 lg:max-h-[70vh] lg:grid-cols-3 2xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
                       {filteredBusinessSectors.map((sector) => {
                         const domain = businessDomains.find((item) => item.id === sector.domainId);
                         return (
