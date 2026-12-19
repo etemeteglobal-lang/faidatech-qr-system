@@ -1,37 +1,47 @@
-import type { SectorId } from "@/lib/profile/sectors";
-
 export type BusinessLocaleText = { en: string; am: string };
 
 export const businessSectorIds = [
-  "ARCHITECTURE",
-  "ENGINEERING",
-  "CONSTRUCTION",
-  "BANKING_FINANCE",
-  "HEALTHCARE",
-  "LEGAL",
-  "EDUCATION",
-  "TECHNOLOGY",
-  "CONSULTING",
-  "GOVERNMENT",
-  "NONPROFIT",
-  "TOURISM_HOSPITALITY",
-  "MEDIA_CREATIVE",
-  "MARKETING_COMMUNICATIONS",
-  "RETAIL_COMMERCE",
-  "MANUFACTURING",
-  "AGRICULTURE",
-  "TRANSPORT_LOGISTICS",
-  "ENERGY_UTILITIES",
-  "TELECOMMUNICATIONS",
-  "PROFESSIONAL_SERVICES",
-  "ARTS_CULTURE",
-  "SPORTS_FITNESS",
-  "BEAUTY_WELLNESS",
-  "FOOD_BEVERAGE",
-  "SECURITY_SAFETY",
-  "SCIENCE_RESEARCH",
-  "OTHER",
-] as const satisfies readonly SectorId[];
+  "restaurant-dining",
+  "cafe-coffee-shop",
+  "bakery-pastry",
+  "fast-food-takeaway",
+  "juice-bar-smoothie",
+  "lounge-bar-wine",
+  "catering-event-food",
+  "beauty-salon-spa",
+  "barbershop-grooming",
+  "gym-fitness-center",
+  "yoga-pilates-studio",
+  "dental-clinic-care",
+  "medical-clinic-specialist",
+  "pharmacy-medical-supplies",
+  "optical-eyewear-shop",
+  "boutique-clothing-store",
+  "footwear-accessories",
+  "electronics-mobile-shop",
+  "supermarket-grocery",
+  "cosmetics-perfume-skincare",
+  "furniture-home-decor",
+  "hardware-construction",
+  "bookstore-stationery-gifts",
+  "jewelry-watch-shop",
+  "hotel-resort",
+  "guesthouse-bnb",
+  "tour-travel-agency",
+  "car-rental-shuttle",
+  "auto-service-garage",
+  "car-wash-detailing",
+  "phone-laptop-repair",
+  "home-maintenance",
+  "cleaning-housekeeping",
+  "printing-design-copy",
+  "event-planner-decoration",
+  "photography-videography",
+  "training-academy-tutoring",
+  "laundry-dry-cleaning",
+  "pet-care-veterinary",
+  "custom-business-other",
+] as const;
 
 export type BusinessSectorId = (typeof businessSectorIds)[number];
 export type BusinessDomainId = "food" | "beauty" | "retail" | "hospitality" | "services" | "custom";
@@ -44,13 +54,13 @@ export type BusinessDomain = {
 
 export type BusinessSector = {
   id: BusinessSectorId;
-  domainId: BusinessDomainId | null;
+  domainId: BusinessDomainId;
   label: BusinessLocaleText;
   description: BusinessLocaleText;
   searchKeywords: readonly string[];
   presetTitle: BusinessLocaleText;
   presetCategory: BusinessLocaleText;
-  imagePath: string | null;
+  imagePath: string;
   imageFallbackPath: string;
   isCustom?: boolean;
 };
@@ -58,90 +68,83 @@ export type BusinessSector = {
 const fallbackImagePath = "/images/sectors/sector-fallback.svg";
 
 export const businessDomains: readonly BusinessDomain[] = [
-  { id: "food", label: { en: "Food", am: "ምግብ" }, description: { en: "Restaurants, cafes, catering, and food businesses.", am: "ምግብ ቤቶች፣ ካፌዎች፣ ኬተሪንግ እና የምግብ ንግዶች።" } },
-  { id: "beauty", label: { en: "Beauty", am: "ውበት" }, description: { en: "Beauty, wellness, care, and personal services.", am: "ውበት፣ ደህንነት፣ እንክብካቤ እና የግል አገልግሎቶች።" } },
-  { id: "retail", label: { en: "Retail", am: "ችርቻሮ" }, description: { en: "Shops, products, makers, and commerce.", am: "ሱቆች፣ ምርቶች፣ አምራቾች እና ንግድ።" } },
-  { id: "hospitality", label: { en: "Hospitality", am: "እንግዳ አቀባበል" }, description: { en: "Hotels, travel, tourism, and visitor experiences.", am: "ሆቴሎች፣ ጉዞ፣ ቱሪዝም እና የጎብኚ ተሞክሮዎች።" } },
-  { id: "services", label: { en: "Services", am: "አገልግሎቶች" }, description: { en: "Professional, public, creative, and specialist services.", am: "ሙያዊ፣ ሕዝባዊ፣ የፈጠራ እና ልዩ አገልግሎቶች።" } },
-  { id: "custom", label: { en: "Custom", am: "ብጁ" }, description: { en: "A flexible starting point for any other business.", am: "ለማንኛውም ሌላ ንግድ ተለዋዋጭ መነሻ።" } },
+  { id: "food", label: { en: "Food", am: "ምግብ" }, description: { en: "Restaurants, cafes, bakeries, and catering.", am: "ምግብ ቤቶች፣ ካፌዎች፣ ዳቦ ቤቶች እና ኬተሪንግ።" } },
+  { id: "beauty", label: { en: "Beauty", am: "ውበት" }, description: { en: "Personal care, health, fitness, and wellness.", am: "የግል እንክብካቤ፣ ጤና፣ አካል ብቃት እና ደህንነት።" } },
+  { id: "retail", label: { en: "Retail", am: "ችርቻሮ" }, description: { en: "Shops, products, gifts, and essentials.", am: "ሱቆች፣ ምርቶች፣ ስጦታዎች እና የዕለት ፍጆታዎች።" } },
+  { id: "hospitality", label: { en: "Hospitality", am: "እንግዳ አቀባበል" }, description: { en: "Stays, tours, travel, and transport.", am: "ማረፊያዎች፣ ጉብኝቶች፣ ጉዞ እና ትራንስፖርት።" } },
+  { id: "services", label: { en: "Services", am: "አገልግሎቶች" }, description: { en: "Repairs, maintenance, cleaning, and print.", am: "ጥገና፣ የቤት እንክብካቤ፣ ጽዳት እና ማተሚያ።" } },
+  { id: "custom", label: { en: "Custom", am: "ብጁ" }, description: { en: "Events, creative work, learning, and more.", am: "ዝግጅቶች፣ የፈጠራ ሥራ፣ ትምህርት እና ሌሎችም።" } },
 ];
 
-function sector(
-  id: BusinessSectorId,
-  domainId: BusinessDomainId | null,
-  labelEn: string,
-  labelAm: string,
-  descriptionEn: string,
-  descriptionAm: string,
-  keywords: string,
-  titleEn: string,
-  titleAm: string,
-  categoryEn: string,
-  categoryAm: string,
-  isCustom = false,
-): BusinessSector {
+type SectorDefinition = {
+  id: BusinessSectorId;
+  domain: BusinessDomainId;
+  en: string;
+  am: string;
+  descriptionEn: string;
+  descriptionAm: string;
+  keywords: string;
+};
+
+const definitions: readonly SectorDefinition[] = [
+  { id: "restaurant-dining", domain: "food", en: "Restaurant & Dining", am: "ምግብ ቤት እና ምግብ አገልግሎት", descriptionEn: "Share your menu, dining options, and reservations.", descriptionAm: "ምናሌዎን፣ የመመገቢያ አማራጮችን እና ቦታ ማስያዣን ያጋሩ።", keywords: "restaurant|dining|food|menu|eatery|ምግብ ቤት|ምናሌ" },
+  { id: "cafe-coffee-shop", domain: "food", en: "Cafe & Coffee Shop", am: "ካፌ እና ቡና ቤት", descriptionEn: "Feature coffee, drinks, snacks, and a cozy menu.", descriptionAm: "ቡና፣ መጠጦች፣ ቀላል ምግቦች እና ምቹ ምናሌ ያቅርቡ።", keywords: "cafe|coffee|espresso|tea|snacks|ካፌ|ቡና|ሻይ" },
+  { id: "bakery-pastry", domain: "food", en: "Bakery & Pastry", am: "ዳቦ ቤት እና ጣፋጭ መጋገሪያ", descriptionEn: "Show fresh bread, cakes, pastries, and treats.", descriptionAm: "ትኩስ ዳቦ፣ ኬኮች፣ ፓስታዎች እና ጣፋጮችን ያሳዩ።", keywords: "bakery|bread|cake|pastry|dessert|ዳቦ|ኬክ|ጣፋጭ" },
+  { id: "fast-food-takeaway", domain: "food", en: "Fast Food & Takeaway", am: "ፈጣን ምግብ እና ይዘው መሄድ", descriptionEn: "List quick meals, combos, and takeaway choices.", descriptionAm: "ፈጣን ምግቦችን፣ ኮምቦዎችን እና ይዘው የሚሄዱ ምርጫዎችን ዘርዝሩ።", keywords: "fast food|takeaway|takeout|quick meal|burger|ፈጣን ምግብ|ይዘው መሄድ" },
+  { id: "juice-bar-smoothie", domain: "food", en: "Juice Bar & Smoothie Shop", am: "ጭማቂ ቤት እና ስሙዚ ሱቅ", descriptionEn: "Present fresh juices, smoothies, and healthy drinks.", descriptionAm: "ትኩስ ጭማቂዎችን፣ ስሙዚዎችን እና ጤናማ መጠጦችን ያቅርቡ።", keywords: "juice|smoothie|fresh drink|fruit|ጭማቂ|ስሙዚ|ፍራፍሬ" },
+  { id: "lounge-bar-wine", domain: "food", en: "Lounge, Bar & Wine/Beverage Spot", am: "ላውንጅ፣ ባር እና ወይን ቤት", descriptionEn: "Feature beverages, light bites, and evening service.", descriptionAm: "መጠጦችን፣ ቀላል ምግቦችን እና የማታ አገልግሎትን ያሳዩ።", keywords: "lounge|bar|wine|beverage|cocktail|ላውንጅ|ባር|ወይን|መጠጥ" },
+  { id: "catering-event-food", domain: "food", en: "Catering & Event Food Service", am: "ኬተሪንግ እና የዝግጅት ምግብ", descriptionEn: "Present catering menus, packages, and event service.", descriptionAm: "የኬተሪንግ ምናሌዎችን፣ ፓኬጆችን እና የዝግጅት አገልግሎትን ያቅርቡ።", keywords: "catering|event food|banquet|party|ኬተሪንግ|ዝግጅት|ግብዣ" },
+  { id: "beauty-salon-spa", domain: "beauty", en: "Beauty Salon & Spa", am: "የውበት ሳሎን እና ስፓ", descriptionEn: "List salon treatments, wellness services, and bookings.", descriptionAm: "የሳሎን ሕክምናዎችን፣ የደህንነት አገልግሎቶችን እና ቀጠሮዎችን ዘርዝሩ።", keywords: "beauty|salon|spa|hair|nails|ውበት|ሳሎን|ስፓ" },
+  { id: "barbershop-grooming", domain: "beauty", en: "Barbershop & Grooming", am: "የወንዶች ፀጉር ቤት እና እንክብካቤ", descriptionEn: "Show haircuts, grooming services, and appointment times.", descriptionAm: "የፀጉር ቁርጥራጭ፣ የእንክብካቤ አገልግሎቶችን እና ቀጠሮ ሰዓቶችን ያሳዩ።", keywords: "barber|barbershop|grooming|haircut|shave|ፀጉር ቤት|እንክብካቤ" },
+  { id: "gym-fitness-center", domain: "beauty", en: "Gym & Fitness Center", am: "ጂም እና የአካል ብቃት ማዕከል", descriptionEn: "Promote memberships, training, and fitness classes.", descriptionAm: "አባልነትን፣ ስልጠናን እና የአካል ብቃት ክፍሎችን ያስተዋውቁ።", keywords: "gym|fitness|workout|personal training|ጂም|አካል ብቃት|ስልጠና" },
+  { id: "yoga-pilates-studio", domain: "beauty", en: "Yoga, Pilates & Wellness Studio", am: "ዮጋ፣ ፒላቲስ እና ደህንነት ስቱዲዮ", descriptionEn: "Share class schedules, sessions, and wellness offerings.", descriptionAm: "የክፍል መርሃ ግብርን፣ ስልጠናዎችን እና የደህንነት አገልግሎቶችን ያጋሩ።", keywords: "yoga|pilates|wellness|meditation|ዮጋ|ፒላቲስ|ደህንነት" },
+  { id: "dental-clinic-care", domain: "beauty", en: "Dental Clinic & Oral Care", am: "የጥርስ ክሊኒክ እና የአፍ እንክብካቤ", descriptionEn: "Present dental services, specialists, and clinic details.", descriptionAm: "የጥርስ አገልግሎቶችን፣ ባለሙያዎችን እና የክሊኒክ ዝርዝሮችን ያቅርቡ።", keywords: "dentist|dental|clinic|oral care|ጥርስ|ክሊኒክ|የአፍ እንክብካቤ" },
+  { id: "medical-clinic-specialist", domain: "beauty", en: "Medical Clinic & Specialist Center", am: "የሕክምና ክሊኒክ እና ልዩ ማዕከል", descriptionEn: "Share care services, specialists, and patient information.", descriptionAm: "የሕክምና አገልግሎቶችን፣ ስፔሻሊስቶችን እና የታካሚ መረጃን ያጋሩ።", keywords: "medical|clinic|doctor|specialist|healthcare|ሕክምና|ክሊኒክ|ዶክተር" },
+  { id: "pharmacy-medical-supplies", domain: "beauty", en: "Pharmacy & Medical Supplies", am: "ፋርማሲ እና የሕክምና እቃዎች", descriptionEn: "List pharmacy products, health essentials, and hours.", descriptionAm: "የፋርማሲ ምርቶችን፣ የጤና አስፈላጊ እቃዎችን እና ሰዓቶችን ዘርዝሩ።", keywords: "pharmacy|medicine|medical supplies|drugstore|ፋርማሲ|መድኃኒት|የሕክምና እቃ" },
+  { id: "optical-eyewear-shop", domain: "beauty", en: "Optical & Eyewear Shop", am: "የዓይን መነጽር እና ኦፕቲክስ ሱቅ", descriptionEn: "Show eyewear, vision services, and frame options.", descriptionAm: "መነጽሮችን፣ የዓይን እይታ አገልግሎቶችን እና የፍሬም ምርጫዎችን ያሳዩ።", keywords: "optical|eyewear|glasses|optician|vision|መነጽር|ኦፕቲክስ|ዓይን" },
+  { id: "boutique-clothing-store", domain: "retail", en: "Boutique & Clothing Store", am: "ቡቲክ እና የልብስ ሱቅ", descriptionEn: "Feature clothing, new arrivals, and style collections.", descriptionAm: "ልብሶችን፣ አዳዲስ ምርቶችን እና የስታይል ስብስቦችን ያሳዩ።", keywords: "boutique|clothing|fashion|apparel|dress|ቡቲክ|ልብስ|ፋሽን" },
+  { id: "footwear-accessories", domain: "retail", en: "Footwear & Accessories Shop", am: "የጫማ እና መለዋወጫ ሱቅ", descriptionEn: "Present shoes, bags, and everyday accessories.", descriptionAm: "ጫማዎችን፣ ቦርሳዎችን እና የዕለት መለዋወጫዎችን ያቅርቡ።", keywords: "footwear|shoes|accessories|bags|sandals|ጫማ|መለዋወጫ|ቦርሳ" },
+  { id: "electronics-mobile-shop", domain: "retail", en: "Electronics, Mobile & Accessories", am: "ኤሌክትሮኒክስ፣ ሞባይል እና መለዋወጫ", descriptionEn: "List phones, electronics, accessories, and offers.", descriptionAm: "ስልኮችን፣ ኤሌክትሮኒክስን፣ መለዋወጫዎችን እና ቅናሾችን ዘርዝሩ።", keywords: "electronics|mobile|phone|accessories|gadgets|ኤሌክትሮኒክስ|ሞባይል|ስልክ" },
+  { id: "supermarket-grocery", domain: "retail", en: "Supermarket, Grocery & Mini-Mart", am: "ሱፐርማርኬት፣ ግሮሰሪ እና ሚኒ ማርት", descriptionEn: "Organize groceries, household goods, and daily deals.", descriptionAm: "የምግብ ግዢዎችን፣ የቤት እቃዎችን እና የዕለት ቅናሾችን ያደራጁ።", keywords: "supermarket|grocery|mini-mart|market|food shop|ሱፐርማርኬት|ግሮሰሪ|ገበያ" },
+  { id: "cosmetics-perfume-skincare", domain: "retail", en: "Cosmetics, Perfume & Skincare Shop", am: "ኮስሜቲክስ፣ ሽቶ እና የቆዳ እንክብካቤ ሱቅ", descriptionEn: "Show beauty products, fragrances, and skincare ranges.", descriptionAm: "የውበት ምርቶችን፣ ሽቶዎችን እና የቆዳ እንክብካቤ ምርቶችን ያሳዩ።", keywords: "cosmetics|perfume|skincare|makeup|beauty products|ኮስሜቲክስ|ሽቶ|የቆዳ እንክብካቤ" },
+  { id: "furniture-home-decor", domain: "retail", en: "Furniture & Home Decor Store", am: "የቤት ዕቃ እና ማስዋቢያ ሱቅ", descriptionEn: "Feature furniture, decor, and home furnishing ideas.", descriptionAm: "የቤት ዕቃዎችን፣ ማስዋቢያዎችን እና የቤት ማስተካከያ ሃሳቦችን ያሳዩ።", keywords: "furniture|home decor|interior|furnishing|የቤት ዕቃ|ማስዋቢያ|የውስጥ ዲዛይን" },
+  { id: "hardware-construction", domain: "retail", en: "Hardware & Construction Materials", am: "የሃርድዌር እና የግንባታ ቁሳቁስ", descriptionEn: "List tools, building supplies, and project essentials.", descriptionAm: "መሳሪያዎችን፣ የግንባታ አቅርቦቶችን እና ለፕሮጀክት አስፈላጊ እቃዎችን ዘርዝሩ።", keywords: "hardware|construction|building materials|tools|cement|ሃርድዌር|ግንባታ|ቁሳቁስ" },
+  { id: "bookstore-stationery-gifts", domain: "retail", en: "Bookstore, Stationery & Gifts", am: "መጽሐፍ መደብር፣ የጽሕፈት እቃ እና ስጦታ", descriptionEn: "Show books, stationery, learning supplies, and gifts.", descriptionAm: "መጽሐፍትን፣ የጽሕፈት እቃዎችን፣ የትምህርት አቅርቦቶችን እና ስጦታዎችን ያሳዩ።", keywords: "bookstore|books|stationery|gifts|school supplies|መጽሐፍ|የጽሕፈት እቃ|ስጦታ" },
+  { id: "jewelry-watch-shop", domain: "retail", en: "Jewelry & Watch Shop", am: "ጌጣጌጥ እና የሰዓት ሱቅ", descriptionEn: "Feature jewelry, watches, collections, and repairs.", descriptionAm: "ጌጣጌጦችን፣ ሰዓቶችን፣ ስብስቦችን እና ጥገናን ያሳዩ።", keywords: "jewelry|jewellery|watch|gold|accessories|ጌጣጌጥ|ሰዓት|ወርቅ" },
+  { id: "hotel-resort", domain: "hospitality", en: "Hotel & Resort", am: "ሆቴል እና ሪዞርት", descriptionEn: "Present rooms, amenities, dining, and reservations.", descriptionAm: "ክፍሎችን፣ መገልገያዎችን፣ ምግብን እና ቦታ ማስያዣን ያቅርቡ።", keywords: "hotel|resort|accommodation|rooms|booking|ሆቴል|ሪዞርት|ማረፊያ" },
+  { id: "guesthouse-bnb", domain: "hospitality", en: "Guesthouse & Bed & Breakfast", am: "የእንግዳ ማረፊያ እና ቁርስ አገልግሎት", descriptionEn: "Share room details, breakfast, and local hospitality.", descriptionAm: "የክፍል ዝርዝሮችን፣ ቁርስን እና የአካባቢ እንግዳ አቀባበልን ያጋሩ።", keywords: "guesthouse|bnb|bed and breakfast|lodging|inn|የእንግዳ ማረፊያ|ቁርስ" },
+  { id: "tour-travel-agency", domain: "hospitality", en: "Tour Operator & Travel Agency", am: "የጉብኝት አዘጋጅ እና የጉዞ ወኪል", descriptionEn: "Promote tours, itineraries, travel packages, and bookings.", descriptionAm: "ጉብኝቶችን፣ የጉዞ መርሃ ግብሮችን፣ ፓኬጆችን እና ቦታ ማስያዣን ያስተዋውቁ።", keywords: "tour|travel|agency|trip|holiday|ጉብኝት|ጉዞ|ወኪል" },
+  { id: "car-rental-shuttle", domain: "hospitality", en: "Car Rental & Shuttle Service", am: "የመኪና ኪራይ እና የማመላለሻ አገልግሎት", descriptionEn: "List vehicles, rental options, routes, and transfers.", descriptionAm: "ተሽከርካሪዎችን፣ የኪራይ አማራጮችን፣ መስመሮችን እና ዝውውሮችን ዘርዝሩ።", keywords: "car rental|shuttle|transport|transfer|vehicle hire|የመኪና ኪራይ|ማመላለሻ" },
+  { id: "auto-service-garage", domain: "services", en: "Auto Service, Garage & Spare Parts", am: "የመኪና አገልግሎት፣ ጋራዥ እና መለዋወጫ", descriptionEn: "Present vehicle repairs, maintenance, and spare parts.", descriptionAm: "የተሽከርካሪ ጥገናን፣ እንክብካቤን እና መለዋወጫዎችን ያቅርቡ።", keywords: "auto service|garage|mechanic|spare parts|car repair|መኪና ጥገና|ጋራዥ|መለዋወጫ" },
+  { id: "car-wash-detailing", domain: "services", en: "Car Wash & Detailing", am: "የመኪና ማጠቢያ እና ዝርዝር እንክብካቤ", descriptionEn: "Show wash packages, detailing, and vehicle care.", descriptionAm: "የማጠቢያ ፓኬጆችን፣ ዝርዝር እንክብካቤን እና የመኪና ጥበቃን ያሳዩ።", keywords: "car wash|detailing|auto care|vehicle cleaning|መኪና ማጠቢያ|ዝርዝር እንክብካቤ" },
+  { id: "phone-laptop-repair", domain: "services", en: "Phone & Laptop Repair Center", am: "የስልክ እና ላፕቶፕ ጥገና ማዕከል", descriptionEn: "List device repairs, diagnostics, and accessories.", descriptionAm: "የመሳሪያ ጥገናዎችን፣ ምርመራን እና መለዋወጫዎችን ዘርዝሩ።", keywords: "phone repair|laptop repair|computer|mobile|electronics|ስልክ ጥገና|ላፕቶፕ|ኮምፒውተር" },
+  { id: "home-maintenance", domain: "services", en: "Home Maintenance (Plumbing, Electrical, AC)", am: "የቤት ጥገና እና እንክብካቤ", descriptionEn: "Offer plumbing, electrical, and air-conditioning help.", descriptionAm: "የቧንቧ፣ የኤሌክትሪክ እና የአየር ማቀዝቀዣ እገዛ ያቅርቡ።", keywords: "home maintenance|plumbing|electrician|AC|repair|የቤት ጥገና|ቧንቧ|ኤሌክትሪክ" },
+  { id: "cleaning-housekeeping", domain: "services", en: "Cleaning & Housekeeping Service", am: "የጽዳት እና የቤት አያያዝ አገልግሎት", descriptionEn: "Describe home, office, and housekeeping packages.", descriptionAm: "የቤት፣ የቢሮ እና የቤት አያያዝ ፓኬጆችን ይግለጹ።", keywords: "cleaning|housekeeping|janitorial|home cleaner|ጽዳት|የቤት አያያዝ|ቢሮ" },
+  { id: "printing-design-copy", domain: "services", en: "Printing, Design & Copy Center", am: "ማተሚያ፣ ዲዛይን እና ኮፒ ማዕከል", descriptionEn: "Show print services, graphic design, and copy options.", descriptionAm: "የማተሚያ አገልግሎቶችን፣ ግራፊክ ዲዛይንን እና ኮፒ አማራጮችን ያሳዩ።", keywords: "printing|design|copy|photocopy|graphics|ማተሚያ|ዲዛይን|ኮፒ" },
+  { id: "event-planner-decoration", domain: "custom", en: "Event Planner, Decoration & Rental", am: "የዝግጅት አዘጋጅ፣ ማስዋቢያ እና ኪራይ", descriptionEn: "Feature event planning, decor, rentals, and packages.", descriptionAm: "የዝግጅት እቅድን፣ ማስዋቢያን፣ ኪራይን እና ፓኬጆችን ያሳዩ።", keywords: "event planner|decoration|rental|wedding|party|ዝግጅት|ማስዋቢያ|ኪራይ" },
+  { id: "photography-videography", domain: "custom", en: "Photography & Videography Studio", am: "የፎቶግራፍ እና ቪዲዮ ስቱዲዮ", descriptionEn: "Show portfolios, photo sessions, and video packages.", descriptionAm: "ፖርትፎሊዮዎችን፣ የፎቶ ክፍለ ጊዜዎችን እና የቪዲዮ ፓኬጆችን ያሳዩ።", keywords: "photography|videography|photo studio|video|photographer|ፎቶግራፍ|ቪዲዮ|ስቱዲዮ" },
+  { id: "training-academy-tutoring", domain: "custom", en: "Training Center, Academy & Tutoring", am: "የስልጠና ማዕከል፣ አካዳሚ እና ትምህርት", descriptionEn: "Present courses, tutors, schedules, and enrollment.", descriptionAm: "ኮርሶችን፣ አስተማሪዎችን፣ መርሃ ግብሮችን እና ምዝገባን ያቅርቡ።", keywords: "training|academy|tutoring|course|education|ስልጠና|አካዳሚ|ትምህርት" },
+  { id: "laundry-dry-cleaning", domain: "custom", en: "Laundry & Dry Cleaning Service", am: "የልብስ ማጠቢያ እና ደረቅ ማጽጃ", descriptionEn: "List laundry, pressing, pickup, and delivery options.", descriptionAm: "የልብስ ማጠብን፣ ብረት መንካትን፣ መውሰድን እና ማድረስን ዘርዝሩ።", keywords: "laundry|dry cleaning|pressing|wash and fold|ልብስ ማጠብ|ደረቅ ማጽጃ" },
+  { id: "pet-care-veterinary", domain: "custom", en: "Pet Care & Veterinary Shop", am: "የቤት እንስሳት እንክብካቤ እና የእንስሳት ሕክምና", descriptionEn: "Share pet products, veterinary care, and appointments.", descriptionAm: "የቤት እንስሳት ምርቶችን፣ የእንስሳት ሕክምናን እና ቀጠሮዎችን ያጋሩ።", keywords: "pet care|veterinary|vet|animal clinic|pet shop|የቤት እንስሳት|እንስሳት ሕክምና" },
+  { id: "custom-business-other", domain: "custom", en: "Custom Business / Other", am: "ብጁ ንግድ / ሌላ", descriptionEn: "Start with a flexible menu tailored to your business.", descriptionAm: "ከንግድዎ ጋር በሚስማማ ተለዋዋጭ ምናሌ ይጀምሩ።", keywords: "custom|other|small business|independent|ብጁ|ሌላ|ንግድ" },
+];
+
+function toBusinessSector(definition: SectorDefinition): BusinessSector {
+  const custom = definition.id === "custom-business-other";
   return {
-    id,
-    domainId,
-    label: { en: labelEn, am: labelAm },
-    description: { en: descriptionEn, am: descriptionAm },
-    searchKeywords: keywords.split("|").map((keyword) => keyword.trim()),
-    presetTitle: { en: titleEn, am: titleAm },
-    presetCategory: { en: categoryEn, am: categoryAm },
-    imagePath: `/images/sectors/${id.toLowerCase().replaceAll("_", "-")}.svg`,
+    id: definition.id,
+    domainId: definition.domain,
+    label: { en: definition.en, am: definition.am },
+    description: { en: definition.descriptionEn, am: definition.descriptionAm },
+    searchKeywords: definition.keywords.split("|").map((keyword) => keyword.trim()),
+    presetTitle: { en: definition.en, am: definition.am },
+    presetCategory: { en: "Menu", am: "ምናሌ" },
+    imagePath: `/images/sectors/${definition.id}.webp`,
     imageFallbackPath: fallbackImagePath,
-    ...(isCustom ? { isCustom: true } : {}),
+    ...(custom ? { isCustom: true } : {}),
   };
 }
 
-export const businessSectors: readonly BusinessSector[] = [
-  sector("ARCHITECTURE", "services", "Architecture & Design", "ሥነ ሕንፃ እና ዲዛይን", "Plan thoughtful spaces, buildings, and interiors.", "የተሟሉ ቦታዎችን፣ ሕንፃዎችን እና የውስጥ ዲዛይኖችን ያቅዱ።", "architecture|architect|design|interior|ሥነ ሕንፃ|ዲዛይን", "Architecture & Design", "ሥነ ሕንፃ እና ዲዛይን", "Featured services", "ተመራጭ አገልግሎቶች"),
-  sector("ENGINEERING", "services", "Engineering & Infrastructure", "ኢንጂነሪንግ እና መሠረተ ልማት", "Show engineering expertise, projects, and technical services.", "የኢንጂነሪንግ ብቃትን፣ ፕሮጀክቶችን እና ቴክኒካዊ አገልግሎቶችን ያሳዩ።", "engineering|infrastructure|technical|civil|ኢንጂነሪንግ|መሠረተ ልማት", "Engineering Services", "የኢንጂነሪንግ አገልግሎቶች", "Engineering services", "የኢንጂነሪንግ አገልግሎቶች"),
-  sector("CONSTRUCTION", "services", "Construction & Real Estate", "ግንባታ እና ሪል እስቴት", "Present construction work, properties, and project services.", "የግንባታ ሥራዎችን፣ ንብረቶችን እና የፕሮጀክት አገልግሎቶችን ያቅርቡ።", "construction|real estate|building|contractor|ግንባታ|ሪል እስቴት", "Construction & Real Estate", "ግንባታ እና ሪል እስቴት", "Projects & services", "ፕሮጀክቶች እና አገልግሎቶች"),
-  sector("ENERGY_UTILITIES", "services", "Energy & Utilities", "ኃይል እና መገልገያ አገልግሎቶች", "Highlight energy solutions, utilities, and essential services.", "የኃይል መፍትሔዎችን፣ መገልገያዎችን እና አስፈላጊ አገልግሎቶችን ያብራሩ።", "energy|utilities|power|water|ኃይል|መገልገያ", "Energy & Utilities", "ኃይል እና መገልገያ", "Solutions", "መፍትሔዎች"),
-
-  sector("BANKING_FINANCE", "services", "Banking & Finance", "ባንክ እና ፋይናንስ", "Share financial products, guidance, and trusted services.", "የፋይናንስ ምርቶችን፣ መመሪያን እና የታመኑ አገልግሎቶችን ያጋሩ።", "bank|banking|finance|accounting|ሂሳብ|ፋይናንስ", "Banking & Finance", "ባንክ እና ፋይናንስ", "Financial services", "የፋይናንስ አገልግሎቶች"),
-  sector("LEGAL", "services", "Legal & Compliance", "ሕግ እና ተገዢነት", "Outline legal practices, expertise, and compliance support.", "የሕግ አገልግሎቶችን፣ ብቃትን እና የተገዢነት ድጋፍን ያቅርቡ።", "legal|law|lawyer|compliance|attorney|ሕግ|የሕግ ባለሙያ", "Legal Services", "የሕግ አገልግሎቶች", "Practice areas", "የሙያ መስኮች"),
-  sector("CONSULTING", "services", "Consulting & Advisory", "አማክሮ እና ምክር", "Describe specialist advice, consulting, and business support.", "ልዩ ምክርን፣ አማክሮን እና የንግድ ድጋፍን ይግለጹ።", "consulting|advisory|consultant|strategy|አማክሮ|ምክር", "Consulting & Advisory", "አማክሮ እና ምክር", "Advisory services", "የምክር አገልግሎቶች"),
-  sector("PROFESSIONAL_SERVICES", "services", "Professional Services", "የሙያ አገልግሎቶች", "Showcase specialist services, credentials, and client offerings.", "ልዩ አገልግሎቶችን፣ ብቃቶችን እና ለደንበኞች የሚቀርቡ ሥራዎችን ያሳዩ።", "professional|services|agency|studio|specialist|ሙያ|አገልግሎት", "Professional Services", "የሙያ አገልግሎቶች", "Services", "አገልግሎቶች"),
-
-  sector("HEALTHCARE", "beauty", "Healthcare & Medicine", "ጤና እና ሕክምና", "Present care options, clinics, practitioners, and health services.", "የሕክምና አማራጮችን፣ ክሊኒኮችን፣ ባለሙያዎችን እና የጤና አገልግሎቶችን ያቅርቡ።", "health|healthcare|medical|clinic|medicine|ጤና|ሕክምና|ክሊኒክ", "Healthcare Services", "የጤና አገልግሎቶች", "Care services", "የጤና አገልግሎቶች"),
-  sector("EDUCATION", "services", "Education & Research", "ትምህርት እና ምርምር", "Share learning programs, courses, and research opportunities.", "የትምህርት ፕሮግራሞችን፣ ኮርሶችን እና የምርምር ዕድሎችን ያጋሩ።", "education|school|training|course|learning|ትምህርት|ትምህርት ቤት|ሥልጠና", "Education & Research", "ትምህርት እና ምርምር", "Programs & courses", "ፕሮግራሞች እና ኮርሶች"),
-  sector("SCIENCE_RESEARCH", "services", "Science & Research", "ሳይንስ እና ምርምር", "Feature research capabilities, labs, and scientific services.", "የምርምር ችሎታዎችን፣ ላቦራቶሪዎችን እና ሳይንሳዊ አገልግሎቶችን ያሳዩ።", "science|research|laboratory|lab|innovation|ሳይንስ|ምርምር|ላቦራቶሪ", "Science & Research", "ሳይንስ እና ምርምር", "Research & services", "ምርምር እና አገልግሎቶች"),
-  sector("BEAUTY_WELLNESS", "beauty", "Beauty & Wellness", "ውበት እና ደህንነት", "List treatments, wellbeing services, and appointment options.", "የውበት እና ደህንነት አገልግሎቶችን፣ ሕክምናዎችን እና የቀጠሮ አማራጮችን ዘርዝሩ።", "beauty|wellness|spa|salon|therapy|ውበት|ደህንነት|ሳሎን", "Beauty & Wellness", "ውበት እና ደህንነት", "Treatments", "ሕክምናዎች"),
-
-  sector("GOVERNMENT", "services", "Government & Public Service", "መንግሥት እና የሕዝብ አገልግሎት", "Make public programs, departments, and citizen services easy to find.", "የሕዝብ ፕሮግራሞችን፣ መምሪያዎችን እና የዜጎች አገልግሎቶችን በቀላሉ የሚገኙ ያድርጉ።", "government|public service|municipal|agency|መንግሥት|የሕዝብ አገልግሎት", "Public Services", "የሕዝብ አገልግሎቶች", "Public services", "የሕዝብ አገልግሎቶች"),
-  sector("NONPROFIT", "services", "Nonprofit & Development", "ለትርፍ ያልተቋቋሙ እና ልማት", "Explain community programs, causes, and ways to participate.", "የማኅበረሰብ ፕሮግራሞችን፣ ዓላማዎችን እና የመሳተፊያ መንገዶችን ያብራሩ።", "nonprofit|ngo|development|charity|community|ልማት|ማኅበረሰብ|ድርጅት", "Community Programs", "የማኅበረሰብ ፕሮግራሞች", "Programs", "ፕሮግራሞች"),
-  sector("SECURITY_SAFETY", "services", "Security & Safety", "ደህንነት እና ጥበቃ", "Describe safety, protection, and risk-management services.", "የደህንነት፣ ጥበቃ እና የአደጋ አስተዳደር አገልግሎቶችን ይግለጹ።", "security|safety|protection|risk|guard|ደህንነት|ጥበቃ", "Security Services", "የደህንነት አገልግሎቶች", "Services", "አገልግሎቶች"),
-  sector("SPORTS_FITNESS", "beauty", "Sports & Fitness", "ስፖርት እና አካል ብቃት", "Promote sports programs, coaching, and fitness classes.", "የስፖርት ፕሮግራሞችን፣ ስልጠናን እና የአካል ብቃት ክፍሎችን ያስተዋውቁ።", "sports|fitness|gym|coach|training|ስፖርት|አካል ብቃት|ጂም", "Sports & Fitness", "ስፖርት እና አካል ብቃት", "Programs & classes", "ፕሮግራሞች እና ክፍሎች"),
-
-  sector("RETAIL_COMMERCE", "retail", "Retail & Commerce", "ችርቻሮ እና ንግድ", "Show products, offers, and ways to shop or order.", "ምርቶችን፣ ቅናሾችን እና የመግዣ ወይም የማዘዣ መንገዶችን ያሳዩ።", "retail|commerce|shop|store|market|ሱቅ|ችርቻሮ|ንግድ", "Retail & Commerce", "ችርቻሮ እና ንግድ", "Featured products", "ተመራጭ ምርቶች"),
-  sector("MANUFACTURING", "retail", "Manufacturing", "ማምረቻ", "Present manufactured products, capabilities, and supply details.", "የተመረቱ ምርቶችን፣ ችሎታዎችን እና የአቅርቦት ዝርዝሮችን ያቅርቡ።", "manufacturing|factory|production|industrial|ማምረቻ|ፋብሪካ|ምርት", "Manufacturing", "ማምረቻ", "Product range", "የምርት ዓይነቶች"),
-  sector("AGRICULTURE", "retail", "Agriculture & Agribusiness", "ግብርና እና አግሪቢዝነስ", "Share produce, farm services, and agricultural products.", "የእርሻ ምርቶችን፣ የእርሻ አገልግሎቶችን እና የግብርና ምርቶችን ያጋሩ።", "agriculture|agribusiness|farm|produce|livestock|ግብርና|እርሻ|እንስሳት", "Agriculture & Agribusiness", "ግብርና እና አግሪቢዝነስ", "Produce & products", "የእርሻ ምርቶች"),
-  sector("FOOD_BEVERAGE", "food", "Food & Beverage", "ምግብ እና መጠጥ", "Present a clear menu, food products, or catering services.", "ግልጽ ምናሌን፣ የምግብ ምርቶችን ወይም የኬተሪንግ አገልግሎቶችን ያቅርቡ።", "food|beverage|restaurant|cafe|catering|menu|ምግብ|መጠጥ|ምናሌ|ካፌ", "Food & Beverage Menu", "የምግብ እና መጠጥ ምናሌ", "Menu", "ምናሌ"),
-
-  sector("TECHNOLOGY", "services", "Technology & Software", "ቴክኖሎጂ እና ሶፍትዌር", "Show digital products, software services, and solutions.", "ዲጂታል ምርቶችን፣ የሶፍትዌር አገልግሎቶችን እና መፍትሔዎችን ያሳዩ።", "technology|software|digital|it|app|ቴክኖሎጂ|ሶፍትዌር|ዲጂታል", "Technology & Software", "ቴክኖሎጂ እና ሶፍትዌር", "Solutions", "መፍትሔዎች"),
-  sector("TOURISM_HOSPITALITY", "hospitality", "Tourism & Hospitality", "ቱሪዝም እና እንግዳ አቀባበል", "Promote places, stays, tours, and visitor experiences.", "መዳረሻዎችን፣ ማረፊያዎችን፣ ጉብኝቶችን እና የጎብኚ ተሞክሮዎችን ያስተዋውቁ።", "tourism|hospitality|hotel|travel|tour|ቱሪዝም|ሆቴል|ጉዞ|ጉብኝት", "Tourism & Hospitality", "ቱሪዝም እና እንግዳ አቀባበል", "Experiences & stays", "ተሞክሮዎች እና ማረፊያዎች"),
-  sector("MEDIA_CREATIVE", "services", "Media & Creative", "ሚዲያ እና ፈጠራ", "Present creative work, media production, and portfolio services.", "የፈጠራ ሥራዎችን፣ የሚዲያ ምርትን እና የፖርትፎሊዮ አገልግሎቶችን ያቅርቡ።", "media|creative|design|production|photography|ሚዲያ|ፈጠራ|ዲዛይን", "Media & Creative", "ሚዲያ እና ፈጠራ", "Creative services", "የፈጠራ አገልግሎቶች"),
-  sector("MARKETING_COMMUNICATIONS", "services", "Marketing & Communications", "ግብይት እና ግንኙነት", "Explain campaigns, communication, and brand-growth services.", "ዘመቻዎችን፣ ግንኙነትን እና የብራንድ እድገት አገልግሎቶችን ይግለጹ።", "marketing|communications|advertising|branding|ግብይት|ማስታወቂያ|ብራንድ", "Marketing & Communications", "ግብይት እና ግንኙነት", "Services", "አገልግሎቶች"),
-  sector("TRANSPORT_LOGISTICS", "services", "Transport & Logistics", "ትራንስፖርት እና ሎጂስቲክስ", "Share transport, delivery, and supply-chain services.", "የትራንስፖርት፣ የማድረስ እና የአቅርቦት ሰንሰለት አገልግሎቶችን ያጋሩ።", "transport|logistics|delivery|shipping|freight|ትራንስፖርት|ሎጂስቲክስ|ማድረስ", "Transport & Logistics", "ትራንስፖርት እና ሎጂስቲክስ", "Services", "አገልግሎቶች"),
-  sector("TELECOMMUNICATIONS", "services", "Telecommunications", "ቴሌኮሙኒኬሽን", "Present connectivity, communication, and network services.", "የግንኙነት፣ የመረጃ ልውውጥ እና የኔትወርክ አገልግሎቶችን ያቅርቡ።", "telecommunications|telecom|connectivity|network|mobile|ቴሌኮሙኒኬሽን|ኔትወርክ|ሞባይል", "Telecommunications", "ቴሌኮሙኒኬሽን", "Plans & services", "ዕቅዶች እና አገልግሎቶች"),
-  sector("ARTS_CULTURE", "services", "Arts & Culture", "ጥበብ እና ባህል", "Feature cultural programs, collections, events, and creative offerings.", "የባህል ፕሮግራሞችን፣ ስብስቦችን፣ ዝግጅቶችን እና የፈጠራ ሥራዎችን ያሳዩ።", "arts|culture|museum|gallery|event|ጥበብ|ባህል|ሙዚየም|ጋለሪ", "Arts & Culture", "ጥበብ እና ባህል", "Programs & collections", "ፕሮግራሞች እና ስብስቦች"),
-];
-
-export const customBusinessSector = sector(
-  "OTHER",
-  "custom",
-  "Custom Business / Other",
-  "ብጁ ንግድ / ሌላ",
-  "Start with a flexible menu and tailor every detail to your business.",
-  "በተለዋዋጭ ምናሌ ይጀምሩና ሁሉንም ዝርዝር ከንግድዎ ጋር ያስማሙ።",
-  "custom|other|independent|small business|ብጁ|ሌላ|ንግድ",
-  "Custom Business / Menu",
-  "ብጁ ንግድ / ምናሌ",
-  "General",
-  "አጠቃላይ",
-  true,
-);
-
-export const businessSectorCatalog: readonly BusinessSector[] = [...businessSectors, customBusinessSector];
+export const businessSectors: readonly BusinessSector[] = definitions.map(toBusinessSector);
+export const customBusinessSector = businessSectors.find((sector) => sector.id === "custom-business-other")!;
+export const businessSectorCatalog: readonly BusinessSector[] = businessSectors;
