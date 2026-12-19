@@ -369,16 +369,15 @@ export default function QRCodeWizard() {
   }
 
   function chooseMenuSector(sector: BusinessSector) {
-    const localeKey = locale === "am" ? "am" : "en";
     setForm((current) => {
       const keepExistingMenu = current.purpose === "MENU" && Boolean(current.title.trim() || current.menuItems.some((item) => item.name.trim()));
       return {
         ...current,
         purpose: "MENU",
         menuSectorId: sector.id,
-        title: keepExistingMenu && current.title.trim() ? current.title : sector.presetTitle[localeKey],
-        description: keepExistingMenu && current.description.trim() ? current.description : sector.description[localeKey],
-        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory[localeKey], categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
+        title: keepExistingMenu && current.title.trim() ? current.title : sector.presetTitle,
+        description: keepExistingMenu && current.description.trim() ? current.description : sector.description,
+        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory, categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
       };
     });
     setError("");
@@ -394,13 +393,10 @@ export default function QRCodeWizard() {
     if (!normalizedSectorSearch) return true;
     const domain = businessDomains.find((item) => item.id === sector.domainId);
     const searchContent = [
-      sector.label.en,
-      sector.label.am,
-      sector.description.en,
-      sector.description.am,
+      sector.label,
+      sector.description,
       ...sector.searchKeywords,
-      domain?.label.en ?? "",
-      domain?.label.am ?? "",
+      domain?.label ?? "",
     ].join(" ").toLowerCase();
     return searchContent.includes(normalizedSectorSearch);
   });
@@ -462,35 +458,35 @@ export default function QRCodeWizard() {
 
           {!loadingRecord && step === 0 && menuSectorPickerOpen ? (
             <div className="space-y-5">
-              <nav aria-label={localeKey === "am" ? "የአሰሳ መንገድ" : "Breadcrumb"} className="flex flex-wrap items-center gap-2 text-sm">
-                <button type="button" onClick={() => { setMenuSectorPickerOpen(false); setSectorSearch(""); setError(""); }} className="rounded-md text-slate-500 underline-offset-4 transition hover:text-slate-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">{localeKey === "am" ? "ዓላማዎች" : "Purposes"}</button>
+              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" onClick={() => { setMenuSectorPickerOpen(false); setSectorSearch(""); setError(""); }} className="rounded-md text-slate-500 underline-offset-4 transition hover:text-slate-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">Purposes</button>
                 <span aria-hidden="true" className="text-slate-300">/</span>
-                <span className="font-semibold text-slate-700">{localeKey === "am" ? "ትኩረት ያደረገ ንግድ / ምናሌ" : "Focused Business / Menu"}</span>
+                <span className="font-semibold text-slate-700">Focused Business / Menu</span>
                 <span aria-hidden="true" className="text-slate-300">/</span>
-                <span className="text-slate-500">{localeKey === "am" ? "ዘርፍ ይምረጡ" : "Choose a sector"}</span>
+                <span className="text-slate-500">Choose a sector</span>
               </nav>
 
               <header className="border-b border-slate-100 pb-4">
-                <h2 className="text-xl font-semibold tracking-tight text-slate-900">{localeKey === "am" ? "ከንግድዎ ጋር በጣም የሚቀራረበውን ዘርፍ ይምረጡ" : "Choose the closest business type"}</h2>
-                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">{localeKey === "am" ? "ለመጀመር ዘርፍ ይምረጡ፤ በሚቀጥለው ደረጃ ሁሉንም ዝርዝር ማስተካከል ይችላሉ።" : "Choose a sector to get helpful menu defaults. You can edit every detail in the shared form next."}</p>
+                <h2 className="text-xl font-semibold tracking-tight text-slate-900">Choose the closest business type</h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">Choose a sector to get helpful menu defaults. You can edit every detail in the shared form next.</p>
               </header>
 
               <div className="min-w-0">
                 <div className="min-w-0 space-y-4">
                   <label className="relative block">
-                    <span className="sr-only">{localeKey === "am" ? "ዘርፍ ፈልግ" : "Search sectors"}</span>
+                    <span className="sr-only">Search sectors</span>
                     <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13.2 13.2 4 4"/></svg>
-                    <input type="search" value={sectorSearch} onChange={(event) => setSectorSearch(event.target.value)} placeholder={localeKey === "am" ? "ዘርፍ፣ አገልግሎት ወይም ቁልፍ ቃል ፈልግ" : "Search sectors, services, or keywords"} className="w-full rounded-xl border border-slate-200 bg-white py-3 ps-10 pe-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#133B5C] focus:ring-4 focus:ring-[#133B5C]/10" />
+                    <input type="search" value={sectorSearch} onChange={(event) => setSectorSearch(event.target.value)} placeholder="Search sectors, services, or keywords" className="w-full rounded-xl border border-slate-200 bg-white py-3 ps-10 pe-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#133B5C] focus:ring-4 focus:ring-[#133B5C]/10" />
                   </label>
 
-                  <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" aria-label={localeKey === "am" ? "የዘርፍ ማጣሪያዎች" : "Sector filters"}>
-                    <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === "ALL" ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{localeKey === "am" ? "ሁሉም" : "All"}</button>
+                  <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" aria-label="Sector filters">
+                    <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === "ALL" ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>All</button>
                     {businessDomains.map((domain) => (
-                      <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === domain.id ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{domain.label[localeKey]}</button>
+                      <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === domain.id ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{domain.label}</button>
                     ))}
                   </div>
 
-                  <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {localeKey === "am" ? "ዘርፎች" : filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
+                  <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
                   {filteredBusinessSectors.length ? (
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
                       {filteredBusinessSectors.map((sector) => {
@@ -498,33 +494,33 @@ export default function QRCodeWizard() {
                         return (
                           <button key={sector.id} type="button" onClick={() => { chooseMenuSector(sector); setShowPublicPreview(true); }} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
                             <div className="relative aspect-[1.55/1] overflow-hidden bg-slate-100">
-                              <img src={sector.imagePath ?? sector.imageFallbackPath} alt="" aria-hidden="true" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = "/images/sectors/sector-fallback.svg"; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                              <img src={sector.imagePath ?? sector.imageFallbackPath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                               <span className="absolute inset-0 bg-gradient-to-t from-slate-900/10 to-transparent" aria-hidden="true" />
-                              {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label[localeKey]}</span> : null}
+                              {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label}</span> : null}
                             </div>
                             <div className="p-3 sm:p-4">
-                              <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-900">{sector.label[localeKey]}</h3>
-                              <p className="mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">{sector.description[localeKey]}</p>
-                              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 transition group-hover:text-slate-900">{localeKey === "am" ? "ምረጥ" : "Select"}<span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></span>
+                              <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-slate-900">{sector.label}</h3>
+                              <p className="mt-1.5 line-clamp-2 min-h-10 text-xs leading-5 text-slate-500">{sector.description}</p>
+                              <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 transition group-hover:text-slate-900">Select<span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></span>
                             </div>
                           </button>
                         );
                       })}
                     </div>
                   ) : (
-                    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center text-sm text-slate-600">{localeKey === "am" ? "የሚዛመድ ዘርፍ አልተገኘም። ሌላ ቃል ይሞክሩ ወይም ብጁ ንግድ ይፍጠሩ።" : "No matching sectors. Try another search or create a custom business menu."}</div>
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center text-sm text-slate-600">No matching sectors. Try another search or create a custom business menu.</div>
                   )}
                 </div>
               </div>
 
               <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{localeKey === "am" ? "የሚፈልጉትን ዘርፍ አላገኙም?" : "Need something more flexible?"}</p>
-                  <h3 className="mt-1 text-base font-semibold text-slate-900">{customBusinessSector.label[localeKey]}</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">{customBusinessSector.description[localeKey]}</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Need something more flexible?</p>
+                  <h3 className="mt-1 text-base font-semibold text-slate-900">{customBusinessSector.label}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">{customBusinessSector.description}</p>
                 </div>
                 <button type="button" onClick={() => { chooseMenuSector(customBusinessSector); setShowPublicPreview(true); }} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#133B5C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#0f304b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
-                  <span aria-hidden="true" className="text-lg leading-none">+</span>{localeKey === "am" ? "ብጁ ንግድ / ምናሌ ፍጠር" : "Create Custom Business / Menu"}
+                  <span aria-hidden="true" className="text-lg leading-none">+</span>Create Custom Business / Menu
                 </button>
               </section>
             </div>
