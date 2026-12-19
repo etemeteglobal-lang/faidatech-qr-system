@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PayloadEditor from "@/components/dashboard/wizard/PayloadEditor";
 import BrandingEditor from "@/components/dashboard/wizard/BrandingEditor";
 import SectorProfileExperience from "@/components/qr/SectorProfileExperience";
-import GoogleAutoTranslate from "@/components/qr/GoogleAutoTranslate";
 import StorageAllowanceIndicator from "@/components/dashboard/wizard/StorageAllowanceIndicator";
 import DashboardPageHeading from "@/components/dashboard/DashboardPageHeading";
 import {
@@ -240,22 +239,34 @@ function Field({ label, value, onChange, placeholder, type = "text", required = 
 
 export default function QRCodeWizard() {
   const { t, direction, locale } = useI18n();
+  const previousLocale = useRef(locale);
   useEffect(() => {
-    let attempts = 0;
-    const timer = window.setInterval(() => {
-      const translator = document.querySelector<HTMLSelectElement>(".goog-te-combo");
-      if (translator) {
-        const targetLocale = locale === "en" ? "" : locale;
-        if (translator.value !== targetLocale) {
-          translator.value = targetLocale;
-          translator.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-        window.clearInterval(timer);
-      } else if (++attempts >= 40) {
-        window.clearInterval(timer);
-      }
-    }, 250);
-    return () => window.clearInterval(timer);
+    const wasLocale = previousLocale.current;
+    previousLocale.current = locale;
+    if (locale !== "en" || wasLocale === "en") return;
+
+    const hostname = window.location.hostname;
+    const labels = hostname.split(".").filter(Boolean);
+    const rootDomain = labels.length > 1 ? labels.slice(-2).join(".") : "";
+    const domains = new Set([hostname, rootDomain].filter(Boolean));
+    document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax";
+    domains.forEach((domain) => {
+      document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=${domain}; SameSite=Lax`;
+      document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; domain=.${domain}; SameSite=Lax`;
+    });
+    try {
+      window.localStorage.setItem("faidatech.locale", "en");
+    } catch {
+      // English remains selected for the current page even if storage is unavailable.
+    }
+    document.documentElement.lang = "en";
+    document.documentElement.dir = "ltr";
+    const translator = document.querySelector<HTMLSelectElement>(".goog-te-combo");
+    if (translator) {
+      translator.value = "";
+      translator.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    window.location.reload();
   }, [locale]);
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
   const [step, setStep] = useState(0);
@@ -423,7 +434,6 @@ export default function QRCodeWizard() {
 
   return (
     <div className="space-y-4">
-      <GoogleAutoTranslate />
       <DashboardPageHeading
         eyebrow={t("wizard.builderEyebrow")}
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
