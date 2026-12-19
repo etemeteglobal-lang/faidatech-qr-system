@@ -385,7 +385,6 @@ export default function QRCodeWizard() {
     setStep(1);
   }
 
-  const localeKey = locale === "am" ? "am" : "en";
   const normalizedSectorSearch = sectorSearch.trim().toLowerCase();
   const filteredBusinessSectors = businessSectors.filter((sector) => {
     const matchesDomain = sectorPickerDomain === "ALL" || sector.domainId === sectorPickerDomain;
@@ -494,7 +493,7 @@ export default function QRCodeWizard() {
                         return (
                           <button key={sector.id} type="button" onClick={() => { chooseMenuSector(sector); setShowPublicPreview(true); }} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
                             <div className="relative aspect-[1.55/1] overflow-hidden bg-slate-100">
-                              <img src={sector.imagePath ?? sector.imageFallbackPath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                              <img src={sector.imagePath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                               <span className="absolute inset-0 bg-gradient-to-t from-slate-900/10 to-transparent" aria-hidden="true" />
                               {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label}</span> : null}
                             </div>
