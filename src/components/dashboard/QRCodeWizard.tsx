@@ -433,13 +433,14 @@ export default function QRCodeWizard() {
   const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <DashboardPageHeading
         eyebrow=""
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
         description={t("wizard.headingDescription")}
+        compact
         action={<div className="flex flex-wrap items-center gap-2">
-          <Link href="/dashboard/qrcodes" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-faida-slate transition hover:border-faida-teal hover:bg-teal-50 hover:text-faida-navy focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100">
+          <Link href="/dashboard/qrcodes" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-faida-slate transition hover:border-faida-teal hover:bg-teal-50 hover:text-faida-navy focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100">
             <span aria-hidden="true">{direction === "rtl" ? "→" : "←"}</span>{t("shell.backTo", { destination: t("shell.qrLibrary") })}
           </Link>
           {step >= 1 ? <button type="button" aria-label="Toggle Public Visitor Preview" aria-pressed={showPublicPreview} aria-controls="public-visitor-preview" onClick={() => setShowPublicPreview((visible) => !visible)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${showPublicPreview ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-300 bg-white text-faida-navy hover:bg-slate-50"}`}>
@@ -450,9 +451,9 @@ export default function QRCodeWizard() {
       />
 
       <div className={`grid items-start gap-5 xl:gap-7 ${showPublicPreview ? "lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
-        <section className={`min-w-0 border-slate-200 bg-white p-4 sm:p-6 ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:mx-0 sm:w-auto sm:rounded-[24px] sm:border-x sm:shadow-sm" : "rounded-[24px] border shadow-sm"}`}>
+        <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:mx-0 sm:w-auto sm:rounded-[24px] sm:border-x sm:shadow-sm" : "rounded-[24px] border shadow-sm"}`}>
           {step < 3 ? (
-            <div className="mb-6 flex items-center gap-2" aria-label={t("wizard.progress")}>
+            <div className={`flex items-center ${menuSectorPickerOpen && step === 0 ? "mb-3 gap-1.5" : "mb-6 gap-2"}`} aria-label={t("wizard.progress")}>
               {(["wizard.stepPurpose", "wizard.stepDetails", "wizard.stepReview"] as const).map((labelKey, index) => (
                 <div key={labelKey} className="flex min-w-0 flex-1 items-center gap-2">
                   <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold ${index <= step ? "bg-faida-green text-faida-navy" : "bg-slate-100 text-slate-400"}`}>{index + 1}</span>
@@ -485,7 +486,7 @@ export default function QRCodeWizard() {
           ) : null}
 
           {!loadingRecord && step === 0 && menuSectorPickerOpen ? (
-            <div className="space-y-5">
+            <div className="space-y-3">
               <nav aria-label="Breadcrumb" className="-mb-2 flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" onClick={() => { setMenuSectorPickerOpen(false); setSectorSearch(""); setError(""); }} className="rounded-md text-slate-500 underline-offset-4 transition hover:text-slate-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">Purposes</button>
                 <span aria-hidden="true" className="text-slate-300">/</span>
@@ -494,23 +495,23 @@ export default function QRCodeWizard() {
                 <span className="text-slate-500">Choose a sector</span>
               </nav>
 
-              <header className="border-b border-slate-100 pb-4">
-                <h2 className="text-xl font-semibold tracking-tight text-slate-900">Choose the closest business type</h2>
-                <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">Choose a sector to get helpful menu defaults. You can edit every detail in the shared form next.</p>
+              <header className="border-b border-slate-100 pb-3">
+                <h2 className="text-lg font-semibold tracking-tight text-slate-900">Choose the closest business type</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-600">Choose a sector to get helpful menu defaults. You can edit every detail in the shared form next.</p>
               </header>
 
               <div className="min-w-0">
-                <div className="min-w-0 space-y-4">
+                <div className="min-w-0 space-y-3">
                   <label className="relative block">
                     <span className="sr-only">Search sectors</span>
                     <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400 stroke-2"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13.2 13.2 4 4"/></svg>
-                    <input type="search" value={sectorSearch} onChange={(event) => setSectorSearch(event.target.value)} placeholder="Search sectors, services, or keywords" className="w-full rounded-xl border border-slate-200 bg-white py-3 ps-10 pe-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#133B5C] focus:ring-4 focus:ring-[#133B5C]/10" />
+                    <input type="search" value={sectorSearch} onChange={(event) => setSectorSearch(event.target.value)} placeholder="Search sectors, services, or keywords" className="w-full rounded-xl border border-slate-200 bg-white py-2.5 ps-10 pe-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#133B5C] focus:ring-4 focus:ring-[#133B5C]/10" />
                   </label>
 
                   <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" aria-label="Sector filters">
-                    <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === "ALL" ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>All</button>
+                    <button type="button" onClick={() => setSectorPickerDomain("ALL")} aria-pressed={sectorPickerDomain === "ALL"} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === "ALL" ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>All</button>
                     {businessDomains.map((domain) => (
-                      <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === domain.id ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{domain.label}</button>
+                      <button key={domain.id} type="button" onClick={() => setSectorPickerDomain(domain.id)} aria-pressed={sectorPickerDomain === domain.id} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C] ${sectorPickerDomain === domain.id ? "border-[#133B5C] bg-[#133B5C] text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>{domain.label}</button>
                     ))}
                   </div>
 
