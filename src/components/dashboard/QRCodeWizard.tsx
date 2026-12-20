@@ -435,7 +435,7 @@ export default function QRCodeWizard() {
   return (
     <div className="space-y-4">
       <DashboardPageHeading
-        eyebrow={t("wizard.builderEyebrow")}
+        eyebrow=""
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
         description={t("wizard.headingDescription")}
         action={<div className="flex flex-wrap items-center gap-2">
@@ -486,7 +486,7 @@ export default function QRCodeWizard() {
 
           {!loadingRecord && step === 0 && menuSectorPickerOpen ? (
             <div className="space-y-5">
-              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm">
+              <nav aria-label="Breadcrumb" className="-mb-2 flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" onClick={() => { setMenuSectorPickerOpen(false); setSectorSearch(""); setError(""); }} className="rounded-md text-slate-500 underline-offset-4 transition hover:text-slate-800 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">Purposes</button>
                 <span aria-hidden="true" className="text-slate-300">/</span>
                 <span className="font-semibold text-slate-700">Focused Business / Menu</span>
