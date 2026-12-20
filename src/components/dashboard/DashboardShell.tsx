@@ -242,7 +242,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             <span>{sessionMessage}</span>{sessionNeedsSignIn ? <Link href="/login" className="font-bold underline underline-offset-2">{t("shell.signInAgain")}</Link> : null}
           </div>
         ) : null}
-        <main className={`mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 md:px-8 md:py-7 ${isCreatePage ? "lg:overflow-x-clip" : ""}`}>
+        <main className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 md:px-8 md:py-7">
           {!isCreatePage ? <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
             <nav aria-label={t("shell.mainNavigation")} className="min-w-0">
               <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">

@@ -86,7 +86,7 @@ function SectorVisitorPreview({ form, title, description, brandName }: { form: W
   });
   const previewPayload = buildDestinationPayload(form) as Parameters<typeof SectorProfileExperience>[0]["payload"];
 
-  return <div className="w-full space-y-3 lg:w-[160%] lg:[zoom:0.625]">
+  return <div className="w-full space-y-3">
     <header className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
         {form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-100 bg-white object-contain p-1" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-black" style={{ backgroundColor: form.branding.accentColor, color: getReadableTextColor(form.branding.accentColor) }}>{brandName.slice(0, 1).toUpperCase()}</span>}
@@ -433,7 +433,7 @@ export default function QRCodeWizard() {
   const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
 
   return (
-    <div className={`space-y-3 ${menuSectorPickerOpen && step === 0 ? "lg:w-[125%] lg:[zoom:0.8]" : ""}`}>
+    <div className="space-y-3">
       <DashboardPageHeading
         eyebrow=""
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
@@ -451,7 +451,7 @@ export default function QRCodeWizard() {
       />
 
       <div className={`grid items-start gap-5 xl:gap-7 ${showPublicPreview ? "lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
-        <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:-mx-2 sm:w-[calc(100%+1rem)] sm:rounded-[24px] sm:border-x sm:shadow-sm md:-mx-4 md:w-[calc(100%+2rem)] lg:mx-0 lg:w-full" : "rounded-[24px] border shadow-sm"}`}>
+        <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:mx-0 sm:w-auto sm:rounded-[24px] sm:border-x sm:shadow-sm" : "rounded-[24px] border shadow-sm"}`}>
           {step < 3 ? (
             <div className={`flex items-center ${menuSectorPickerOpen && step === 0 ? "mb-3 gap-1.5" : "mb-6 gap-2"}`} aria-label={t("wizard.progress")}>
               {(["wizard.stepPurpose", "wizard.stepDetails", "wizard.stepReview"] as const).map((labelKey, index) => (

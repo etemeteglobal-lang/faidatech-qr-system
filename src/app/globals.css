@@ -45,6 +45,27 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+@media (min-width: 1024px) {
+  .dashboard-root {
+    width: 125%;
+    min-height: 125vh;
+    zoom: 0.8;
+  }
+
+  .dashboard-root > aside {
+    height: 125vh;
+  }
+
+  html[dir="rtl"] .dashboard-root {
+    direction: ltr;
+    flex-direction: row-reverse;
+  }
+
+  html[dir="rtl"] .dashboard-root > * {
+    direction: rtl;
+  }
+}
+
 ::selection {
   color: var(--faida-navy);
   background: rgba(16, 185, 129, 0.24);
