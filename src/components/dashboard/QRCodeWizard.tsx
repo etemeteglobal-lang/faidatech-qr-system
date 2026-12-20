@@ -517,7 +517,7 @@ export default function QRCodeWizard() {
 
                   <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
                   {filteredBusinessSectors.length ? (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
                       {filteredBusinessSectors.map((sector) => {
                         const domain = businessDomains.find((item) => item.id === sector.domainId);
                         return (
