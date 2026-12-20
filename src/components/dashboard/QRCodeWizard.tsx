@@ -433,7 +433,7 @@ export default function QRCodeWizard() {
   const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${menuSectorPickerOpen && step === 0 ? "lg:w-[125%] lg:[zoom:0.8]" : ""}`}>
       <DashboardPageHeading
         eyebrow=""
         title={t(editId ? "wizard.editHeader" : "wizard.createHeader")}
@@ -451,7 +451,7 @@ export default function QRCodeWizard() {
       />
 
       <div className={`grid items-start gap-5 xl:gap-7 ${showPublicPreview ? "lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
-        <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:-mx-2 sm:w-[calc(100%+1rem)] sm:rounded-[24px] sm:border-x sm:shadow-sm md:-mx-4 md:w-[calc(100%+2rem)] xl:-mx-6 xl:w-[calc(100%+3rem)] 2xl:-mx-8 2xl:w-[calc(100%+4rem)]" : "rounded-[24px] border shadow-sm"}`}>
+        <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:-mx-2 sm:w-[calc(100%+1rem)] sm:rounded-[24px] sm:border-x sm:shadow-sm md:-mx-4 md:w-[calc(100%+2rem)] lg:mx-0 lg:w-full" : "rounded-[24px] border shadow-sm"}`}>
           {step < 3 ? (
             <div className={`flex items-center ${menuSectorPickerOpen && step === 0 ? "mb-3 gap-1.5" : "mb-6 gap-2"}`} aria-label={t("wizard.progress")}>
               {(["wizard.stepPurpose", "wizard.stepDetails", "wizard.stepReview"] as const).map((labelKey, index) => (
@@ -517,12 +517,12 @@ export default function QRCodeWizard() {
 
                   <p className="text-xs text-slate-500">{filteredBusinessSectors.length} {filteredBusinessSectors.length === 1 ? "sector" : "sectors"}</p>
                   {filteredBusinessSectors.length ? (
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
                       {filteredBusinessSectors.map((sector) => {
                         const domain = businessDomains.find((item) => item.id === sector.domainId);
                         return (
                           <button key={sector.id} type="button" onClick={() => { chooseMenuSector(sector); setShowPublicPreview(true); }} className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-start shadow-sm transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#133B5C]">
-                            <div className="relative aspect-[1.8/1] overflow-hidden bg-slate-100">
+                            <div className="relative aspect-[1.2/1] overflow-hidden bg-slate-100 md:aspect-[1.8/1]">
                               {sector.imagePath ? <img src={sector.imagePath} alt="" aria-hidden="true" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; if (image.src.endsWith("/sector-fallback.svg")) image.style.visibility = "hidden"; else image.src = sector.imageFallbackPath; }} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" /> : null}
                               <span className="absolute inset-0 bg-gradient-to-t from-slate-900/10 to-transparent" aria-hidden="true" />
                               {domain ? <span className="absolute start-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-[#EAF0EC] px-2.5 py-1 text-[10px] font-semibold text-[#3F7A52]">{domain.label}</span> : null}
