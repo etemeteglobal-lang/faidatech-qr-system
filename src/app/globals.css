@@ -1067,22 +1067,11 @@ html[data-public-visitor-theme="dark"] {
   display: none !important;
 }
 
-#visitor-side-menu img[src="/logo.png"] {
-  content: url("/logo.webp");
-  width: min(9rem, calc(50vw - 1.5rem));
-  height: auto;
-  max-height: none;
-  object-fit: contain;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-}
-
 #visitor-side-menu img.public-drawer-brand-logo {
   content: normal;
   width: min(9rem, calc(50vw - 4rem));
   height: auto;
-  max-height: 4rem;
+  max-height: 2rem;
   object-fit: contain;
   background-color: transparent;
   border-radius: 0;
@@ -1101,10 +1090,6 @@ html[data-public-visitor-theme="dark"] #visitor-side-menu {
 
 html[data-public-visitor-theme="dark"] #visitor-side-menu img.public-drawer-brand-logo {
   filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.78)) drop-shadow(0 1px 5px rgba(0, 0, 0, 0.4));
-}
-
-html[data-public-visitor-theme="dark"] #visitor-side-menu img[src="/logo.png"] {
-  filter: drop-shadow(0 1px 5px rgba(255, 255, 255, 0.2));
 }
 
 html[data-public-visitor-theme="dark"] #visitor-side-menu .text-faida-navy,

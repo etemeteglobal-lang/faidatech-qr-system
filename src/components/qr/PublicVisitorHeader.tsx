@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import LanguageSelector from "@/i18n/LanguageSelector";
 import { localizedOverride, localizedText, type LocalizedContent } from "@/i18n/localized-content";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 import type { BrandIdentity } from "@/lib/qr/brand";
+import FaidatechLogo from "@/components/brand/FaidatechLogo";
 
 export default function PublicVisitorHeader({ title, localizedContent, branding }: { title: string; localizedContent?: LocalizedContent; branding?: BrandIdentity }) {
   const { t, locale } = useI18n();
@@ -20,6 +21,15 @@ export default function PublicVisitorHeader({ title, localizedContent, branding 
   const brandName = branding?.brandName || "FaidATech";
   const accent = branding?.accentColor || "#10B981";
   const accentText = getReadableTextColor(accent);
+  const handleBrandLogoError = (event: SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
+    if (new URL(image.src, window.location.href).pathname === "/logo.svg") {
+      image.hidden = true;
+      return;
+    }
+    image.src = "/logo.svg";
+    image.alt = "FaidATech";
+  };
 
   useEffect(() => {
     const refresh = () => {
@@ -48,7 +58,7 @@ export default function PublicVisitorHeader({ title, localizedContent, branding 
       <Link href="/" aria-label={`${brandName} ${t("shell.publicHome")}`} className="flex min-w-0 shrink items-center gap-2 text-right">
         <span className="min-w-0"><strong translate="no" className="notranslate block truncate text-xs font-extrabold text-faida-navy">{brandName}</strong><span className="mt-0.5 block truncate text-[10px] text-faida-slate">{visitorTitle}</span></span>
         <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl sm:h-14 sm:w-14" style={{ backgroundColor: accent, color: accentText }}>
-          {branding?.logoUrl ? <img src={branding.logoUrl} alt={t("branding.logoPreview")} className="h-full w-full bg-white object-contain p-1" /> : <img src="/logo.png" alt="FaidATech" className="h-full w-full bg-white object-contain p-1" />}
+          {branding?.logoUrl ? <img src={branding.logoUrl} alt={t("branding.logoPreview")} onError={handleBrandLogoError} className="h-full w-full bg-white object-contain p-1" /> : <FaidatechLogo className="h-full w-full bg-white p-1" />}
         </span>
       </Link>
       <LanguageSelector compact autoTranslate />
@@ -72,7 +82,7 @@ export default function PublicVisitorHeader({ title, localizedContent, branding 
       >
         <div className="flex shrink-0 items-center justify-between gap-2">
           <Link href="/" onClick={() => setMenuOpen(false)} className="flex min-w-0 items-center gap-2">
-            <img src="/logo.png" alt="FaidATech" className="h-12 w-28 shrink-0 object-contain" />
+            <FaidatechLogo className="h-8 w-auto shrink-0" />
           </Link>
           <button type="button" onClick={() => setMenuOpen(false)} aria-label="Close menu" className="shrink-0 rounded-lg px-2 py-1 text-2xl leading-none text-faida-navy">×</button>
         </div>
@@ -101,7 +111,7 @@ export default function PublicVisitorHeader({ title, localizedContent, branding 
 
         <footer className="mt-3 shrink-0 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
           <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="FaidATech" className="h-12 w-28 shrink-0 object-contain" />
+            <FaidatechLogo className="h-8 w-auto shrink-0" />
           </div>
           <p className="mt-2 break-words text-[10px] leading-4 text-slate-700">
             Phone support: {supportPhone

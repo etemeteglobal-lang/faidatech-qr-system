@@ -60,10 +60,14 @@ export default function PublicVisitorLayout({
         logo.onerror = null;
         if (configuredLogo) failedLogoUrls.set(logo, configuredLogo);
         logo.classList.add("public-drawer-brand-logo--fallback");
-        logo.src = "/logo.webp";
+        if (new URL(logo.src, window.location.href).pathname === "/logo.svg") {
+          logo.hidden = true;
+          return;
+        }
+        logo.src = "/logo.svg";
         logo.alt = "FaidATech";
       };
-      const desiredSrc = useConfiguredLogo ? configuredLogo || "/logo.webp" : "/logo.webp";
+      const desiredSrc = useConfiguredLogo ? configuredLogo || "/logo.svg" : "/logo.svg";
       if (logo.getAttribute("src") !== desiredSrc) logo.src = desiredSrc;
     };
 
