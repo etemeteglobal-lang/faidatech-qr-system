@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/LocaleProvider";
 import { localeMetadata } from "@/i18n/registry";
 import type { RestaurantSettings } from "@/components/dashboard/wizard/restaurant";
 import FaidatechLogo from "@/components/brand/FaidatechLogo";
+import VCardIcon, { socialIconForPlatform } from "@/components/qr/VCardIcon";
 
 type DiningItem = {
   name: string;
@@ -40,9 +41,11 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [contactExpanded, setContactExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const categorySwipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const contactDragStart = useRef<{ y: number; pointerId: number } | null>(null);
   const suppressSlideClick = useRef(false);
   const [categoryDragOffset, setCategoryDragOffset] = useState(0);
   const [categoryDragging, setCategoryDragging] = useState(false);
@@ -57,6 +60,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const enabledPaymentMethods = restaurant.paymentMethods.filter((method) => method.enabled);
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
   const phone = restaurant.contactPhone.trim() || restaurant.conciergePhone.trim();
+  const visibleSocialLinks = restaurant.socialLinks.filter((link) => link.url.trim());
   const callHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "";
   const supportPhone = process.env.NEXT_PUBLIC_FAIDATECH_PHONE?.trim() || "+251975498916";
   const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
@@ -176,6 +180,20 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     setCategoryDragOffset(0);
     setCategoryDragging(false);
   };
+  const startContactSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    contactDragStart.current = { y: event.clientY, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const finishContactSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = contactDragStart.current;
+    contactDragStart.current = null;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - start.y;
+    if (deltaY < -48) setContactExpanded(true);
+    else if (deltaY > 48) setContactExpanded(false);
+  };
+  const cancelContactSheetDrag = () => { contactDragStart.current = null; };
 
   const frameClass = preview
     ? "mx-auto flex h-[min(82dvh,800px)] w-auto max-w-[380px] aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full lg:max-h-[800px]"
@@ -286,7 +304,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       {drawerOpen ? <div className="fixed inset-0 z-[90] bg-slate-950/40" role="presentation" onClick={() => setDrawerOpen(false)}>
         <aside role="dialog" aria-modal="true" aria-label={`${brandName} restaurant menu`} onClick={(event) => event.stopPropagation()} className="flex h-dvh w-[min(55vw,360px)] min-w-[180px] max-w-[55vw] flex-col overflow-y-auto bg-white p-3 shadow-2xl sm:w-[min(55vw,380px)] sm:max-w-[380px] sm:p-5">
           <div className="flex items-start justify-between gap-2"><div className="flex min-w-0 items-center gap-2">{logoUrl ? <img src={logoUrl} alt="" className="h-16 w-16 shrink-0 rounded-2xl border border-stone-200 bg-white object-contain p-1" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-stone-800 text-2xl font-bold text-white">{brandName.slice(0, 1) || "R"}</span>}<div className="min-w-0"><p className="break-words text-sm font-semibold text-stone-900">{brandName}</p><p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Restaurant menu</p></div></div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close restaurant menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-stone-200 text-xl text-stone-600">×</button></div>
-          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Hours & Location</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Contact</button></nav>
+          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); setContactExpanded(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Contact</button>{visibleSocialLinks.length ? <><p className="px-2 pb-1 pt-4 text-[10px] font-bold uppercase tracking-wider text-stone-400">Connect</p>{visibleSocialLinks.map((link, index) => <a key={`${link.platform}-${link.url}-${index}`} href={link.url.trim()} target="_blank" rel="noreferrer" className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"><VCardIcon name={socialIconForPlatform(link.platform)} size={16} /><span className="min-w-0 truncate">{link.label.trim() || link.platform.trim() || "Link"}</span></a>)}</> : null}</nav>
           <footer className="mt-auto shrink-0 border-t border-stone-100 pt-3">
             {restaurant.address || restaurant.contactEmail || phone ? <div className="mb-3 space-y-1 text-[10px] leading-4 text-stone-600">{phone ? <a className="block break-words font-semibold" href={callHref}>{phone}</a> : null}{restaurant.contactEmail ? <a className="block break-all" href={emailHref}>{restaurant.contactEmail}</a> : null}{restaurant.address ? <p className="break-words">{restaurant.address}</p> : null}</div> : null}
             <div className="flex flex-col items-center gap-1"><FaidatechLogo className="h-7 w-auto" fallbackClassName="text-xs font-extrabold tracking-tight text-faida-navy" /><p className="text-center text-[9px] leading-4 text-stone-500">Phone support: <a className="font-semibold underline" href={supportPhoneHref}>{supportPhone}</a></p><a href="https://faidatech.pro.et" target="_blank" rel="noreferrer" className="text-[9px] font-semibold text-emerald-800 underline">faidatech.pro.et</a></div>
@@ -295,16 +313,18 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       </div> : null}
 
       {contactOpen ? <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4" role="presentation" onClick={() => setContactOpen(false)}>
-        <section role="dialog" aria-modal="true" aria-labelledby="restaurant-contact-title" onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-[#fbfaf7] p-5 shadow-2xl sm:rounded-[28px]">
-          <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-stone-300 sm:hidden" />
-          <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500">{brandName}</p><h2 id="restaurant-contact-title" className="mt-1 text-xl font-semibold text-stone-900">Contact the restaurant</h2></div><button type="button" onClick={() => setContactOpen(false)} aria-label="Close contact details" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-lg">×</button></div>
-          <div className="mt-4 space-y-2.5">
-            {restaurant.hours ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Hours</span><span className="mt-1 block text-sm text-stone-800">{restaurant.hours}</span></div> : null}
-            {phone ? <a href={callHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Phone</span><span className="mt-1 block text-sm font-semibold text-stone-800">{phone}</span></a> : null}
-            {restaurant.contactEmail ? <a href={emailHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Email</span><span className="mt-1 block break-all text-sm font-semibold text-stone-800">{restaurant.contactEmail}</span></a> : null}
-            {restaurant.address ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Address</span><span className="mt-1 block text-sm text-stone-800">{restaurant.address}</span>{mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-emerald-800 underline">Open directions</a> : null}</div> : null}
-            {restaurant.socialLinks.length ? <div className="rounded-xl border border-stone-200 bg-white p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">Social media</p><div className="mt-2 flex flex-wrap gap-2">{restaurant.socialLinks.map((link, index) => <a key={`${link.platform}-${index}`} href={link.url} target="_blank" rel="noreferrer" className="rounded-full border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700">{link.label || link.platform}</a>)}</div></div> : null}
-            {!phone && !restaurant.contactEmail && !restaurant.address && !restaurant.socialLinks.length ? <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">Contact details have not been added yet.</p> : null}
+        <section role="dialog" aria-modal="true" aria-labelledby="restaurant-contact-title" onClick={(event) => event.stopPropagation()} className={`flex w-full max-w-lg flex-col overflow-hidden bg-[#fbfaf7] shadow-2xl transition-[height,max-height,border-radius] duration-300 ease-out ${contactExpanded ? "h-[100dvh] max-h-[100dvh] rounded-t-none" : "h-[50dvh] max-h-[50dvh] rounded-t-[28px]"} sm:h-auto sm:max-h-[88dvh] sm:rounded-[28px]`}>
+          <div role="button" tabIndex={0} aria-label="Drag up to expand contact details" onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setContactExpanded((expanded) => !expanded); } }} onPointerDown={startContactSheetDrag} onPointerUp={finishContactSheetDrag} onPointerCancel={cancelContactSheetDrag} className="mx-auto mt-2 grid h-6 w-16 shrink-0 cursor-grab touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500 sm:hidden"><span className="h-1 w-12 rounded-full bg-stone-300" /></div>
+          <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2 sm:pt-5"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500">{brandName}</p><h2 id="restaurant-contact-title" className="mt-1 text-xl font-semibold text-stone-900">Contact the restaurant</h2></div><div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => setContactExpanded((expanded) => !expanded)} aria-expanded={contactExpanded} aria-label={contactExpanded ? "Collapse contact details" : "Expand contact details"} title={contactExpanded ? "Collapse" : "Expand"} className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-lg sm:hidden">{contactExpanded ? "↓" : "↑"}</button><button type="button" onClick={() => setContactOpen(false)} aria-label="Close contact details" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-lg">×</button></div></div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
+            <div className="space-y-2.5">
+              {restaurant.hours ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Hours</span><span className="mt-1 block text-sm text-stone-800">{restaurant.hours}</span></div> : null}
+              {phone ? <a href={callHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Phone</span><span className="mt-1 block text-sm font-semibold text-stone-800">{phone}</span></a> : null}
+              {restaurant.contactEmail ? <a href={emailHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Email</span><span className="mt-1 block break-all text-sm font-semibold text-stone-800">{restaurant.contactEmail}</span></a> : null}
+              {restaurant.address ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Address</span><span className="mt-1 block text-sm text-stone-800">{restaurant.address}</span>{mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-emerald-800 underline">Open directions</a> : null}</div> : null}
+              {visibleSocialLinks.length ? <div className="rounded-xl border border-stone-200 bg-white p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">Social media & links</p><div className="mt-2 flex flex-wrap gap-2">{visibleSocialLinks.map((link, index) => <a key={`${link.platform}-${link.url}-${index}`} href={link.url.trim()} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700"><VCardIcon name={socialIconForPlatform(link.platform)} size={15} /><span>{link.label.trim() || link.platform.trim() || "Link"}</span></a>)}</div></div> : null}
+              {!phone && !restaurant.contactEmail && !restaurant.address && !visibleSocialLinks.length && !restaurant.hours ? <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500">Contact details have not been added yet.</p> : null}
+            </div>
           </div>
         </section>
       </div> : null}
