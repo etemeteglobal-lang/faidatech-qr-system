@@ -5,6 +5,7 @@ import type { LocalizedContent, LocalizedTextOverride } from "@/i18n/localized-c
 import { type ProfileFieldType, sectorOptions } from "@/lib/profile/sectors";
 import { normalizeAnnouncements, type ProfileAnnouncement } from "@/lib/qr/announcements";
 import { businessSectorIds, type BusinessSectorId } from "@/lib/qr/businessSectors";
+import { emptyRestaurantSettings, type RestaurantSettings } from "@/components/dashboard/wizard/restaurant";
 
 export type WizardPurpose = "SECTOR_PROFILE" | "LANDING_PAGE" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "LOCAL_PAYMENTS";
 type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
@@ -135,7 +136,8 @@ export type WizardForm = {
   vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuSectorId: BusinessSectorId | "";
-  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; description: string; imageUrl: string; isAvailable: boolean }[];
+  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; isAvailable: boolean; dietaryTags: string[] }[];
+  restaurant: RestaurantSettings;
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
   audioLinks: Record<LocaleCode, string>;
   transcripts: Record<LocaleCode, string>;
@@ -208,7 +210,8 @@ export function emptyWizardForm(): WizardForm {
     vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", workingHours: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
     socialLinks: [],
     menuSectorId: "",
-    menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", description: "", imageUrl: "", isAvailable: true }],
+    menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", isAvailable: true, dietaryTags: [] }],
+    restaurant: emptyRestaurantSettings(),
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
     audioLinks: emptyLocaleStrings(),
     transcripts: emptyLocaleStrings(),
@@ -488,6 +491,17 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
     form.description = stringAt(payload, "description") || form.description;
     const parsedSectorId = stringAt(payload, "sectorId");
     form.menuSectorId = businessSectorIds.find((sectorId) => sectorId === parsedSectorId) ?? "";
+    const qrFrame = stringAt(payload, "qrFrame");
+    const qrDots = stringAt(payload, "qrDots");
+    const qrLogoPlacement = stringAt(payload, "qrLogoPlacement");
+    form.profile = {
+      ...form.profile,
+      qrPageBackground: stringAt(payload, "qrPageBackground") || form.profile.qrPageBackground,
+      qrEyeColor: stringAt(payload, "qrEyeColor") || form.profile.qrEyeColor,
+      qrFrame: (["none", "square", "rounded", "badge", "circle", "brand"].includes(qrFrame) ? qrFrame : form.profile.qrFrame) as WizardForm["profile"]["qrFrame"],
+      qrDots: (["square", "round", "circle", "diamond", "heart", "line"].includes(qrDots) ? qrDots : form.profile.qrDots) as WizardForm["profile"]["qrDots"],
+      qrLogoPlacement: (["none", "center", "above"].includes(qrLogoPlacement) ? qrLogoPlacement : form.profile.qrLogoPlacement) as WizardForm["profile"]["qrLogoPlacement"],
+    };
     const categories = Array.isArray(valueAt(payload, "categories")) ? valueAt(payload, "categories") as unknown[] : [];
     form.menuItems = categories.flatMap((value) => {
       const category = asRecord(value);
@@ -500,13 +514,45 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
           category: stringAt(category, "name") || "Main menu",
           categoryDescription: stringAt(category, "description"),
           priceETB: typeof price === "number" ? String(price) : "",
+          currency: stringAt(item, "currency") || "ETB",
           description: stringAt(item, "description"),
           imageUrl: stringAt(item, "imageUrl"),
           isAvailable: item["isAvailable"] !== false,
+          dietaryTags: Array.isArray(item["dietaryTags"]) ? item["dietaryTags"].filter((tag): tag is string => typeof tag === "string") : [],
         };
       });
     });
     if (!form.menuItems.length) form.menuItems = emptyWizardForm().menuItems;
+    const restaurant = asRecord(valueAt(payload, "restaurantExperience"));
+    const restaurantPayments = Array.isArray(restaurant.paymentMethods) ? restaurant.paymentMethods : [];
+    form.restaurant = {
+      ...form.restaurant,
+      tagline: stringAt(restaurant, "tagline"),
+      heroImageUrl: stringAt(restaurant, "heroImageUrl"),
+      cuisineTags: Array.isArray(restaurant.cuisineTags) ? restaurant.cuisineTags.filter((tag): tag is string => typeof tag === "string") : [],
+      styleTags: Array.isArray(restaurant.styleTags) ? restaurant.styleTags.filter((tag): tag is string => typeof tag === "string") : [],
+      serviceMode: (["SIGNATURE", "BISTRO", "COUNTER"].includes(stringAt(restaurant, "serviceMode")) ? stringAt(restaurant, "serviceMode") : form.restaurant.serviceMode) as RestaurantSettings["serviceMode"],
+      hours: stringAt(restaurant, "hours") || form.restaurant.hours,
+      isOpen: restaurant.isOpen !== false,
+      dressCodeNote: stringAt(restaurant, "dressCodeNote"),
+      tableCount: typeof restaurant.tableCount === "number" ? String(restaurant.tableCount) : "",
+      address: stringAt(restaurant, "address"),
+      categoryOrder: Array.isArray(restaurant.categoryOrder) ? restaurant.categoryOrder.filter((name): name is string => typeof name === "string") : form.restaurant.categoryOrder,
+      reservationsEnabled: asRecord(restaurant.reservations).enabled === true,
+      reservationUrl: stringAt(asRecord(restaurant.reservations), "url"),
+      conciergePhone: stringAt(asRecord(restaurant.reservations), "phone"),
+      reservationNote: stringAt(asRecord(restaurant.reservations), "note"),
+      tableOrderingEnabled: asRecord(restaurant.tableOrdering).enabled === true,
+      tableNumberFrom: typeof asRecord(restaurant.tableOrdering).from === "number" ? String(asRecord(restaurant.tableOrdering).from) : "1",
+      tableNumberTo: typeof asRecord(restaurant.tableOrdering).to === "number" ? String(asRecord(restaurant.tableOrdering).to) : "24",
+      paymentRegion: (["GLOBAL", "ETHIOPIA", "CUSTOM"].includes(stringAt(restaurant, "paymentRegion")) ? stringAt(restaurant, "paymentRegion") : form.restaurant.paymentRegion) as RestaurantSettings["paymentRegion"],
+      paymentMethods: restaurantPayments.length ? restaurantPayments.map((value) => { const method = asRecord(value); return { id: stringAt(method, "id"), name: stringAt(method, "name"), enabled: method.enabled === true, link: stringAt(method, "link"), note: stringAt(method, "note") }; }) : form.restaurant.paymentMethods,
+      telegramNotifications: asRecord(restaurant.notifications).telegram === true,
+      dashboardSoundNotifications: asRecord(restaurant.notifications).dashboardSound !== false,
+      smsNotifications: asRecord(restaurant.notifications).sms === true,
+      centerLogo: restaurant.centerLogo !== false,
+      badgeTemplate: stringAt(restaurant, "badgeTemplate") || "DINING",
+    };
     const checkout = asRecord(valueAt(payload, "telebirrCheckout"));
     form.telebirr = {
       merchantName: stringAt(checkout, "merchantName"),
@@ -658,7 +704,21 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     const items = form.menuItems.filter((item) => item.name.trim());
     if (!items.length) return { key: "validation.menuItemRequired" };
     if (items.some((item) => !item.category.trim() || !item.priceETB.trim() || !Number.isFinite(Number(item.priceETB)) || Number(item.priceETB) < 0)) return { key: "validation.menuCategoryPrice" };
-    if (items.some((item) => item.imageUrl.trim() && !/^https?:\/\//i.test(item.imageUrl.trim()))) return { key: "validation.menuImageUrl" };
+    const restaurantMode = form.menuSectorId === "restaurant-dining";
+    if (items.some((item) => item.imageUrl.trim() && (restaurantMode ? !isSafeLogoUrl(item.imageUrl.trim()) : !/^https?:\/\//i.test(item.imageUrl.trim())))) return { key: "validation.menuImageUrl" };
+    if (restaurantMode) {
+      if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return { key: "validation.menuImageUrl" };
+      if (form.restaurant.reservationUrl.trim() && !/^https?:\/\//i.test(form.restaurant.reservationUrl.trim())) return { key: "validation.menuImageUrl" };
+      if (form.restaurant.paymentMethods.some((method) => method.link.trim() && !/^https?:\/\//i.test(method.link.trim()))) return { key: "validation.menuImageUrl" };
+      if (items.some((item) => !/^[A-Za-z]{3}$/.test(item.currency.trim()))) return { key: "validation.menuCategoryPrice" };
+      if (form.restaurant.tableCount.trim() && (!Number.isInteger(Number(form.restaurant.tableCount)) || Number(form.restaurant.tableCount) < 0 || Number(form.restaurant.tableCount) > 10000)) return { key: "validation.menuCategoryPrice" };
+      if (form.restaurant.tableOrderingEnabled) {
+        const from = Number(form.restaurant.tableNumberFrom);
+        const to = Number(form.restaurant.tableNumberTo);
+        if (!form.restaurant.tableNumberFrom.trim() || !form.restaurant.tableNumberTo.trim() || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from || to > 10000) return { key: "validation.menuCategoryPrice" };
+      }
+      if (!/^#[\da-f]{6}$/i.test(form.profile.qrPageBackground)) return { key: "validation.qrContrast" };
+    }
     if (form.telebirr.checkoutUrl.trim() && !/^https?:\/\//i.test(form.telebirr.checkoutUrl.trim())) return { key: "validation.checkoutUrl" };
   }
   if (form.purpose === "TOURISM_AUDIO") {
@@ -735,8 +795,26 @@ function describeInvalidField(form: WizardForm, key: MessageKey): string {
   if (key === "validation.buttonUrl") return "Landing page > Button URL";
   if (key === "validation.contactNames") return "Contact details > First name and Last name";
   if (key === "validation.menuItemRequired") return "Menu > Add at least one named item";
-  if (key === "validation.menuCategoryPrice") return `Menu > Item ${form.menuItems.findIndex((item) => !item.category.trim() || !item.priceETB.trim() || !Number.isFinite(Number(item.priceETB)) || Number(item.priceETB) < 0) + 1} > Category or price`;
-  if (key === "validation.menuImageUrl") return `Menu > Item ${form.menuItems.findIndex((item) => badUrl(item.imageUrl)) + 1} > Image URL`;
+  if (key === "validation.menuCategoryPrice") {
+    if (form.menuSectorId === "restaurant-dining") {
+      if (form.restaurant.tableCount.trim() && (!Number.isInteger(Number(form.restaurant.tableCount)) || Number(form.restaurant.tableCount) < 0 || Number(form.restaurant.tableCount) > 10000)) return "Identity & dining mode > Table count (whole number, 0–10,000)";
+      if (form.restaurant.tableOrderingEnabled && (!form.restaurant.tableNumberFrom.trim() || !form.restaurant.tableNumberTo.trim() || !Number.isInteger(Number(form.restaurant.tableNumberFrom)) || !Number.isInteger(Number(form.restaurant.tableNumberTo)) || Number(form.restaurant.tableNumberTo) < Number(form.restaurant.tableNumberFrom) || Number(form.restaurant.tableNumberTo) > 10000)) return "Reservations & payments > Table number range (whole numbers, end must be at least start)";
+      const badCurrency = form.menuItems.findIndex((item) => item.name.trim() && !/^[A-Za-z]{3}$/.test(item.currency.trim()));
+      if (badCurrency >= 0) return `Menu & dishes > Dish ${badCurrency + 1} > 3-letter currency code`;
+    }
+    return `Menu > Item ${form.menuItems.findIndex((item) => !item.category.trim() || !item.priceETB.trim() || !Number.isFinite(Number(item.priceETB)) || Number(item.priceETB) < 0) + 1} > Category or price`;
+  }
+  if (key === "validation.menuImageUrl") {
+    if (form.menuSectorId === "restaurant-dining") {
+      if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return "Identity & dining mode > Hero cover URL";
+      if (form.restaurant.reservationUrl.trim() && badUrl(form.restaurant.reservationUrl)) return "Reservations & payments > Reservation URL";
+      const methodIndex = form.restaurant.paymentMethods.findIndex((method) => method.link.trim() && badUrl(method.link));
+      if (methodIndex >= 0) return `Reservations & payments > Payment method ${methodIndex + 1} URL`;
+      const itemIndex = form.menuItems.findIndex((item) => item.name.trim() && item.imageUrl.trim() && !isSafeLogoUrl(item.imageUrl.trim()));
+      return `Menu & dishes > Dish ${itemIndex + 1} > Image URL or upload`;
+    }
+    return `Menu > Item ${form.menuItems.findIndex((item) => badUrl(item.imageUrl)) + 1} > Image URL`;
+  }
   if (key === "validation.checkoutUrl") return "Menu > Telebirr checkout URL";
   if (key === "validation.audioRequired") return "Tourism audio > Add at least one audio URL";
   if (key === "validation.coordinates") return "Tourism audio > Latitude and Longitude";
@@ -890,7 +968,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
   }
 
   if (form.purpose === "MENU") {
-    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; imageUrl?: string; isAvailable: boolean }[] }>();
+    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; isAvailable: boolean; dietaryTags: string[] }[] }>();
     for (const item of form.menuItems.filter((row) => row.name.trim())) {
       const categoryName = item.category.trim() || "Main menu";
       const category = grouped.get(categoryName) ?? { name: categoryName, description: optional(item.categoryDescription), items: [] };
@@ -899,11 +977,17 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
         name: item.name.trim(),
         description: optional(item.description),
         priceETB: Number(item.priceETB),
+        currency: item.currency.trim().toUpperCase() || "ETB",
         imageUrl: optionalWebUrl(item.imageUrl),
         isAvailable: item.isAvailable,
+        dietaryTags: item.dietaryTags.map((tag) => tag.trim()).filter(Boolean),
       });
       grouped.set(categoryName, category);
     }
+    const categoryNames = form.menuSectorId === "restaurant-dining"
+      ? [...form.restaurant.categoryOrder.filter((name, index, rows) => grouped.has(name) && rows.indexOf(name) === index), ...[...grouped.keys()].filter((name) => !form.restaurant.categoryOrder.includes(name))]
+      : [...grouped.keys()];
+    const categories = categoryNames.map((name) => grouped.get(name)).filter((category): category is NonNullable<typeof category> => Boolean(category));
     const metadata = pairsToRecord(form.telebirr.metadata);
     const checkout = form.telebirr.checkoutUrl.trim() || form.telebirr.merchantCode.trim() || form.telebirr.merchantName.trim() || metadata
       ? {
@@ -913,7 +997,50 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
           metadata,
         }
       : undefined;
-    return withBranding({ displayName: form.title.trim(), description: optional(form.description), sectorId: form.menuSectorId || undefined, categories: [...grouped.values()], telebirrCheckout: checkout });
+    const restaurant = form.menuSectorId === "restaurant-dining" ? {
+      tagline: optional(form.restaurant.tagline),
+      heroImageUrl: optionalWebUrl(form.restaurant.heroImageUrl),
+      cuisineTags: form.restaurant.cuisineTags.map((tag) => tag.trim()).filter(Boolean),
+      styleTags: form.restaurant.styleTags.map((tag) => tag.trim()).filter(Boolean),
+      serviceMode: form.restaurant.serviceMode,
+      hours: optional(form.restaurant.hours),
+      isOpen: form.restaurant.isOpen,
+      dressCodeNote: optional(form.restaurant.dressCodeNote),
+      tableCount: form.restaurant.tableCount.trim() ? Number(form.restaurant.tableCount) : undefined,
+      address: optional(form.restaurant.address),
+      categoryOrder: categoryNames,
+      reservations: {
+        enabled: form.restaurant.reservationsEnabled,
+        url: optionalWebUrl(form.restaurant.reservationUrl),
+        phone: optional(form.restaurant.conciergePhone),
+        note: optional(form.restaurant.reservationNote),
+      },
+      tableOrdering: {
+        enabled: form.restaurant.tableOrderingEnabled,
+        from: form.restaurant.tableNumberFrom.trim() ? Number(form.restaurant.tableNumberFrom) : undefined,
+        to: form.restaurant.tableNumberTo.trim() ? Number(form.restaurant.tableNumberTo) : undefined,
+      },
+      paymentRegion: form.restaurant.paymentRegion,
+      paymentMethods: form.restaurant.paymentMethods.map((method) => ({ id: method.id.trim(), name: method.name.trim(), enabled: method.enabled, link: optionalWebUrl(method.link), note: optional(method.note) })).filter((method) => method.id && method.name),
+      notifications: { telegram: form.restaurant.telegramNotifications, dashboardSound: form.restaurant.dashboardSoundNotifications, sms: form.restaurant.smsNotifications },
+      centerLogo: form.restaurant.centerLogo,
+      badgeTemplate: form.restaurant.badgeTemplate,
+    } : undefined;
+    return withBranding({
+      displayName: form.title.trim(),
+      description: optional(form.description),
+      sectorId: form.menuSectorId || undefined,
+      categories,
+      telebirrCheckout: checkout,
+      restaurantExperience: restaurant,
+      ...(restaurant ? {
+        qrPageBackground: form.profile.qrPageBackground,
+        qrEyeColor: form.profile.qrEyeColor,
+        qrFrame: form.profile.qrFrame,
+        qrDots: form.profile.qrDots,
+        qrLogoPlacement: form.restaurant.centerLogo ? "center" : "none",
+      } : {}),
+    });
   }
 
   if (form.purpose === "TOURISM_AUDIO") {

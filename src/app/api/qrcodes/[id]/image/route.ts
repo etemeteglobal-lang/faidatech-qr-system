@@ -36,8 +36,9 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const profileStyle = qrCode.destinationType === "SECTOR_PROFILE";
     const quickLinkStyle = qrCode.destinationType === "URL" && rawPayload.quickLink === true;
     const vCardStyle = qrCode.destinationType === "VCARD";
-    const useStoredStyle = profileStyle || quickLinkStyle || vCardStyle;
-    const qrForeground = vCardStyle && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(qrCode.payload)?.qrForeground;
+    const restaurantStyle = qrCode.destinationType === "MENU" && typeof rawPayload.restaurantExperience === "object" && rawPayload.restaurantExperience !== null;
+    const useStoredStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle;
+    const qrForeground = (vCardStyle || restaurantStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(qrCode.payload)?.qrForeground;
     const profileLogoUrl = useStoredStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
     const profileLogoPlacement = useStoredStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
     const profileQrDots = useStoredStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;

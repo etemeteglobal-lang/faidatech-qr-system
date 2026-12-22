@@ -349,8 +349,10 @@ const menuItemSchema = z
     name: z.string().trim().min(1).max(120),
     description: optionalText(600),
     priceETB: z.number().finite().min(0),
-    imageUrl: webUrl.optional(),
+    currency: z.string().trim().min(3).max(3).optional(),
+    imageUrl: z.union([webUrl, tenantImageUrl]).optional(),
     isAvailable: z.boolean().default(true),
+    dietaryTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   })
   .strict();
 
@@ -361,6 +363,37 @@ const menuCategorySchema = z
     items: z.array(menuItemSchema).min(1).max(250),
   })
   .strict();
+
+const restaurantPaymentMethodSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(100),
+  enabled: z.boolean(),
+  link: webUrl.optional(),
+  note: optionalText(300),
+}).strict();
+
+const restaurantExperienceSchema = z.object({
+  tagline: optionalText(180),
+  heroImageUrl: z.union([webUrl, tenantImageUrl]).optional(),
+  cuisineTags: z.array(z.string().trim().min(1).max(40)).max(20),
+  styleTags: z.array(z.string().trim().min(1).max(40)).max(20),
+  serviceMode: z.enum(["SIGNATURE", "BISTRO", "COUNTER"]),
+  hours: optionalText(500),
+  isOpen: z.boolean(),
+  dressCodeNote: optionalText(300),
+  tableCount: z.number().int().min(0).max(10000).optional(),
+  address: optionalText(500),
+  categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
+  reservations: z.object({ enabled: z.boolean(), url: webUrl.optional(), phone: optionalText(80), note: optionalText(500) }).strict(),
+  tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict().superRefine((range, context) => {
+    if (range.from !== undefined && range.to !== undefined && range.to < range.from) context.addIssue({ code: "custom", path: ["to"], message: "Table range end must be greater than or equal to its start." });
+  }),
+  paymentRegion: z.enum(["GLOBAL", "ETHIOPIA", "CUSTOM"]),
+  paymentMethods: z.array(restaurantPaymentMethodSchema).max(40),
+  notifications: z.object({ telegram: z.boolean(), dashboardSound: z.boolean(), sms: z.boolean() }).strict(),
+  centerLogo: z.boolean(),
+  badgeTemplate: z.string().trim().min(1).max(60),
+}).strict();
 
 const telebirrCheckoutSchema = z
   .object({
@@ -378,6 +411,12 @@ export const menuPayloadSchema = z
     sectorId: z.enum(businessSectorIds).optional(),
     categories: z.array(menuCategorySchema).min(1).max(100),
     telebirrCheckout: telebirrCheckoutSchema.optional(),
+    restaurantExperience: restaurantExperienceSchema.optional(),
+    qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
+    qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),
+    qrDots: z.enum(["square", "round", "circle", "diamond", "heart", "line"]).optional(),
+    qrLogoPlacement: z.enum(["none", "center", "above"]).optional(),
     localizedContent: localizedContentSchema,
     branding: brandIdentitySchema.optional(),
   })

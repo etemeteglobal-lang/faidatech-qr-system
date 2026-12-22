@@ -7,14 +7,16 @@ import { localeMetadata } from "@/i18n/registry";
 import { localizedField, localizedOverride, localizedText } from "@/i18n/localized-content";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
+import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLivePreview";
+import { emptyRestaurantSettings } from "@/components/dashboard/wizard/restaurant";
 
 type MenuPayload = z.infer<typeof menuPayloadSchema>;
 
-function formatPrice(value: number, locale: string): string {
+function formatPrice(value: number, locale: string, currency = "ETB"): string {
   try {
-    return new Intl.NumberFormat(locale, { style: "currency", currency: "ETB", maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
   } catch {
-    return `ETB ${value.toFixed(2)}`;
+    return `${currency} ${value.toFixed(2)}`;
   }
 }
 
@@ -29,6 +31,41 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const displayName = localizedText(copy.title, localizedText(copy.displayName, payload.displayName));
   const description = localizedText(copy.description, payload.description ?? "");
   const numberLocale = localeMetadata[locale].formattingLocale;
+  const dining = payload.restaurantExperience;
+  if (dining) {
+    const reservations = dining.reservations;
+    const tableOrdering = dining.tableOrdering;
+    const restaurant = {
+      ...emptyRestaurantSettings(),
+      tagline: dining.tagline ?? "",
+      heroImageUrl: dining.heroImageUrl ?? "",
+      cuisineTags: dining.cuisineTags,
+      styleTags: dining.styleTags,
+      serviceMode: dining.serviceMode,
+      hours: dining.hours ?? "",
+      isOpen: dining.isOpen,
+      dressCodeNote: dining.dressCodeNote ?? "",
+      tableCount: dining.tableCount === undefined ? "" : String(dining.tableCount),
+      address: dining.address ?? "",
+      categoryOrder: dining.categoryOrder,
+      reservationsEnabled: reservations.enabled,
+      reservationUrl: reservations.url ?? "",
+      conciergePhone: reservations.phone ?? "",
+      reservationNote: reservations.note ?? "",
+      tableOrderingEnabled: tableOrdering.enabled,
+      tableNumberFrom: tableOrdering.from === undefined ? "1" : String(tableOrdering.from),
+      tableNumberTo: tableOrdering.to === undefined ? "24" : String(tableOrdering.to),
+      paymentRegion: dining.paymentRegion,
+      paymentMethods: dining.paymentMethods.map((method) => ({ ...method, link: method.link ?? "", note: method.note ?? "" })),
+      telegramNotifications: dining.notifications.telegram,
+      dashboardSoundNotifications: dining.notifications.dashboardSound,
+      smsNotifications: dining.notifications.sms,
+      centerLogo: dining.centerLogo,
+      badgeTemplate: dining.badgeTemplate,
+    };
+    const items = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
+    return <RestaurantLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} restaurant={restaurant} items={items} />;
+  }
 
   return (
     <div className="space-y-5">
@@ -65,7 +102,7 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
                   {itemDescription ? <p className="mt-1.5 text-sm leading-6 text-faida-slate">{itemDescription}</p> : null}
                   {!item.isAvailable ? <span className="mt-3 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">{t("common.unavailable")}</span> : null}
                 </div>
-                <span className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold tabular-nums" style={{ color: accent }}>{formatPrice(item.priceETB, numberLocale)}</span>
+                <span className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold tabular-nums" style={{ color: accent }}>{formatPrice(item.priceETB, numberLocale, item.currency ?? "ETB")}</span>
               </div>
             </article>;
           })}

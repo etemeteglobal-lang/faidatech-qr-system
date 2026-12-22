@@ -155,13 +155,14 @@ export async function POST(request: NextRequest): Promise<Response> {
       const profileStyle = input.destinationType === "SECTOR_PROFILE";
       const quickLinkStyle = input.destinationType === "URL" && rawPayload.quickLink === true;
       const vCardStyle = input.destinationType === "VCARD";
-      const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle;
+      const restaurantStyle = input.destinationType === "MENU" && typeof rawPayload.restaurantExperience === "object" && rawPayload.restaurantExperience !== null;
+      const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle;
       const profileLogoUrl = usesCustomQrStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
       const profileLogoPlacement = usesCustomQrStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
       const profileQrDots = usesCustomQrStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
       const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
       const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
-      const qrForeground = vCardStyle && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(payload)?.qrForeground;
+      const qrForeground = (vCardStyle || restaurantStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(payload)?.qrForeground;
       const qrImageDataUrl = await generateQrImageDataUrl(shortCode, qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle);
 
       try {
