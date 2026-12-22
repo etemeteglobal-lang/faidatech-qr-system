@@ -537,6 +537,9 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       dressCodeNote: stringAt(restaurant, "dressCodeNote"),
       tableCount: typeof restaurant.tableCount === "number" ? String(restaurant.tableCount) : "",
       address: stringAt(restaurant, "address"),
+      contactPhone: stringAt(asRecord(restaurant.contact), "phone") || stringAt(asRecord(restaurant.reservations), "phone"),
+      contactEmail: stringAt(asRecord(restaurant.contact), "email"),
+      socialLinks: Array.isArray(asRecord(restaurant.contact).socialLinks) ? (asRecord(restaurant.contact).socialLinks as unknown[]).flatMap((value) => { const link = asRecord(value); const platform = stringAt(link, "platform"); const label = stringAt(link, "label"); const url = stringAt(link, "url"); return platform && label && url ? [{ platform, label, url }] : []; }) : [],
       categoryOrder: Array.isArray(restaurant.categoryOrder) ? restaurant.categoryOrder.filter((name): name is string => typeof name === "string") : form.restaurant.categoryOrder,
       reservationsEnabled: asRecord(restaurant.reservations).enabled === true,
       reservationUrl: stringAt(asRecord(restaurant.reservations), "url"),
@@ -707,6 +710,8 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     const restaurantMode = form.menuSectorId === "restaurant-dining";
     if (items.some((item) => item.imageUrl.trim() && (restaurantMode ? !isSafeLogoUrl(item.imageUrl.trim()) : !/^https?:\/\//i.test(item.imageUrl.trim())))) return { key: "validation.menuImageUrl" };
     if (restaurantMode) {
+      if (form.restaurant.contactEmail.trim() && !/^\S+@\S+\.\S+$/.test(form.restaurant.contactEmail.trim())) return { key: "validation.email" };
+      if (form.restaurant.socialLinks.some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
       if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.reservationUrl.trim() && !/^https?:\/\//i.test(form.restaurant.reservationUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.paymentMethods.some((method) => method.link.trim() && !/^https?:\/\//i.test(method.link.trim()))) return { key: "validation.menuImageUrl" };
@@ -1008,6 +1013,11 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       dressCodeNote: optional(form.restaurant.dressCodeNote),
       tableCount: form.restaurant.tableCount.trim() ? Number(form.restaurant.tableCount) : undefined,
       address: optional(form.restaurant.address),
+      contact: {
+        phone: optional(form.restaurant.contactPhone),
+        email: optional(form.restaurant.contactEmail),
+        socialLinks: form.restaurant.socialLinks.filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Social", label: link.label.trim(), url: link.url.trim() })),
+      },
       categoryOrder: categoryNames,
       reservations: {
         enabled: form.restaurant.reservationsEnabled,

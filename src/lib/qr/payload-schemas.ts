@@ -383,6 +383,11 @@ const restaurantExperienceSchema = z.object({
   dressCodeNote: optionalText(300),
   tableCount: z.number().int().min(0).max(10000).optional(),
   address: optionalText(500),
+  contact: z.object({
+    phone: optionalText(80),
+    email: z.string().trim().email().max(254).optional(),
+    socialLinks: z.array(socialLinkSchema).max(20),
+  }).strict().optional(),
   categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
   reservations: z.object({ enabled: z.boolean(), url: webUrl.optional(), phone: optionalText(80), note: optionalText(500) }).strict(),
   tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict().superRefine((range, context) => {

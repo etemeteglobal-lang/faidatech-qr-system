@@ -20,6 +20,9 @@ export type RestaurantSettings = {
   dressCodeNote: string;
   tableCount: string;
   address: string;
+  contactPhone: string;
+  contactEmail: string;
+  socialLinks: { platform: string; label: string; url: string }[];
   categoryOrder: string[];
   reservationsEnabled: boolean;
   reservationUrl: string;
@@ -72,6 +75,9 @@ export function emptyRestaurantSettings(): RestaurantSettings {
     dressCodeNote: "",
     tableCount: "",
     address: "",
+    contactPhone: "",
+    contactEmail: "",
+    socialLinks: [],
     categoryOrder: [...restaurantCategorySuggestions],
     reservationsEnabled: true,
     reservationUrl: "",
