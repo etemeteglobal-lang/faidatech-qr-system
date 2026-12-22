@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import LanguageSelector from "@/i18n/LanguageSelector";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { localeMetadata } from "@/i18n/registry";
@@ -41,6 +42,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [contactOpen, setContactOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const categorySwipeStart = useRef<{ x: number; y: number } | null>(null);
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
@@ -51,6 +53,8 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
   const phone = restaurant.contactPhone.trim() || restaurant.conciergePhone.trim();
   const callHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "";
+  const supportPhone = process.env.NEXT_PUBLIC_FAIDATECH_PHONE?.trim() || "+251975498916";
+  const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
   const emailHref = restaurant.contactEmail.trim() ? `mailto:${restaurant.contactEmail.trim()}` : "";
   const mapHref = restaurant.address.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}` : "";
   const currencyPrice = (item: DiningItem) => {
@@ -120,9 +124,21 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     setDrawerOpen(false);
     requestAnimationFrame(() => document.getElementById("dining-menu")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  const startCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    categorySwipeStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const finishCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = categorySwipeStart.current;
+    categorySwipeStart.current = null;
+    if (!start || Math.abs(event.clientX - start.x) < 48 || Math.abs(event.clientX - start.x) < Math.abs(event.clientY - start.y) * 1.25) return;
+    const currentIndex = Math.max(0, categories.indexOf(active));
+    const nextIndex = Math.max(0, Math.min(categories.length - 1, currentIndex + (event.clientX < start.x ? 1 : -1)));
+    if (nextIndex !== currentIndex) setActiveCategory(categories[nextIndex]);
+  };
 
   const frameClass = preview
-    ? "mx-auto flex aspect-[9/19] max-h-[calc(100dvh-10rem)] w-full max-w-[360px] min-w-0 flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl"
+    ? "mx-auto flex h-[min(75dvh,760px)] w-auto max-w-full aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full"
     : "restaurant-public-view relative mx-auto min-h-screen w-full max-w-5xl overflow-visible bg-[#fbfaf7] text-stone-900";
 
   return <>
@@ -140,6 +156,12 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       .public-visitor-theme[data-public-theme="dark"] .restaurant-public-view [class~="text-stone-600"],
       .public-visitor-theme[data-public-theme="dark"] .restaurant-public-view [class~="text-stone-500"] { color: #c9c9c4 !important; }
       .public-visitor-theme[data-public-theme="dark"] .restaurant-public-view [class*="border-stone-"] { border-color: #454740 !important; }
+      .restaurant-preview-scroll { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+      .restaurant-preview-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    `}</style> : null}
+    {preview ? <style jsx global>{`
+      .restaurant-preview-scroll { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+      .restaurant-preview-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
     `}</style> : null}
     <div className={frameClass}>
       {!preview ? <div ref={settingsRef} className="fixed left-3 right-3 top-3 z-[70] flex items-start gap-2">
@@ -149,13 +171,13 @@ export default function RestaurantLivePreview({ title, description, brandName, l
         <div aria-hidden={!settingsOpen} inert={!settingsOpen} className={`min-w-0 flex-1 overflow-hidden transition-[max-width,opacity,transform] duration-300 ease-out ${settingsOpen ? "max-w-[calc(100vw-4.5rem)] translate-x-0 opacity-100" : "max-w-0 -translate-x-2 opacity-0 pointer-events-none"}`}>
           <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-stone-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur">
             <LanguageSelector compact autoTranslate />
-            <button type="button" onClick={toggleTheme} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-700" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
+            <button type="button" onClick={toggleTheme} className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-base font-bold shadow-sm ${theme === "dark" ? "border-slate-500 bg-slate-800 text-amber-300" : "border-stone-300 bg-stone-100 text-slate-800"}`} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
             <button type="button" onClick={() => { setSettingsOpen(false); setDrawerOpen(true); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-stone-200 text-lg text-stone-700" aria-label="Open restaurant menu" title="Restaurant menu"><span aria-hidden="true">☰</span></button>
           </div>
         </div>
       </div> : <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div>}
 
-      <div className={preview ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" : ""}>
+      <div className={preview ? "restaurant-preview-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""}>
         <section aria-label="Restaurant hero cover" className="relative z-0 h-40 w-full overflow-visible sm:h-56">
           <div className="absolute inset-0 overflow-hidden rounded-b-2xl bg-stone-200">
             {restaurant.heroImageUrl ? <img src={restaurant.heroImageUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-stone-200 via-stone-100 to-emerald-50" />}
@@ -163,8 +185,8 @@ export default function RestaurantLivePreview({ title, description, brandName, l
         </section>
 
         <main className="mx-auto w-full max-w-3xl px-4 pb-6 sm:px-6">
-          <div className="relative z-10 -mt-9 flex justify-center">
-            {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[4.5rem] w-[4.5rem] rounded-2xl border-4 border-[#fbfaf7] bg-white object-contain p-2 shadow-md" /> : <span className="grid h-[4.5rem] w-[4.5rem] place-items-center rounded-2xl border-4 border-[#fbfaf7] bg-stone-800 text-2xl font-bold text-white shadow-md">{brandName.slice(0, 1) || "R"}</span>}
+          <div className="relative z-10 -mt-11 flex justify-center">
+            {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[5.5rem] w-[5.5rem] rounded-2xl border-2 border-[#fbfaf7] bg-white object-contain p-1 shadow-md" /> : <span className="grid h-[5.5rem] w-[5.5rem] place-items-center rounded-2xl border-2 border-[#fbfaf7] bg-stone-800 text-3xl font-bold text-white shadow-md">{brandName.slice(0, 1) || "R"}</span>}
           </div>
           <div className="pt-3 text-center">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">{restaurant.cuisineTags.slice(0, 3).join(" · ") || brandName}</p>
@@ -188,7 +210,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => setActiveCategory(category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition ${active === category ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-600"}`}>{category}</button>)}
               {!categories.length ? <span className="text-xs text-stone-400">Add dishes to see menu categories</span> : null}
             </div>
-            <div className={`mt-2 grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`} role="tabpanel">
+            <div className={`mt-2 grid grid-cols-1 gap-2.5 [touch-action:pan-y] ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`} role="tabpanel" onPointerDown={startCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={() => { categorySwipeStart.current = null; }}>
               {visibleItems.map((item, index) => <article key={`${item.name}-${index}`} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
                 {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-52 w-full object-cover sm:h-44" /> : null}
                 <div className="flex items-start justify-between gap-3 p-3.5">
@@ -203,13 +225,6 @@ export default function RestaurantLivePreview({ title, description, brandName, l
             </div>
           </section>
 
-          <section id="restaurant-hours-location" className="mt-7 scroll-mt-4 rounded-2xl border border-stone-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-stone-900">Hours & location</h2>
-            {restaurant.hours ? <p className="mt-2 text-xs leading-5 text-stone-600">{restaurant.hours}</p> : null}
-            {restaurant.address ? <p className="mt-1 break-words text-xs leading-5 text-stone-600">{restaurant.address}</p> : null}
-            {restaurant.dressCodeNote ? <p className="mt-1 text-xs leading-5 text-stone-500">{restaurant.dressCodeNote}</p> : null}
-            {mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="mt-3 inline-flex rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-700">Get directions</a> : null}
-          </section>
         </main>
       </div>
 
@@ -219,10 +234,13 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       {preview ? <div className="flex h-6 shrink-0 items-center justify-center bg-slate-900"><span className="h-1 w-14 rounded-full bg-slate-500" /></div> : null}
 
       {drawerOpen ? <div className="fixed inset-0 z-[90] bg-slate-950/40" role="presentation" onClick={() => setDrawerOpen(false)}>
-        <aside role="dialog" aria-modal="true" aria-label={`${brandName} restaurant menu`} onClick={(event) => event.stopPropagation()} className="flex h-dvh w-[min(88vw,360px)] flex-col overflow-y-auto bg-white p-5 shadow-2xl">
-          <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{logoUrl ? <img src={logoUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1" /> : null}<div className="min-w-0"><p className="break-words text-sm font-semibold text-stone-900">{brandName}</p><p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Restaurant menu</p></div></div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close restaurant menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-stone-200 text-xl text-stone-600">×</button></div>
-          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); document.getElementById("restaurant-hours-location")?.scrollIntoView({ behavior: "smooth" }); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Hours & Location</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Contact</button></nav>
-          <div className="mt-auto flex justify-center border-t border-stone-100 pt-4"><FaidatechLogo className="h-6 w-auto" fallbackClassName="text-xs font-extrabold tracking-tight text-faida-navy" /></div>
+        <aside role="dialog" aria-modal="true" aria-label={`${brandName} restaurant menu`} onClick={(event) => event.stopPropagation()} className="flex h-dvh w-[min(55vw,360px)] min-w-[180px] max-w-[55vw] flex-col overflow-y-auto bg-white p-3 shadow-2xl sm:w-[min(55vw,380px)] sm:max-w-[380px] sm:p-5">
+          <div className="flex items-start justify-between gap-2"><div className="flex min-w-0 items-center gap-2">{logoUrl ? <img src={logoUrl} alt="" className="h-16 w-16 shrink-0 rounded-2xl border border-stone-200 bg-white object-contain p-1" /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-stone-800 text-2xl font-bold text-white">{brandName.slice(0, 1) || "R"}</span>}<div className="min-w-0"><p className="break-words text-sm font-semibold text-stone-900">{brandName}</p><p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Restaurant menu</p></div></div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close restaurant menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-stone-200 text-xl text-stone-600">×</button></div>
+          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Hours & Location</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Contact</button></nav>
+          <footer className="mt-auto shrink-0 border-t border-stone-100 pt-3">
+            {restaurant.address || restaurant.contactEmail || phone ? <div className="mb-3 space-y-1 text-[10px] leading-4 text-stone-600">{phone ? <a className="block break-words font-semibold" href={callHref}>{phone}</a> : null}{restaurant.contactEmail ? <a className="block break-all" href={emailHref}>{restaurant.contactEmail}</a> : null}{restaurant.address ? <p className="break-words">{restaurant.address}</p> : null}</div> : null}
+            <div className="flex flex-col items-center gap-1"><FaidatechLogo className="h-7 w-auto" fallbackClassName="text-xs font-extrabold tracking-tight text-faida-navy" /><p className="text-center text-[9px] leading-4 text-stone-500">Phone support: <a className="font-semibold underline" href={supportPhoneHref}>{supportPhone}</a></p><a href="https://faidatech.pro.et" target="_blank" rel="noreferrer" className="text-[9px] font-semibold text-emerald-800 underline">faidatech.pro.et</a></div>
+          </footer>
         </aside>
       </div> : null}
 
@@ -231,6 +249,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
           <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-stone-300 sm:hidden" />
           <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500">{brandName}</p><h2 id="restaurant-contact-title" className="mt-1 text-xl font-semibold text-stone-900">Contact the restaurant</h2></div><button type="button" onClick={() => setContactOpen(false)} aria-label="Close contact details" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-lg">×</button></div>
           <div className="mt-4 space-y-2.5">
+            {restaurant.hours ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Hours</span><span className="mt-1 block text-sm text-stone-800">{restaurant.hours}</span></div> : null}
             {phone ? <a href={callHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Phone</span><span className="mt-1 block text-sm font-semibold text-stone-800">{phone}</span></a> : null}
             {restaurant.contactEmail ? <a href={emailHref} className="block rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Email</span><span className="mt-1 block break-all text-sm font-semibold text-stone-800">{restaurant.contactEmail}</span></a> : null}
             {restaurant.address ? <div className="rounded-xl border border-stone-200 bg-white p-3"><span className="block text-[9px] font-bold uppercase tracking-wide text-stone-400">Address</span><span className="mt-1 block text-sm text-stone-800">{restaurant.address}</span>{mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-bold text-emerald-800 underline">Open directions</a> : null}</div> : null}
