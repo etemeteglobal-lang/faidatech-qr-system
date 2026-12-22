@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import LanguageSelector from "@/i18n/LanguageSelector";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { localeMetadata } from "@/i18n/registry";
 import type { RestaurantSettings } from "@/components/dashboard/wizard/restaurant";
+import FaidatechLogo from "@/components/brand/FaidatechLogo";
 
 type DiningItem = {
   name: string;
@@ -39,6 +40,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
@@ -80,6 +82,20 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     const shell = document.querySelector<HTMLElement>(".public-visitor-theme");
     if (shell) shell.dataset.publicTheme = theme;
   }, [preview, theme]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !settingsRef.current?.contains(event.target)) setSettingsOpen(false);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setSettingsOpen(false); };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [settingsOpen]);
 
   const toggleTheme = () => {
     const nextTheme: VisitorTheme = theme === "dark" ? "light" : "dark";
@@ -126,24 +142,28 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       .public-visitor-theme[data-public-theme="dark"] .restaurant-public-view [class*="border-stone-"] { border-color: #454740 !important; }
     `}</style> : null}
     <div className={frameClass}>
-      {!preview ? <>
-        <button type="button" aria-label="Open display settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)} className="fixed left-4 top-4 z-[70] grid h-11 w-11 place-items-center rounded-full border border-stone-200 bg-white/95 text-stone-700 shadow-lg backdrop-blur transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700">
+      {!preview ? <div ref={settingsRef} className="fixed left-3 right-3 top-3 z-[70] flex items-start gap-2">
+        <button type="button" aria-label={settingsOpen ? "Close display controls" : "Open display controls"} aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-stone-200 bg-white/95 text-stone-700 shadow-lg backdrop-blur transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8"><circle cx="12" cy="12" r="3"/><path strokeLinecap="round" strokeLinejoin="round" d="m19.4 15 .1.1 1.2.9-1.2 2.1-1.5-.6a8 8 0 0 1-1.6.9l-.3 1.6h-2.4l-.3-1.6a8 8 0 0 1-1.6-.9l-1.5.6-1.2-2.1 1.2-.9a7 7 0 0 1 0-1.8l-1.2-.9 1.2-2.1 1.5.6a8 8 0 0 1 1.6-.9l.3-1.6h2.4l.3 1.6a8 8 0 0 1 1.6.9l1.5-.6 1.2 2.1-1.2.9a7 7 0 0 1 0 1.8Z"/></svg>
         </button>
-        {settingsOpen ? <div className="fixed left-4 top-[4.25rem] z-[70] w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-stone-200 bg-white p-3 shadow-2xl">
-          <div className="flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-stone-500">Display settings</p><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close display settings" className="grid h-7 w-7 place-items-center rounded-full text-lg text-stone-500 hover:bg-stone-100">×</button></div>
-          <div className="mt-3 flex items-center gap-2"><LanguageSelector compact autoTranslate /><button type="button" onClick={toggleTheme} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 text-xs font-semibold text-stone-700" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{theme === "dark" ? "Light" : "Dark"}</button></div>
-          <button type="button" onClick={() => { setSettingsOpen(false); setDrawerOpen(true); }} className="mt-2 flex min-h-10 w-full items-center gap-2 rounded-xl border border-stone-200 px-3 text-left text-xs font-semibold text-stone-700 hover:bg-stone-50"><span aria-hidden="true" className="text-base">☰</span>Restaurant menu & details</button>
-        </div> : null}
-      </> : <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div>}
+        <div aria-hidden={!settingsOpen} inert={!settingsOpen} className={`min-w-0 flex-1 overflow-hidden transition-[max-width,opacity,transform] duration-300 ease-out ${settingsOpen ? "max-w-[calc(100vw-4.5rem)] translate-x-0 opacity-100" : "max-w-0 -translate-x-2 opacity-0 pointer-events-none"}`}>
+          <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-stone-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur">
+            <LanguageSelector compact autoTranslate />
+            <button type="button" onClick={toggleTheme} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-stone-200 bg-stone-50 text-sm text-stone-700" aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
+            <button type="button" onClick={() => { setSettingsOpen(false); setDrawerOpen(true); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-stone-200 text-lg text-stone-700" aria-label="Open restaurant menu" title="Restaurant menu"><span aria-hidden="true">☰</span></button>
+          </div>
+        </div>
+      </div> : <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div>}
 
       <div className={preview ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" : ""}>
-        <section aria-label="Restaurant hero cover" className="relative h-40 w-full overflow-hidden bg-stone-200 sm:h-56">
-          {restaurant.heroImageUrl ? <img src={restaurant.heroImageUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-stone-200 via-stone-100 to-emerald-50" />}
+        <section aria-label="Restaurant hero cover" className="relative z-0 h-40 w-full overflow-visible sm:h-56">
+          <div className="absolute inset-0 overflow-hidden rounded-b-2xl bg-stone-200">
+            {restaurant.heroImageUrl ? <img src={restaurant.heroImageUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-stone-200 via-stone-100 to-emerald-50" />}
+          </div>
         </section>
 
         <main className="mx-auto w-full max-w-3xl px-4 pb-6 sm:px-6">
-          <div className="-mt-9 flex justify-center">
+          <div className="relative z-10 -mt-9 flex justify-center">
             {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[4.5rem] w-[4.5rem] rounded-2xl border-4 border-[#fbfaf7] bg-white object-contain p-2 shadow-md" /> : <span className="grid h-[4.5rem] w-[4.5rem] place-items-center rounded-2xl border-4 border-[#fbfaf7] bg-stone-800 text-2xl font-bold text-white shadow-md">{brandName.slice(0, 1) || "R"}</span>}
           </div>
           <div className="pt-3 text-center">
@@ -156,11 +176,9 @@ export default function RestaurantLivePreview({ title, description, brandName, l
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <div className={`mt-5 grid gap-2.5 ${restaurant.reservationsEnabled ? "grid-cols-2" : "grid-cols-1"}`}>
             {restaurant.reservationsEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl px-3 py-2.5 text-xs font-bold text-white shadow-sm" style={{ backgroundColor: accentColor }}>Reserve Table</button> : null}
             <a href="#dining-menu" className="grid min-h-11 place-items-center rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-stone-800">View Menu</a>
-            {callHref ? <a href={callHref} className="grid min-h-11 place-items-center rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-stone-800">Call Concierge</a> : null}
-            {mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="grid min-h-11 place-items-center rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-stone-800">Directions</a> : null}
           </div>
           {restaurant.styleTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{restaurant.styleTags.map((tag) => <span key={tag} className="rounded-full bg-stone-100 px-2.5 py-1 text-[9px] font-medium text-stone-600">{tag}</span>)}</div> : null}
 
@@ -170,9 +188,9 @@ export default function RestaurantLivePreview({ title, description, brandName, l
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => setActiveCategory(category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition ${active === category ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-600"}`}>{category}</button>)}
               {!categories.length ? <span className="text-xs text-stone-400">Add dishes to see menu categories</span> : null}
             </div>
-            <div className="mt-2 space-y-2.5" role="tabpanel">
+            <div className={`mt-2 grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`} role="tabpanel">
               {visibleItems.map((item, index) => <article key={`${item.name}-${index}`} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-                {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-32 w-full object-cover" /> : null}
+                {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-52 w-full object-cover sm:h-44" /> : null}
                 <div className="flex items-start justify-between gap-3 p-3.5">
                   <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
                     {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
@@ -196,15 +214,15 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       </div>
 
       {restaurant.tableOrderingEnabled ? <div className={`${preview ? "shrink-0" : "sticky bottom-0 z-20"} border-t border-stone-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(28,25,23,0.08)] backdrop-blur`}>
-        <div className="mx-auto flex max-w-3xl items-center gap-2"><button type="button" onClick={() => setOrderSheetOpen(true)} className="flex min-h-11 flex-1 items-center justify-between rounded-xl px-4 text-xs font-bold text-white" style={{ backgroundColor: accentColor }}><span>Table Order</span><span>{Object.values(quantities).reduce((sum, value) => sum + value, 0)} items</span></button>{restaurant.reservationsEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-[10px] font-bold text-stone-700">Reserve</button> : null}</div>
+        <div className="mx-auto flex max-w-3xl items-center gap-2"><button type="button" onClick={() => setOrderSheetOpen(true)} className="flex min-h-11 flex-1 items-center justify-between rounded-xl px-4 text-xs font-bold text-white" style={{ backgroundColor: accentColor }}><span>Table Order</span><span>{Object.values(quantities).reduce((sum, value) => sum + value, 0)} items</span></button></div>
       </div> : null}
       {preview ? <div className="flex h-6 shrink-0 items-center justify-center bg-slate-900"><span className="h-1 w-14 rounded-full bg-slate-500" /></div> : null}
 
       {drawerOpen ? <div className="fixed inset-0 z-[90] bg-slate-950/40" role="presentation" onClick={() => setDrawerOpen(false)}>
         <aside role="dialog" aria-modal="true" aria-label={`${brandName} restaurant menu`} onClick={(event) => event.stopPropagation()} className="flex h-dvh w-[min(88vw,360px)] flex-col overflow-y-auto bg-white p-5 shadow-2xl">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">{brandName}</p><h2 className="mt-1 break-words text-lg font-semibold text-stone-900">Restaurant menu</h2></div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close restaurant menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-stone-200 text-xl text-stone-600">×</button></div>
-          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); document.getElementById("restaurant-hours-location")?.scrollIntoView({ behavior: "smooth" }); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Hours & Location</button></nav>
-          <div className="mt-auto border-t border-stone-100 pt-4"><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-4 py-3 text-left text-sm font-bold text-white" style={{ backgroundColor: accentColor }}>Contact</button></div>
+          <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{logoUrl ? <img src={logoUrl} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1" /> : null}<div className="min-w-0"><p className="break-words text-sm font-semibold text-stone-900">{brandName}</p><p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Restaurant menu</p></div></div><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close restaurant menu" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-stone-200 text-xl text-stone-600">×</button></div>
+          <nav className="mt-6 space-y-1" aria-label="Restaurant navigation"><p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Menu categories</p>{categories.map((category) => <button key={category} type="button" onClick={() => goToMenuCategory(category)} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-700 hover:bg-stone-50">{category}</button>)}<button type="button" onClick={() => { setDrawerOpen(false); openReservation(); }} className="mt-3 w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-800 hover:bg-stone-50">Reserve Table</button><button type="button" onClick={() => { setDrawerOpen(false); document.getElementById("restaurant-hours-location")?.scrollIntoView({ behavior: "smooth" }); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Hours & Location</button><button type="button" onClick={() => { setDrawerOpen(false); setContactOpen(true); }} className="w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-700 hover:bg-stone-50">Contact</button></nav>
+          <div className="mt-auto flex justify-center border-t border-stone-100 pt-4"><FaidatechLogo className="h-6 w-auto" fallbackClassName="text-xs font-extrabold tracking-tight text-faida-navy" /></div>
         </aside>
       </div> : null}
 
