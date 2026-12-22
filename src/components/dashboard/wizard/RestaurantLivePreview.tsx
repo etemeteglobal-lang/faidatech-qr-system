@@ -42,12 +42,17 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [contactOpen, setContactOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
-  const categorySwipeStart = useRef<{ x: number; y: number } | null>(null);
+  const categorySwipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const suppressSlideClick = useRef(false);
+  const [categoryDragOffset, setCategoryDragOffset] = useState(0);
+  const [categoryDragging, setCategoryDragging] = useState(false);
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
   const active = categories.includes(activeCategory) ? activeCategory : categories[0] ?? "";
-  const visibleItems = items.filter((item) => item.category.trim() === active);
+  const activeCategoryIndex = Math.max(0, categories.indexOf(active));
+  const categorySlides = categories.length ? categories : [""];
+  const categorySlideWidth = 100 / categorySlides.length;
   const cartItems = items.filter((item) => (quantities[item.name] ?? 0) > 0);
   const enabledPaymentMethods = restaurant.paymentMethods.filter((method) => method.enabled);
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
@@ -125,20 +130,55 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     requestAnimationFrame(() => document.getElementById("dining-menu")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const startCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    categorySwipeStart.current = { x: event.clientX, y: event.clientY };
+    if (categories.length < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
+    categorySwipeStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
+  };
+  const moveCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = categorySwipeStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaY) > 10 && Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
+      categorySwipeStart.current = null;
+      setCategoryDragOffset(0);
+      setCategoryDragging(false);
+      return;
+    }
+    if (Math.abs(deltaX) > 3) {
+      setCategoryDragging(true);
+      const atEdge = (activeCategoryIndex === 0 && deltaX > 0) || (activeCategoryIndex === categories.length - 1 && deltaX < 0);
+      setCategoryDragOffset(atEdge ? deltaX * 0.28 : deltaX);
+    }
   };
   const finishCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = categorySwipeStart.current;
     categorySwipeStart.current = null;
-    if (!start || Math.abs(event.clientX - start.x) < 48 || Math.abs(event.clientX - start.x) < Math.abs(event.clientY - start.y) * 1.25) return;
-    const currentIndex = Math.max(0, categories.indexOf(active));
-    const nextIndex = Math.max(0, Math.min(categories.length - 1, currentIndex + (event.clientX < start.x ? 1 : -1)));
-    if (nextIndex !== currentIndex) setActiveCategory(categories[nextIndex]);
+    if (!start || start.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    const changedSlide = Math.abs(deltaX) >= 64 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25;
+    if (Math.abs(deltaX) > 8) {
+      suppressSlideClick.current = true;
+      window.setTimeout(() => { suppressSlideClick.current = false; }, 0);
+    }
+    if (changedSlide) {
+      const nextIndex = Math.max(0, Math.min(categories.length - 1, activeCategoryIndex + (deltaX < 0 ? 1 : -1)));
+      if (nextIndex !== activeCategoryIndex) setActiveCategory(categories[nextIndex]);
+    }
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
+  };
+  const cancelCategorySwipe = () => {
+    categorySwipeStart.current = null;
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
   };
 
   const frameClass = preview
-    ? "mx-auto flex h-[min(75dvh,760px)] w-auto max-w-full aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full"
+    ? "mx-auto flex h-[min(82dvh,800px)] w-auto max-w-[380px] aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full lg:max-h-[800px]"
     : "restaurant-public-view relative mx-auto min-h-screen w-full max-w-5xl overflow-visible bg-[#fbfaf7] text-stone-900";
 
   return <>
@@ -210,18 +250,28 @@ export default function RestaurantLivePreview({ title, description, brandName, l
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => setActiveCategory(category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition ${active === category ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 bg-white text-stone-600"}`}>{category}</button>)}
               {!categories.length ? <span className="text-xs text-stone-400">Add dishes to see menu categories</span> : null}
             </div>
-            <div className={`mt-2 grid grid-cols-1 gap-2.5 [touch-action:pan-y] ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`} role="tabpanel" onPointerDown={startCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={() => { categorySwipeStart.current = null; }}>
-              {visibleItems.map((item, index) => <article key={`${item.name}-${index}`} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-                {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-52 w-full object-cover sm:h-44" /> : null}
-                <div className="flex items-start justify-between gap-3 p-3.5">
-                  <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
-                    {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
-                    {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
-                  </div>
-                  <div className="shrink-0 text-end"><span className="whitespace-nowrap text-xs font-bold text-stone-900">{currencyPrice(item)}</span>{restaurant.tableOrderingEnabled && item.isAvailable !== false ? <button type="button" onClick={() => changeQuantity(item.name, 1)} className="mt-2 block rounded-lg border border-stone-300 px-2 py-1 text-[9px] font-bold text-stone-700 hover:bg-stone-50">Add</button> : null}</div>
-                </div>
-              </article>)}
-              {!visibleItems.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-400">Your dishes will appear here.</div> : null}
+            <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
+              <div className="flex" style={{ width: `${categorySlides.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
+                {categorySlides.map((category, categoryIndex) => {
+                  const slideItems = category ? items.filter((item) => item.category.trim() === category) : [];
+                  const isActiveSlide = categoryIndex === activeCategoryIndex;
+                  return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
+                    <div className={`grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`}>
+                      {slideItems.map((item, index) => <article key={`${item.name}-${index}`} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                        {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-52 w-full object-cover sm:h-44" /> : null}
+                        <div className="flex items-start justify-between gap-3 p-3.5">
+                          <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
+                            {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
+                            {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
+                          </div>
+                          <div className="shrink-0 text-end"><span className="whitespace-nowrap text-xs font-bold text-stone-900">{currencyPrice(item)}</span>{restaurant.tableOrderingEnabled && item.isAvailable !== false ? <button type="button" onClick={() => changeQuantity(item.name, 1)} className="mt-2 block rounded-lg border border-stone-300 px-2 py-1 text-[9px] font-bold text-stone-700 hover:bg-stone-50">Add</button> : null}</div>
+                        </div>
+                      </article>)}
+                      {!slideItems.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-400">{category ? "Your dishes will appear here." : "Add dishes to see menu categories"}</div> : null}
+                    </div>
+                  </div>;
+                })}
+              </div>
             </div>
           </section>
 
