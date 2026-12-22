@@ -112,6 +112,7 @@ function SectorVisitorPreview({ form, title, description, brandName }: { form: W
 function MobilePreview({ form }: { form: WizardForm }) {
   const { locale, t } = useI18n();
   const purpose = form.purpose;
+  const isRestaurantPreview = purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const purposeCard = purposeCards.find((card) => card.id === purpose);
   const label = purposeCard ? t(purposeCard.titleKey) : t("preview.selectPurpose");
   const copy = localizedOverride(form.localizedContent, locale);
@@ -149,9 +150,9 @@ function MobilePreview({ form }: { form: WizardForm }) {
   </span> : null;
 
   return (
-    <aside className="flex max-h-[70dvh] min-h-0 flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:max-h-[calc(100dvh-7rem)]">
+    <aside className={`flex min-h-0 flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${isRestaurantPreview ? "lg:h-full lg:max-h-full" : "max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
       <div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
-      <div role="region" aria-label={t("preview.live")} tabIndex={0} className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal">
+      <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`mt-4 min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isRestaurantPreview ? "overflow-hidden" : "overflow-y-auto"}`}>
       {purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
         <div className="dashboard-preview-visitor-canvas overflow-hidden rounded-[25px] bg-[#f7faf9]">
           <div className="flex h-8 items-center justify-center bg-white"><span className="h-1.5 w-14 rounded-full bg-slate-200" /></div>
@@ -609,7 +610,7 @@ export default function QRCodeWizard() {
           ) : null}
         </section>
 
-        <div id="public-visitor-preview" hidden={!showPublicPreview || step < 1} className="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start">
+        <div id="public-visitor-preview" hidden={!showPublicPreview || step < 1} className={`min-w-0 ${isRestaurantDining ? "lg:sticky lg:top-24 lg:h-[calc(100dvh-7rem)] lg:self-start" : "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start"}`}>
           <MobilePreview form={form} />
         </div>
       </div>

@@ -53,9 +53,9 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     catch { return `${currency} ${Number(item.priceETB).toFixed(2)}`; }
   };
 
-  return <div className={`${preview ? "mx-auto max-w-[340px] overflow-hidden rounded-[28px] border-[6px] border-slate-900 bg-white shadow-xl" : "overflow-hidden rounded-[28px] border border-stone-200 bg-[#fbfaf7] shadow-sm"}`}>
-    {preview ? <div className="flex h-7 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div> : null}
-    <div className={`${preview ? "max-h-[610px] overflow-y-auto" : ""}`}>
+  return <div className={`${preview ? "mx-auto flex aspect-[9/19] max-h-[calc(100dvh-10rem)] w-full max-w-[360px] min-w-0 flex-col overflow-hidden rounded-[28px] border-[6px] border-slate-900 bg-white shadow-xl" : "overflow-hidden rounded-[28px] border border-stone-200 bg-[#fbfaf7] shadow-sm"}`}>
+    {preview ? <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div> : null}
+    <div className={`${preview ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" : ""}`}>
       <header className="relative isolate min-h-48 overflow-hidden bg-stone-900 text-white">
         {restaurant.heroImageUrl ? <img src={restaurant.heroImageUrl} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" /> : null}
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/35 to-black/10" />
@@ -109,7 +109,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
         {restaurant.address && mapHref ? <a href={mapHref} target="_blank" rel="noreferrer" className="block rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-center text-xs font-semibold text-stone-700">Directions · {restaurant.address}</a> : null}
       </div>
     </div>
-    {restaurant.tableOrderingEnabled ? <div className={`${preview ? "sticky bottom-0" : "sticky bottom-0"} border-t border-stone-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(28,25,23,0.08)] backdrop-blur`}>
+    {restaurant.tableOrderingEnabled ? <div className="shrink-0 border-t border-stone-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(28,25,23,0.08)] backdrop-blur">
       <div className="flex items-center gap-2"><button type="button" onClick={() => setOrderSheetOpen(true)} className="flex min-h-11 flex-1 items-center justify-between rounded-xl px-4 text-xs font-bold text-white" style={{ backgroundColor: accentColor }}><span>Table Order</span><span>{Object.values(quantities).reduce((sum, value) => sum + value, 0)} items</span></button>{restaurant.reservationsEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-[10px] font-bold text-stone-700">Reserve</button> : null}</div>
     </div> : null}
     {orderSheetOpen ? <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" role="presentation" onClick={() => setOrderSheetOpen(false)}>
@@ -123,6 +123,6 @@ export default function RestaurantLivePreview({ title, description, brandName, l
         <button type="button" onClick={continueOrder} disabled={!cartItems.length} className="mt-4 min-h-11 w-full rounded-xl px-4 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: accentColor }}>{selectedPaymentMethod?.link ? "Pay now" : "Confirm order"}</button>
       </section>
     </div> : null}
-    {preview ? <div className="flex h-6 items-center justify-center bg-slate-900"><span className="h-1 w-14 rounded-full bg-slate-500" /></div> : null}
+    {preview ? <div className="flex h-6 shrink-0 items-center justify-center bg-slate-900"><span className="h-1 w-14 rounded-full bg-slate-500" /></div> : null}
   </div>;
 }

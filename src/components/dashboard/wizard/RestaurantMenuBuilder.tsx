@@ -3,7 +3,8 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { WizardForm } from "@/components/dashboard/wizard/model";
 import { restaurantCategorySuggestions, restaurantPaymentPresets, type RestaurantMarket, type RestaurantMode, type RestaurantPaymentMethod } from "@/components/dashboard/wizard/restaurant";
-import { uploadProfileFile } from "@/lib/profile/upload";
+import { createUploadProgress, uploadProfileFile, type UploadProgressState } from "@/lib/profile/upload";
+import UploadProgressFeedback from "@/components/dashboard/wizard/UploadProgressFeedback";
 
 type Props = {
   form: WizardForm;
@@ -41,6 +42,9 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
   const [activeStep, setActiveStep] = useState(0);
   const [uploading, setUploading] = useState("");
   const [uploadError, setUploadError] = useState("");
+  const [assetNotice, setAssetNotice] = useState("");
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState>();
+  const [progressTarget, setProgressTarget] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
   const settings = form.restaurant;
   const updateRestaurant = (patch: Partial<WizardForm["restaurant"]>) => setFormAction((current) => ({ ...current, restaurant: { ...current.restaurant, ...patch } }));
@@ -49,18 +53,56 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
   async function uploadImage(file: File | undefined, target: UploadTarget) {
     if (!file) return;
     setUploadError("");
-    setUploading(typeof target === "string" ? target : `dish-${target.itemIndex}`);
+    setAssetNotice("");
+    const targetKey = typeof target === "string" ? target : `dish-${target.itemIndex}`;
+    const currentUrl = target === "logo" ? form.branding.logoUrl : target === "hero" ? settings.heroImageUrl : form.menuItems[target.itemIndex]?.imageUrl ?? "";
+    let progress = createUploadProgress(file, "uploading");
+    setProgressTarget(targetKey);
+    setUploadProgress(progress);
+    setUploading(targetKey);
     try {
-      const uploaded = await uploadProfileFile(file);
+      const uploaded = await uploadProfileFile(file, (transfer) => {
+        progress = { ...progress, ...transfer, status: "uploading" };
+        setUploadProgress(progress);
+      }, currentUrl || undefined);
       setFormAction((current) => {
         if (target === "logo") return { ...current, branding: { ...current.branding, logoUrl: uploaded.url } };
         if (target === "hero") return { ...current, restaurant: { ...current.restaurant, heroImageUrl: uploaded.url } };
         return { ...current, menuItems: current.menuItems.map((item, index) => index === target.itemIndex ? { ...item, imageUrl: uploaded.url } : item) };
       });
+      setUploadProgress({ ...progress, status: "completed", percentage: 100, uploadedBytes: file.size, totalBytes: file.size });
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : "The image could not be uploaded.");
+      setUploadProgress({ ...progress, status: "failed", error: error instanceof Error ? error.message : "The image could not be uploaded." });
     } finally {
       setUploading("");
+    }
+  }
+
+  function clearAsset(target: UploadTarget) {
+    setFormAction((current) => {
+      if (target === "logo") return { ...current, branding: { ...current.branding, logoUrl: "" } };
+      if (target === "hero") return { ...current, restaurant: { ...current.restaurant, heroImageUrl: "" } };
+      return { ...current, menuItems: current.menuItems.map((item, index) => index === target.itemIndex ? { ...item, imageUrl: "" } : item) };
+    });
+    const targetKey = typeof target === "string" ? target : `dish-${target.itemIndex}`;
+    if (progressTarget === targetKey) setUploadProgress(undefined);
+    setAssetNotice("Cleared from this draft. A saved asset is cleaned up after you publish the change.");
+  }
+
+  async function deleteAsset(target: UploadTarget) {
+    const url = target === "logo" ? form.branding.logoUrl : target === "hero" ? settings.heroImageUrl : form.menuItems[target.itemIndex]?.imageUrl ?? "";
+    if (!url) return;
+    setUploadError("");
+    setAssetNotice("");
+    try {
+      const response = await fetch("/api/assets", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const result = await response.json() as UploadEnvelope & { data?: { removed?: boolean } };
+      if (!response.ok) throw new Error(result.error?.message || "The stored asset could not be deleted.");
+      clearAsset(target);
+      setAssetNotice(result.data?.removed ? "Stored asset deleted and cleared from this draft." : "Cleared from this draft. This saved asset is still referenced; it will be deleted after you publish the change.");
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "The stored asset could not be deleted.");
     }
   }
 
@@ -101,6 +143,8 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
 
   const categories = settings.categoryOrder;
   const namedItems = form.menuItems.filter((item) => item.name.trim());
+  const assetActions = (target: UploadTarget, url: string) => url ? <div className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={Boolean(uploading)} onClick={() => clearAsset(target)} className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-stone-600 disabled:opacity-50">Remove</button><button type="button" disabled={Boolean(uploading)} onClick={() => void deleteAsset(target)} className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50">Delete stored file</button></div> : null;
+  const progressFor = (targetKey: string) => progressTarget === targetKey ? <UploadProgressFeedback state={uploadProgress} /> : null;
 
   return <div className="space-y-5">
     <div className="rounded-2xl border border-stone-200 bg-[#fbfaf7] p-4 sm:p-5">
@@ -113,10 +157,10 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
         <div><h3 className="text-sm font-semibold text-stone-900">Restaurant identity</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Set the first impression your guests see when they scan the table QR.</p></div>
         <div className="grid gap-3 sm:grid-cols-2"><Input label="Restaurant name" value={form.title} onChange={(value) => setFormAction({ ...form, title: value, branding: { ...form.branding, brandName: form.branding.brandName || value } })} placeholder="Atelier Restaurant" /><Input label="Tagline / signature" value={settings.tagline} onChange={(value) => updateRestaurant({ tagline: value })} placeholder="Seasonal ingredients, thoughtfully served" /></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-stone-200 bg-stone-50 p-3"><p className="text-xs font-semibold text-stone-700">Brand logo</p><div className="mt-2 flex items-center gap-3">{form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="Restaurant logo preview" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /> : <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-xs font-bold text-stone-400">LOGO</span>}<label className="cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === "logo" ? "Uploading…" : "Upload logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], "logo"); event.currentTarget.value = ""; }} /></label></div></div>
-          <div className="rounded-xl border border-stone-200 bg-stone-50 p-3"><p className="text-xs font-semibold text-stone-700">Hero cover</p>{settings.heroImageUrl ? <img src={settings.heroImageUrl} alt="Restaurant hero preview" className="mt-2 h-12 w-full rounded-lg object-cover" /> : <div className="mt-2 grid h-12 place-items-center rounded-lg bg-stone-200 text-[10px] text-stone-500">Wide dining room or signature dish photo</div>}<label className="mt-2 inline-flex cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === "hero" ? "Uploading…" : "Upload cover"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], "hero"); event.currentTarget.value = ""; }} /></label></div>
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-3"><p className="text-xs font-semibold text-stone-700">Brand logo</p><div className="mt-2 flex items-center gap-3">{form.branding.logoUrl ? <img src={form.branding.logoUrl} alt="Restaurant logo preview" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /> : <span className="grid h-12 w-12 place-items-center rounded-xl bg-white text-xs font-bold text-stone-400">LOGO</span>}<label className="cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === "logo" ? "Uploading…" : form.branding.logoUrl ? "Replace logo" : "Upload logo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], "logo"); event.currentTarget.value = ""; }} /></label></div>{progressFor("logo")}{assetActions("logo", form.branding.logoUrl)}</div>
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-3"><p className="text-xs font-semibold text-stone-700">Hero cover</p>{settings.heroImageUrl ? <img src={settings.heroImageUrl} alt="Restaurant hero preview" className="mt-2 h-12 w-full rounded-lg object-cover" /> : <div className="mt-2 grid h-12 place-items-center rounded-lg bg-stone-200 text-[10px] text-stone-500">Wide dining room or signature dish photo</div>}<label className="mt-2 inline-flex cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === "hero" ? "Uploading…" : settings.heroImageUrl ? "Replace cover" : "Upload cover"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], "hero"); event.currentTarget.value = ""; }} /></label>{progressFor("hero")}{assetActions("hero", settings.heroImageUrl)}</div>
         </div>
-        {uploadError ? <p role="alert" className="text-xs text-rose-700">{uploadError}</p> : null}
+        {uploadError ? <p role="alert" className="text-xs text-rose-700">{uploadError}</p> : null}{assetNotice ? <p role="status" className="text-xs text-stone-600">{assetNotice}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2"><Input label="Cuisine tags · comma separated" value={settings.cuisineTags.join(", ")} onChange={(value) => updateRestaurant({ cuisineTags: parseTags(value) })} placeholder="Modern Ethiopian, Seasonal" /><Input label="Dining style tags · comma separated" value={settings.styleTags.join(", ")} onChange={(value) => updateRestaurant({ styleTags: parseTags(value) })} placeholder="Chef-led, Candlelit, Shared plates" /></div>
       </section>
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><div><h3 className="text-sm font-semibold text-stone-900">Service mode preset</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Choose the closest service style; you can adjust the defaults below.</p></div><div className="grid gap-2">{modes.map((mode) => <button key={mode.id} type="button" onClick={() => selectMode(mode.id)} aria-pressed={settings.serviceMode === mode.id} className={`rounded-xl border p-3 text-left transition ${settings.serviceMode === mode.id ? "border-stone-800 bg-stone-100 ring-1 ring-stone-800" : "border-stone-200 bg-white hover:bg-stone-50"}`}><span className="block text-xs font-semibold text-stone-900">{mode.title}</span><span className="mt-1 block text-[10px] leading-4 text-stone-500">{mode.note}</span></button>)}</div></section>
@@ -132,11 +176,11 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
         <div className="grid gap-3 sm:grid-cols-2"><Input label="Dish name" value={item.name} onChange={(value) => updateItem(index, { name: value })} placeholder="Wild mushroom risotto" /><label className="block text-xs font-semibold text-stone-700">Category<select value={item.category} onChange={(event) => { const category = event.target.value; updateItem(index, { category, categoryDescription: item.categoryDescription }); if (category && !categories.includes(category)) addCategory(category); }} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal text-stone-900">{categories.map((category) => <option key={category} value={category}>{category}</option>)}{item.category && !categories.includes(item.category) ? <option value={item.category}>{item.category}</option> : null}</select></label></div>
         <label className="mt-3 block text-xs font-semibold text-stone-700">Description · 1–2 lines<textarea value={item.description} onChange={(event) => updateItem(index, { description: event.target.value })} rows={2} maxLength={240} placeholder="A short, vivid description of the dish and its ingredients." className="mt-1.5 w-full resize-y rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_110px]"><Input label="Price" value={item.priceETB} onChange={(value) => updateItem(index, { priceETB: value })} placeholder="850" type="number" /><label className="block text-xs font-semibold text-stone-700">Currency<select value={item.currency || "ETB"} onChange={(event) => updateItem(index, { currency: event.target.value })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal">{currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></label></div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><div><p className="text-xs font-semibold text-stone-700">Dish photo</p>{item.imageUrl ? <img src={item.imageUrl} alt={`${item.name || "Dish"} preview`} className="mt-1.5 h-20 w-28 rounded-xl object-cover" /> : null}<label className="mt-1.5 inline-flex cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === `dish-${index}` ? "Uploading…" : item.imageUrl ? "Replace photo" : "Upload photo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], { itemIndex: index }); event.currentTarget.value = ""; }} /></label></div><Toggle label="Available to guests" checked={item.isAvailable} onChange={(value) => updateItem(index, { isAvailable: value })} /></div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><div><p className="text-xs font-semibold text-stone-700">Dish photo</p>{item.imageUrl ? <img src={item.imageUrl} alt={`${item.name || "Dish"} preview`} className="mt-1.5 h-20 w-28 rounded-xl object-cover" /> : null}<label className="mt-1.5 inline-flex cursor-pointer rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">{uploading === `dish-${index}` ? "Uploading…" : item.imageUrl ? "Replace photo" : "Upload photo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], { itemIndex: index }); event.currentTarget.value = ""; }} /></label>{progressFor(`dish-${index}`)}{assetActions({ itemIndex: index }, item.imageUrl)}</div><Toggle label="Available to guests" checked={item.isAvailable} onChange={(value) => updateItem(index, { isAvailable: value })} /></div>
         <div className="mt-3"><p className="text-xs font-semibold text-stone-700">Dietary & allergen tags</p><div className="mt-2 flex flex-wrap gap-1.5">{dietaryOptions.map((tag) => { const selected = item.dietaryTags.includes(tag); return <button key={tag} type="button" aria-pressed={selected} onClick={() => updateItem(index, { dietaryTags: selected ? item.dietaryTags.filter((entry) => entry !== tag) : [...item.dietaryTags, tag] })} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-semibold ${selected ? "border-stone-700 bg-stone-800 text-white" : "border-stone-200 bg-white text-stone-600"}`}>{tag}</button>; })}</div></div>
       </article>)}
         <button type="button" onClick={() => setFormAction({ ...form, menuItems: [...form.menuItems, { name: "", category: categories[0] || "Mains", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", isAvailable: true, dietaryTags: [] }] })} className="w-full rounded-xl border border-dashed border-stone-300 bg-white px-4 py-3 text-xs font-bold text-stone-700 hover:bg-stone-50">＋ Add dish</button>
-        {uploadError ? <p role="alert" className="text-xs text-rose-700">{uploadError}</p> : null}
+        {uploadError ? <p role="alert" className="text-xs text-rose-700">{uploadError}</p> : null}{assetNotice ? <p role="status" className="text-xs text-stone-600">{assetNotice}</p> : null}
       </section>
     </div> : null}
 
