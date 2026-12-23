@@ -351,6 +351,7 @@ const menuItemSchema = z
     priceETB: z.number().finite().min(0),
     currency: z.string().trim().min(3).max(3).optional(),
     imageUrl: z.union([webUrl, tenantImageUrl]).optional(),
+    imageUrls: z.array(z.union([webUrl, tenantImageUrl])).max(3).optional(),
     isAvailable: z.boolean().default(true),
     dietaryTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   })
@@ -415,6 +416,14 @@ const restaurantExperienceSchema = z.object({
   brandAccentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   brandSurfaceColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   brandTextColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  promoBanners: z.array(z.object({
+    title: optionalText(120),
+    text: optionalText(400),
+    imageUrl: z.union([webUrl, tenantImageUrl]).optional(),
+    link: webUrl.optional(),
+  }).strict().superRefine((banner, context) => {
+    if (!banner.title?.trim() && !banner.text?.trim() && !banner.imageUrl?.trim()) context.addIssue({ code: "custom", message: "Promo slides need a title, text, or image." });
+  })).max(10).optional(),
   categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
   reservations: z.object({ enabled: z.boolean(), url: webUrl.optional(), phone: optionalText(80), note: optionalText(500) }).strict(),
   tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict().superRefine((range, context) => {

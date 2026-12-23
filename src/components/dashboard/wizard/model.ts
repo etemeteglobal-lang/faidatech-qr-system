@@ -136,7 +136,7 @@ export type WizardForm = {
   vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuSectorId: BusinessSectorId | "";
-  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; isAvailable: boolean; dietaryTags: string[] }[];
+  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; imageUrls: string[]; isAvailable: boolean; dietaryTags: string[] }[];
   restaurant: RestaurantSettings;
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
   audioLinks: Record<LocaleCode, string>;
@@ -210,7 +210,7 @@ export function emptyWizardForm(): WizardForm {
     vcard: { fullName: "", firstName: "", lastName: "", phone: "", email: "", organization: "", jobTitle: "", shortBio: "", workingHours: "", website: "", address: "", location: "", locationMapUrl: "", bannerImageUrl: "", verificationImages: [], portfolioItems: [], socialProfiles: emptyVCardSocialProfiles(), pageBackground: "#F1F5F9", cardBackground: "#FFFFFF", surfaceBackground: "#F8FAFC", textColor: "#0F172A", mutedTextColor: "#475569", profileImagePlacement: "center", profileImageShape: "circle" },
     socialLinks: [],
     menuSectorId: "",
-    menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", isAvailable: true, dietaryTags: [] }],
+    menuItems: [{ name: "", category: "", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [] }],
     restaurant: emptyRestaurantSettings(),
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
     audioLinks: emptyLocaleStrings(),
@@ -509,6 +509,8 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       return items.map((itemValue) => {
         const item = asRecord(itemValue);
         const price = item["priceETB"];
+        const legacyImageUrl = stringAt(item, "imageUrl");
+        const imageUrls = Array.isArray(item.imageUrls) ? item.imageUrls.filter((url): url is string => typeof url === "string" && Boolean(url.trim())).slice(0, 3) : legacyImageUrl ? [legacyImageUrl] : [];
         return {
           name: stringAt(item, "name"),
           category: stringAt(category, "name") || "Main menu",
@@ -516,7 +518,8 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
           priceETB: typeof price === "number" ? String(price) : "",
           currency: stringAt(item, "currency") || "ETB",
           description: stringAt(item, "description"),
-          imageUrl: stringAt(item, "imageUrl"),
+          imageUrl: imageUrls[0] ?? legacyImageUrl,
+          imageUrls,
           isAvailable: item["isAvailable"] !== false,
           dietaryTags: Array.isArray(item["dietaryTags"]) ? item["dietaryTags"].filter((tag): tag is string => typeof tag === "string") : [],
         };
@@ -593,6 +596,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       brandAccentColor: stringAt(restaurant, "brandAccentColor") || form.restaurant.brandAccentColor || "#D97706",
       brandSurfaceColor: stringAt(restaurant, "brandSurfaceColor") || form.restaurant.brandSurfaceColor || "#FBF7EE",
       brandTextColor: stringAt(restaurant, "brandTextColor") || form.restaurant.brandTextColor || "#292524",
+      promoBanners: Array.isArray(restaurant.promoBanners) ? restaurant.promoBanners.flatMap((value) => { const banner = asRecord(value); const title = stringAt(banner, "title"); const text = stringAt(banner, "text"); const imageUrl = stringAt(banner, "imageUrl"); const link = stringAt(banner, "link"); return title || text || imageUrl ? [{ title, text, imageUrl, link }] : []; }) : [],
       categoryOrder: Array.isArray(restaurant.categoryOrder) ? restaurant.categoryOrder.filter((name): name is string => typeof name === "string") : form.restaurant.categoryOrder,
       reservationsEnabled: asRecord(restaurant.reservations).enabled === true,
       reservationUrl: stringAt(asRecord(restaurant.reservations), "url"),
@@ -761,7 +765,7 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     if (!items.length) return { key: "validation.menuItemRequired" };
     if (items.some((item) => !item.category.trim() || !item.priceETB.trim() || !Number.isFinite(Number(item.priceETB)) || Number(item.priceETB) < 0)) return { key: "validation.menuCategoryPrice" };
     const restaurantMode = form.menuSectorId === "restaurant-dining";
-    if (items.some((item) => item.imageUrl.trim() && (restaurantMode ? !isSafeLogoUrl(item.imageUrl.trim()) : !/^https?:\/\//i.test(item.imageUrl.trim())))) return { key: "validation.menuImageUrl" };
+    if (items.some((item) => [item.imageUrl, ...item.imageUrls].some((url) => url.trim() && (restaurantMode ? !isSafeLogoUrl(url.trim()) : !/^https?:\/\//i.test(url.trim()))))) return { key: "validation.menuImageUrl" };
     if (restaurantMode) {
       if (form.restaurant.contactEmail.trim() && !/^\S+@\S+\.\S+$/.test(form.restaurant.contactEmail.trim())) return { key: "validation.email" };
       if (vCardSocialPresets.some((preset) => (form.restaurant.socialProfiles?.[preset] ?? "").trim() && !normalizeVCardSocialUrl(preset, form.restaurant.socialProfiles?.[preset] ?? ""))) return { key: "validation.profileSocialUrl" };
@@ -772,6 +776,7 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
       if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.reservationUrl.trim() && !/^https?:\/\//i.test(form.restaurant.reservationUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.paymentMethods.some((method) => method.link.trim() && !/^https?:\/\//i.test(method.link.trim()))) return { key: "validation.menuImageUrl" };
+      if (form.restaurant.promoBanners.some((banner) => banner.link.trim() && !/^https?:\/\//i.test(banner.link.trim()))) return { key: "validation.menuImageUrl" };
       if (items.some((item) => !/^[A-Za-z]{3}$/.test(item.currency.trim()))) return { key: "validation.menuCategoryPrice" };
       if (form.restaurant.tableCount.trim() && (!Number.isInteger(Number(form.restaurant.tableCount)) || Number(form.restaurant.tableCount) < 0 || Number(form.restaurant.tableCount) > 10000)) return { key: "validation.menuCategoryPrice" };
       if (form.restaurant.tableOrderingEnabled) {
@@ -880,6 +885,8 @@ function describeInvalidField(form: WizardForm, key: MessageKey): string {
       if (form.restaurant.reservationUrl.trim() && badUrl(form.restaurant.reservationUrl)) return "Reservations & payments > Reservation URL";
       const methodIndex = form.restaurant.paymentMethods.findIndex((method) => method.link.trim() && badUrl(method.link));
       if (methodIndex >= 0) return `Reservations & payments > Payment method ${methodIndex + 1} URL`;
+      const promoIndex = form.restaurant.promoBanners.findIndex((banner) => banner.link.trim() && badUrl(banner.link));
+      if (promoIndex >= 0) return `Menu & dishes > Promo banner ${promoIndex + 1} > Link URL`;
       const itemIndex = form.menuItems.findIndex((item) => item.name.trim() && item.imageUrl.trim() && !isSafeLogoUrl(item.imageUrl.trim()));
       return `Menu & dishes > Dish ${itemIndex + 1} > Image URL or upload`;
     }
@@ -1038,17 +1045,19 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
   }
 
   if (form.purpose === "MENU") {
-    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; isAvailable: boolean; dietaryTags: string[] }[] }>();
+    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; imageUrls?: string[]; isAvailable: boolean; dietaryTags: string[] }[] }>();
     for (const item of form.menuItems.filter((row) => row.name.trim())) {
       const categoryName = item.category.trim() || "Main menu";
       const category = grouped.get(categoryName) ?? { name: categoryName, description: optional(item.categoryDescription), items: [] };
       if (!category.description && item.categoryDescription.trim()) category.description = item.categoryDescription.trim();
+      const imageUrls = (item.imageUrls.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : []).map((url) => url.trim()).filter(Boolean).slice(0, 3);
       category.items.push({
         name: item.name.trim(),
         description: optional(item.description),
         priceETB: Number(item.priceETB),
         currency: item.currency.trim().toUpperCase() || "ETB",
-        imageUrl: optionalWebUrl(item.imageUrl),
+        imageUrl: optionalWebUrl(imageUrls[0] ?? item.imageUrl),
+        ...(imageUrls.length ? { imageUrls } : {}),
         isAvailable: item.isAvailable,
         dietaryTags: item.dietaryTags.map((tag) => tag.trim()).filter(Boolean),
       });
@@ -1106,6 +1115,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       brandAccentColor: optional(form.restaurant.brandAccentColor ?? ""),
       brandSurfaceColor: optional(form.restaurant.brandSurfaceColor ?? ""),
       brandTextColor: optional(form.restaurant.brandTextColor ?? ""),
+      promoBanners: form.restaurant.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })),
       categoryOrder: categoryNames,
       reservations: {
         enabled: form.restaurant.reservationsEnabled,

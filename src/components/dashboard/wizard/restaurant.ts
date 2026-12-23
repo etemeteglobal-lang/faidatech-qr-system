@@ -54,6 +54,13 @@ export type RestaurantPaymentMethod = {
   note: string;
 };
 
+export type RestaurantPromoBanner = {
+  title: string;
+  text: string;
+  imageUrl: string;
+  link: string;
+};
+
 export type RestaurantSettings = {
   tagline: string;
   heroImageUrl: string;
@@ -82,6 +89,8 @@ export type RestaurantSettings = {
   brandSurfaceColor?: string;
   /** Preferred text ink; preview falls back to a contrasting ink when this choice is unsafe. */
   brandTextColor?: string;
+  /** Optional horizontal promo/ad slides shown below the public menu. */
+  promoBanners: RestaurantPromoBanner[];
   categoryOrder: string[];
   reservationsEnabled: boolean;
   reservationUrl: string;
@@ -145,6 +154,7 @@ export function emptyRestaurantSettings(): RestaurantSettings {
     brandAccentColor: "#D97706",
     brandSurfaceColor: "#FBF7EE",
     brandTextColor: "#292524",
+    promoBanners: [],
     categoryOrder: [...restaurantCategorySuggestions],
     reservationsEnabled: true,
     reservationUrl: "",

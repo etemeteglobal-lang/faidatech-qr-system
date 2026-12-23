@@ -73,6 +73,12 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       socialMainPage: dining.contact?.socialMainPage ?? {},
       customSocialLinks: dining.contact?.customSocialLinks ?? [],
       brandTextColor: dining.brandTextColor ?? "",
+      promoBanners: (dining.promoBanners ?? []).map((banner) => ({
+        title: banner.title ?? "",
+        text: banner.text ?? "",
+        imageUrl: banner.imageUrl ?? "",
+        link: banner.link ?? "",
+      })),
     };
     const items = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
     return <RestaurantLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} restaurant={restaurant} items={items} />;

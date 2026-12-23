@@ -444,7 +444,7 @@ export default function PayloadEditor({ form, setFormAction }: { form: WizardFor
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 sm:col-span-2"><input type="checkbox" checked={item.isAvailable} onChange={(event) => setFormAction({ ...form, menuItems: form.menuItems.map((row, i) => i === index ? { ...row, isAvailable: event.target.checked } : row) })} className="h-4 w-4 rounded border-slate-300 accent-emerald-600" />{t("field.availableToOrder")}</label>
           </div>
         ))}
-        <button type="button" onClick={() => setFormAction({ ...form, menuItems: [...form.menuItems, { name: "", category: "", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", isAvailable: true, dietaryTags: [] }] })} className="rounded-xl border border-dashed border-slate-300 px-4 py-2.5 text-sm font-bold text-faida-navy transition hover:border-faida-teal hover:bg-teal-50/40">＋ {t("field.addAnotherItem")}</button>
+        <button type="button" onClick={() => setFormAction({ ...form, menuItems: [...form.menuItems, { name: "", category: "", categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [] }] })} className="rounded-xl border border-dashed border-slate-300 px-4 py-2.5 text-sm font-bold text-faida-navy transition hover:border-faida-teal hover:bg-teal-50/40">＋ {t("field.addAnotherItem")}</button>
         <div className="space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
           <SectionTitle title="Telebirr checkout metadata" note="Optional. Adds a checkout button to the public menu when a URL is supplied." />
           <div className="grid gap-3 sm:grid-cols-2">

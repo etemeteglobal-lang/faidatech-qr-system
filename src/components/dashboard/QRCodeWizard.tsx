@@ -413,7 +413,7 @@ export default function QRCodeWizard() {
         menuSectorId: sector.id,
         title: keepExistingMenu && current.title.trim() ? current.title : sector.presetTitle,
         description: keepExistingMenu && current.description.trim() ? current.description : sector.description,
-        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory, categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", isAvailable: true, dietaryTags: [] }],
+        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory, categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [] }],
       };
     });
     setError("");

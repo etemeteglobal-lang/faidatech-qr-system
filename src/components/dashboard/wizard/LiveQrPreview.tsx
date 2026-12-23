@@ -25,6 +25,7 @@ type FrameStyle = WizardForm["profile"]["qrFrame"];
 export default function LiveQrPreview({ form, destinationUrl }: Props) {
   const [matrix, setMatrix] = useState<{ size: number; get: (x: number, y: number) => number } | null>(null);
   const [encodeError, setEncodeError] = useState(false);
+  const [usingFallback, setUsingFallback] = useState(false);
   const [target, setTarget] = useState("");
 
   const foreground = form.branding.qrForeground || "#0F172A";
@@ -36,29 +37,40 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
   const logoUrl = form.branding.logoUrl.trim();
   const brandName = form.branding.brandName.trim() || form.title.trim() || "Restaurant";
   const badgeLabel = (form.restaurant.badgeTemplate || "DINING").toUpperCase();
+  const isDraft = !destinationUrl?.trim();
 
   useEffect(() => {
-    const raw = (destinationUrl ?? "").trim();
-    if (!raw) {
-      setTarget("");
-      setMatrix(null);
-      setEncodeError(false);
-      return;
-    }
     let cancelled = false;
+    let raw = "";
     try {
+      const draftUrl = new URL(window.location.href);
+      draftUrl.hash = "restaurant-preview";
+      raw = (destinationUrl ?? "").trim() || draftUrl.toString();
       const resolvedTarget = new URL(raw, window.location.origin).toString();
       const qr = QRCode.create(resolvedTarget, { errorCorrectionLevel: "H" });
       if (!cancelled) {
         setTarget(resolvedTarget);
         setMatrix(qr.modules);
         setEncodeError(false);
+        setUsingFallback(false);
       }
     } catch {
       if (!cancelled) {
-        setTarget(raw);
-        setMatrix(null);
-        setEncodeError(true);
+        const fallbackUrl = new URL(window.location.href);
+        fallbackUrl.hash = "restaurant-preview";
+        const fallbackTarget = fallbackUrl.toString();
+        try {
+          const fallbackQr = QRCode.create(fallbackTarget, { errorCorrectionLevel: "H" });
+          setTarget(fallbackTarget);
+          setMatrix(fallbackQr.modules);
+          setEncodeError(true);
+          setUsingFallback(true);
+        } catch {
+          setTarget(raw || fallbackTarget);
+          setMatrix(null);
+          setEncodeError(true);
+          setUsingFallback(true);
+        }
       }
     }
     return () => {
@@ -125,7 +137,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
         <div>
           <h4 className="text-sm font-semibold text-stone-800">Live QR preview</h4>
           <p className="mt-0.5 text-xs text-stone-500">
-            {destinationUrl ? "This code encodes the actual public restaurant route shown below." : "Unpublished draft. A guest QR route is not assigned yet, so no scannable code is shown."}
+            {isDraft ? "Draft preview QR: opens this restaurant editor preview. Publishing assigns and replaces it with the public /r/ route." : usingFallback ? "The public destination could not be encoded; the scannable fallback below opens this editor preview." : "This code encodes the actual public restaurant route shown below."}
           </p>
         </div>
         <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[9px] font-bold tracking-wide text-stone-600">{badgeLabel}</span>
@@ -133,12 +145,8 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="flex min-h-56 items-center justify-center rounded-xl bg-stone-100 p-4">
-          {!destinationUrl ? <div role="status" className="max-w-xs rounded-2xl border border-dashed border-amber-400 bg-amber-50 px-5 py-6 text-center">
-            <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-lg font-bold text-amber-900" aria-hidden="true">…</span>
-            <p className="mt-3 text-xs font-bold uppercase tracking-wide text-amber-950">Unpublished preview</p>
-            <p className="mt-1.5 text-xs leading-5 text-amber-900">Publish this restaurant to receive its real public route and matching QR code.</p>
-          </div> : !matrix && !encodeError ? <p className="text-xs text-stone-500">Generating QR for the public route…</p> : null}
-          {destinationUrl && matrix ? <div className="relative w-full max-w-56">
+          {!matrix && !encodeError ? <p role="status" className="text-xs text-stone-500">Generating {isDraft ? "draft preview" : "public route"} QR…</p> : null}
+          {matrix ? <div className="relative w-full max-w-56">
             <svg viewBox={`0 0 ${viewWidth} ${viewHeight}`} role="img" aria-label={`Live QR preview for ${brandName}`} className="block h-auto w-full" shapeRendering="crispEdges">
               <rect width={viewWidth} height={viewHeight} fill={background} />
               {frame !== "none" ? (
@@ -179,7 +187,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
         </div>
 
         <div className="space-y-2 text-xs text-stone-600">
-          {target ? <p className="break-all"><span className="font-semibold text-stone-800">Encodes: </span><span className="font-mono">{target}</span></p> : <p className="rounded-lg bg-amber-50 p-2.5 text-amber-900">No guest destination is encoded in this draft.</p>}
+          {target ? <p className="break-all"><span className="font-semibold text-stone-800">{isDraft || usingFallback ? "Preview destination: " : "Encodes: "}</span><span className="font-mono">{target}</span></p> : null}
           <p>
             <span className="font-semibold text-stone-800">Background:</span> <span className="font-mono">{background.toUpperCase()}</span>
           </p>
@@ -192,8 +200,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
           <p>
             <span className="font-semibold text-stone-800">Logo:</span> {logoPlacement === "none" ? "Hidden" : logoPlacement === "above" ? "Above QR" : "Center"}
           </p>
-          {encodeError ? <p role="alert" className="text-rose-700">The destination URL could not be encoded. Check the public link and try again.</p> : null}
-          {destinationUrl && !matrix && !encodeError ? <p className="text-stone-400">Generating QR…</p> : null}
+          {encodeError ? <p role="alert" className="text-rose-700">The public URL could not be encoded; this preview remains scannable and targets the editor preview instead.</p> : null}
         </div>
       </div>
     </div>
