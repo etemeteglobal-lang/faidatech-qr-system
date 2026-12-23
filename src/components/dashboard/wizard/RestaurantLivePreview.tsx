@@ -335,8 +335,8 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       .public-visitor-theme[data-public-theme="dark"] .restaurant-public-view [class*="border-stone-"] { border-color: #454740 !important; }
       @keyframes restaurant-view-splash { 0%, 72% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; pointer-events: none; } }
       @keyframes restaurant-view-logo { 0% { opacity: .65; transform: scale(.94); } 24% { opacity: 1; transform: scale(1); } 74% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.06); } }
-      .restaurant-view-splash { animation: restaurant-view-splash 1.55s cubic-bezier(.22,.61,.36,1) forwards; }
-      .restaurant-view-splash-logo { animation: restaurant-view-logo 1.55s cubic-bezier(.22,.61,.36,1) forwards; }
+      .restaurant-view-splash { animation: restaurant-view-splash 2.95s cubic-bezier(.22,.61,.36,1) forwards; }
+      .restaurant-view-splash-logo { animation: restaurant-view-logo 2.95s cubic-bezier(.22,.61,.36,1) forwards; }
       @media (prefers-reduced-motion: reduce) { .restaurant-view-splash, .restaurant-view-splash-logo { animation-duration: .01ms; } }
       .restaurant-preview-scroll { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
       .restaurant-preview-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
@@ -345,7 +345,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       .restaurant-preview-scroll { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
       .restaurant-preview-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
     `}</style> : null}
-    {!preview ? <div className="restaurant-view-splash fixed inset-0 z-[200] grid place-items-center bg-slate-950" aria-hidden="true"><div className="restaurant-view-splash-logo flex flex-col items-center gap-4"><div className="rounded-3xl bg-white px-7 py-5 shadow-2xl"><FaidatechSystemMark size={43} theme="light" animate animationDurationMs={1450} className="h-12 w-auto" /></div><span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/80">A menu made for you</span></div></div> : null}
+    {!preview ? <div className="restaurant-view-splash fixed inset-0 z-[200] grid place-items-center bg-white" aria-hidden="true"><div className="restaurant-view-splash-logo px-4 text-center"><FaidatechSystemMark size={152} theme="light" animate title="FaiDATech" className="h-auto w-[min(84vw,50rem)]" /></div></div> : null}
     <div id={preview ? "restaurant-preview" : undefined} className={frameClass} style={{ backgroundColor: visibleSurface, color: surfaceInk }}>
       {!preview ? <div ref={settingsRef} className="fixed left-3 right-3 top-3 z-[70] flex items-start gap-2">
         <button type="button" aria-label={settingsOpen ? "Close display controls" : "Open display controls"} aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-stone-200 bg-white/95 text-stone-700 shadow-lg backdrop-blur transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700">
