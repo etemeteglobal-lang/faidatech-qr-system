@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { WizardForm } from "@/components/dashboard/wizard/model";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 
 type Props = {
   form: WizardForm;
-  /** Public destination URL to encode. Falls back to a preview placeholder when unpublished. */
+  /** Existing public destination route. When absent, no QR is shown until publication. */
   destinationUrl?: string;
 };
 
@@ -25,6 +25,7 @@ type FrameStyle = WizardForm["profile"]["qrFrame"];
 export default function LiveQrPreview({ form, destinationUrl }: Props) {
   const [matrix, setMatrix] = useState<{ size: number; get: (x: number, y: number) => number } | null>(null);
   const [encodeError, setEncodeError] = useState(false);
+  const [target, setTarget] = useState("");
 
   const foreground = form.branding.qrForeground || "#0F172A";
   const background = form.profile.qrPageBackground || "#FFFFFF";
@@ -36,28 +37,26 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
   const brandName = form.branding.brandName.trim() || form.title.trim() || "Restaurant";
   const badgeLabel = (form.restaurant.badgeTemplate || "DINING").toUpperCase();
 
-  const target = useMemo(() => {
-    const raw = (destinationUrl ?? "").trim();
-    if (raw) {
-      try {
-        return new URL(raw, typeof window !== "undefined" ? window.location.origin : "https://preview.faidatech.example").toString();
-      } catch {
-        return raw;
-      }
-    }
-    return "https://faidatech.pro.et/preview/restaurant";
-  }, [destinationUrl]);
-
   useEffect(() => {
+    const raw = (destinationUrl ?? "").trim();
+    if (!raw) {
+      setTarget("");
+      setMatrix(null);
+      setEncodeError(false);
+      return;
+    }
     let cancelled = false;
     try {
-      const qr = QRCode.create(target, { errorCorrectionLevel: "H" });
+      const resolvedTarget = new URL(raw, window.location.origin).toString();
+      const qr = QRCode.create(resolvedTarget, { errorCorrectionLevel: "H" });
       if (!cancelled) {
+        setTarget(resolvedTarget);
         setMatrix(qr.modules);
         setEncodeError(false);
       }
     } catch {
       if (!cancelled) {
+        setTarget(raw);
         setMatrix(null);
         setEncodeError(true);
       }
@@ -65,7 +64,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [target]);
+  }, [destinationUrl]);
 
   const size = matrix?.size ?? 29;
   const quiet = 4;
@@ -126,7 +125,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
         <div>
           <h4 className="text-sm font-semibold text-stone-800">Live QR preview</h4>
           <p className="mt-0.5 text-xs text-stone-500">
-            {destinationUrl ? "This is the scannable code guests will receive. It updates as you change the style controls." : "Preview of the scannable code. The final code is assigned when you publish."}
+            {destinationUrl ? "This code encodes the actual public restaurant route shown below." : "Unpublished draft. A guest QR route is not assigned yet, so no scannable code is shown."}
           </p>
         </div>
         <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[9px] font-bold tracking-wide text-stone-600">{badgeLabel}</span>
@@ -134,7 +133,12 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="flex min-h-56 items-center justify-center rounded-xl bg-stone-100 p-4">
-          <div className="relative w-full max-w-56">
+          {!destinationUrl ? <div role="status" className="max-w-xs rounded-2xl border border-dashed border-amber-400 bg-amber-50 px-5 py-6 text-center">
+            <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-amber-100 text-lg font-bold text-amber-900" aria-hidden="true">…</span>
+            <p className="mt-3 text-xs font-bold uppercase tracking-wide text-amber-950">Unpublished preview</p>
+            <p className="mt-1.5 text-xs leading-5 text-amber-900">Publish this restaurant to receive its real public route and matching QR code.</p>
+          </div> : !matrix && !encodeError ? <p className="text-xs text-stone-500">Generating QR for the public route…</p> : null}
+          {destinationUrl && matrix ? <div className="relative w-full max-w-56">
             <svg viewBox={`0 0 ${viewWidth} ${viewHeight}`} role="img" aria-label={`Live QR preview for ${brandName}`} className="block h-auto w-full" shapeRendering="crispEdges">
               <rect width={viewWidth} height={viewHeight} fill={background} />
               {frame !== "none" ? (
@@ -171,14 +175,11 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
                 Scan me
               </span>
             ) : null}
-          </div>
+          </div> : null}
         </div>
 
         <div className="space-y-2 text-xs text-stone-600">
-          <p className="break-all">
-            <span className="font-semibold text-stone-800">Encodes: </span>
-            <span className="font-mono">{target}</span>
-          </p>
+          {target ? <p className="break-all"><span className="font-semibold text-stone-800">Encodes: </span><span className="font-mono">{target}</span></p> : <p className="rounded-lg bg-amber-50 p-2.5 text-amber-900">No guest destination is encoded in this draft.</p>}
           <p>
             <span className="font-semibold text-stone-800">Background:</span> <span className="font-mono">{background.toUpperCase()}</span>
           </p>
@@ -192,7 +193,7 @@ export default function LiveQrPreview({ form, destinationUrl }: Props) {
             <span className="font-semibold text-stone-800">Logo:</span> {logoPlacement === "none" ? "Hidden" : logoPlacement === "above" ? "Above QR" : "Center"}
           </p>
           {encodeError ? <p role="alert" className="text-rose-700">The destination URL could not be encoded. Check the public link and try again.</p> : null}
-          {!matrix && !encodeError ? <p className="text-stone-400">Generating QR…</p> : null}
+          {destinationUrl && !matrix && !encodeError ? <p className="text-stone-400">Generating QR…</p> : null}
         </div>
       </div>
     </div>

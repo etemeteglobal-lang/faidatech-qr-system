@@ -560,6 +560,10 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
         }
         return profiles;
       })(),
+      socialMainPage: (() => {
+        const saved = asRecord(asRecord(restaurant.contact).socialMainPage);
+        return Object.fromEntries(vCardSocialPresets.map((preset) => [preset, saved[preset] === true])) as RestaurantSettings["socialMainPage"];
+      })(),
       customSocialLinks: (() => {
         const custom = Array.isArray(asRecord(restaurant.contact).customSocialLinks)
           ? (asRecord(restaurant.contact).customSocialLinks as unknown[]).flatMap((value) => { const link = asRecord(value); const platform = stringAt(link, "platform"); const label = stringAt(link, "label"); const url = stringAt(link, "url"); return platform && label && url ? [{ platform, label, url }] : []; })
@@ -588,6 +592,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       brandPrimaryColor: stringAt(restaurant, "brandPrimaryColor") || form.branding.accentColor || "#14532D",
       brandAccentColor: stringAt(restaurant, "brandAccentColor") || form.restaurant.brandAccentColor || "#D97706",
       brandSurfaceColor: stringAt(restaurant, "brandSurfaceColor") || form.restaurant.brandSurfaceColor || "#FBF7EE",
+      brandTextColor: stringAt(restaurant, "brandTextColor") || form.restaurant.brandTextColor || "#292524",
       categoryOrder: Array.isArray(restaurant.categoryOrder) ? restaurant.categoryOrder.filter((name): name is string => typeof name === "string") : form.restaurant.categoryOrder,
       reservationsEnabled: asRecord(restaurant.reservations).enabled === true,
       reservationUrl: stringAt(asRecord(restaurant.reservations), "url"),
@@ -762,7 +767,7 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
       if (vCardSocialPresets.some((preset) => (form.restaurant.socialProfiles?.[preset] ?? "").trim() && !normalizeVCardSocialUrl(preset, form.restaurant.socialProfiles?.[preset] ?? ""))) return { key: "validation.profileSocialUrl" };
       if ((form.restaurant.customSocialLinks ?? []).some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
       if (form.restaurant.socialLinks.some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
-      const brandColors = [form.restaurant.brandPrimaryColor, form.restaurant.brandAccentColor, form.restaurant.brandSurfaceColor].filter((color): color is string => typeof color === "string" && Boolean(color.trim()));
+      const brandColors = [form.restaurant.brandPrimaryColor, form.restaurant.brandAccentColor, form.restaurant.brandSurfaceColor, form.restaurant.brandTextColor].filter((color): color is string => typeof color === "string" && Boolean(color.trim()));
       if (brandColors.some((color) => !/^#[\da-f]{6}$/i.test(color))) return { key: "validation.invalidAccent" };
       if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.reservationUrl.trim() && !/^https?:\/\//i.test(form.restaurant.reservationUrl.trim())) return { key: "validation.menuImageUrl" };
@@ -1082,6 +1087,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
           const raw = (form.restaurant.socialProfiles?.[preset] ?? "").trim();
           return raw ? [[preset, raw]] : [];
         })),
+        socialMainPage: Object.fromEntries(vCardSocialPresets.map((preset) => [preset, form.restaurant.socialMainPage?.[preset] === true])),
         customSocialLinks: [...(form.restaurant.customSocialLinks ?? []), ...form.restaurant.socialLinks]
           .filter((link) => link.label.trim() && link.url.trim())
           .map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })),
@@ -1099,6 +1105,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       brandPrimaryColor: optional(form.restaurant.brandPrimaryColor ?? ""),
       brandAccentColor: optional(form.restaurant.brandAccentColor ?? ""),
       brandSurfaceColor: optional(form.restaurant.brandSurfaceColor ?? ""),
+      brandTextColor: optional(form.restaurant.brandTextColor ?? ""),
       categoryOrder: categoryNames,
       reservations: {
         enabled: form.restaurant.reservationsEnabled,

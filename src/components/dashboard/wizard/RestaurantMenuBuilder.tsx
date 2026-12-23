@@ -7,7 +7,7 @@ import { createUploadProgress, uploadProfileFile, type UploadProgressState } fro
 import UploadProgressFeedback from "@/components/dashboard/wizard/UploadProgressFeedback";
 import LiveQrPreview from "@/components/dashboard/wizard/LiveQrPreview";
 import VCardIcon from "@/components/qr/VCardIcon";
-import { getReadableTextColor } from "@/lib/qr/brand-presentation";
+import { colorContrastRatio, getReadableTextColor, isScanSafeQrForeground } from "@/lib/qr/brand-presentation";
 
 type Props = {
   form: WizardForm;
@@ -148,15 +148,22 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
   const brandPrimary = (settings.brandPrimaryColor || activeBrandPreset?.primary || form.branding.accentColor || "#14532D").toUpperCase();
   const brandAccent = (settings.brandAccentColor || activeBrandPreset?.accent || "#D97706").toUpperCase();
   const brandSurface = (settings.brandSurfaceColor || activeBrandPreset?.surface || "#FBF7EE").toUpperCase();
+  const brandInk = (settings.brandTextColor || "#292524").toUpperCase();
+  const safeInk = (preferred: string, background: string) => {
+    if (/^#[\da-f]{6}$/i.test(preferred) && colorContrastRatio(preferred, background) >= 4.5) return preferred;
+    const suggested = getReadableTextColor(background);
+    if (colorContrastRatio(suggested, background) >= 4.5) return suggested;
+    return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
+  };
 
   function applyBrandPreset(presetId: string) {
     const preset = restaurantBrandPresetById(presetId);
     if (!preset) return;
     setFormAction((current) => ({
       ...current,
-      branding: { ...current.branding, accentColor: preset.primary.toUpperCase(), qrForeground: preset.primary.toUpperCase() },
-      profile: { ...current.profile, qrEyeColor: preset.primary.toUpperCase(), qrPageBackground: "#FFFFFF" },
-      restaurant: { ...current.restaurant, brandPresetId: preset.id, brandPrimaryColor: preset.primary.toUpperCase(), brandAccentColor: preset.accent.toUpperCase(), brandSurfaceColor: preset.surface.toUpperCase() },
+      branding: { ...current.branding, accentColor: preset.primary.toUpperCase(), ...(isScanSafeQrForeground(preset.primary) ? { qrForeground: preset.primary.toUpperCase() } : {}) },
+      profile: { ...current.profile, ...(isScanSafeQrForeground(preset.primary) ? { qrEyeColor: preset.primary.toUpperCase() } : {}), qrPageBackground: "#FFFFFF" },
+      restaurant: { ...current.restaurant, brandPresetId: preset.id, brandPrimaryColor: preset.primary.toUpperCase(), brandAccentColor: preset.accent.toUpperCase(), brandSurfaceColor: preset.surface.toUpperCase(), brandTextColor: getReadableTextColor(preset.surface) },
     }));
   }
 
@@ -165,10 +172,14 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
     setFormAction((current) => {
       const restaurant = { ...current.restaurant, [field]: next, brandPresetId: "custom" as const };
       if (field === "brandPrimaryColor") {
-        return { ...current, branding: { ...current.branding, accentColor: next, qrForeground: next }, profile: { ...current.profile, qrEyeColor: next }, restaurant };
+        return { ...current, branding: { ...current.branding, accentColor: next, ...(isScanSafeQrForeground(next) ? { qrForeground: next } : {}) }, profile: { ...current.profile, ...(isScanSafeQrForeground(next) ? { qrEyeColor: next } : {}) }, restaurant };
       }
       return { ...current, restaurant };
     });
+  }
+
+  function setSocialMainPage(preset: RestaurantSocialPreset, visible: boolean) {
+    updateRestaurant({ socialMainPage: { ...(settings.socialMainPage ?? {}), [preset]: visible } });
   }
 
   function setSocialProfile(preset: RestaurantSocialPreset, value: string) {
@@ -232,7 +243,7 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
             </button>;
           })}
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
             <input type="color" aria-label="Custom primary color" value={brandPrimary} onChange={(event) => applyBrandColor("brandPrimaryColor", event.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
             <span><span className="block">Primary color</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandPrimary}</span></span>
@@ -245,11 +256,15 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
             <input type="color" aria-label="Custom surface color" value={brandSurface} onChange={(event) => applyBrandColor("brandSurfaceColor", event.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
             <span><span className="block">Surface color</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandSurface}</span></span>
           </label>
+          <label className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
+            <input type="color" aria-label="Preferred text ink color" value={brandInk} onChange={(event) => updateRestaurant({ brandTextColor: event.target.value.toUpperCase(), brandPresetId: "custom" })} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <span><span className="block">Text ink</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandInk}</span></span>
+          </label>
         </div>
-        <p className="text-[10px] leading-4 text-stone-500">Current identity: <strong className="text-stone-700">{activeBrandPreset ? activeBrandPreset.name : "Custom colors"}</strong>. Editing a color switches to Custom and updates the QR ink and eye color when you change the primary color.</p>
+        <p className="text-[10px] leading-4 text-stone-500">Current identity: <strong className="text-stone-700">{activeBrandPreset ? activeBrandPreset.name : "Custom colors"}</strong>. Text ink is automatically replaced with a high-contrast fallback on any brand color where it would be hard to read. Primary color updates QR ink and eye color only when scan-safe.</p>
         <div className="flex items-center gap-3 rounded-xl border border-stone-200 p-3" style={{ backgroundColor: brandSurface }}>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black" style={{ backgroundColor: brandPrimary, color: getReadableTextColor(brandPrimary) }}>{(form.title.trim().slice(0, 1) || "R").toUpperCase()}</span>
-          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-stone-900">{form.title.trim() || "Your restaurant"}</span><span className="mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ backgroundColor: brandAccent, color: getReadableTextColor(brandAccent) }}>Reserve Table</span></span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black" style={{ backgroundColor: brandPrimary, color: safeInk(brandInk, brandPrimary) }}>{(form.title.trim().slice(0, 1) || "R").toUpperCase()}</span>
+          <span className="min-w-0"><span className="block truncate text-sm font-semibold" style={{ color: safeInk(brandInk, brandSurface) }}>{form.title.trim() || "Your restaurant"}</span><span className="mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ backgroundColor: brandAccent, color: safeInk(brandInk, brandAccent) }}>Reserve Table</span></span>
         </div>
       </section>
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><div><h3 className="text-sm font-semibold text-stone-900">Service mode preset</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Choose the closest service style; you can adjust the defaults below.</p></div><div className="grid gap-2">{modes.map((mode) => <button key={mode.id} type="button" onClick={() => selectMode(mode.id)} aria-pressed={settings.serviceMode === mode.id} className={`rounded-xl border p-3 text-left transition ${settings.serviceMode === mode.id ? "border-stone-800 bg-stone-100 ring-1 ring-stone-800" : "border-stone-200 bg-white hover:bg-stone-50"}`}><span className="block text-xs font-semibold text-stone-900">{mode.title}</span><span className="mt-1 block text-[10px] leading-4 text-stone-500">{mode.note}</span></button>)}</div></section>
@@ -260,11 +275,14 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
             {restaurantSocialPresets.map((platform) => {
               const value = settings.socialProfiles?.[platform] ?? "";
               const builtUrl = value.trim() ? normalizeVCardSocialUrl(platform as VCardSocialPreset, value) : "";
-              return <label key={platform} className="block text-xs font-semibold text-stone-700">
+              return <div key={platform} className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
+                <label className="block">
                 <span className="flex items-center gap-2"><VCardIcon name={platform} size={17} />{restaurantSocialLabels[platform]}</span>
                 <input type="text" dir="auto" value={value} onChange={(event) => setSocialProfile(platform, event.target.value)} placeholder={restaurantSocialPlaceholders[platform]} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" />
                 {builtUrl ? <span className="mt-1 block truncate font-mono text-[10px] font-normal text-stone-400" title={builtUrl}>{builtUrl}</span> : value.trim() ? <span className="mt-1 block text-[10px] font-normal text-rose-600">Enter a valid handle or profile URL</span> : null}
-              </label>;
+                </label>
+                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-[10px] font-semibold text-stone-600"><input type="checkbox" checked={settings.socialMainPage?.[platform] === true} onChange={(event) => setSocialMainPage(platform, event.target.checked)} className="h-3.5 w-3.5 rounded accent-stone-800" />Show on main page</label>
+              </div>;
             })}
           </div>
           <div className="flex items-center justify-between gap-3"><div><h4 className="text-xs font-semibold text-stone-700">Custom links</h4><p className="mt-0.5 text-[11px] leading-5 text-stone-500">Add a label and URL for any other profile or destination.</p></div><button type="button" onClick={() => updateCustomSocialLinks([...customSocialLinks, { platform: "Custom", label: "", url: "" }])} className="shrink-0 rounded-lg border border-stone-200 px-3 py-2 text-[10px] font-bold text-stone-700 hover:border-stone-400">＋ Add custom link</button></div>

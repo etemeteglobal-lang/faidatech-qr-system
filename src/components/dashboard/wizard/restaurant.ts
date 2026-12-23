@@ -70,6 +70,8 @@ export type RestaurantSettings = {
   socialLinks: { platform: string; label: string; url: string }[];
   /** Ready-made social/messaging handles (username, phone, or full URL). Optional for backward compatibility. */
   socialProfiles?: Partial<Record<RestaurantSocialPreset, string>>;
+  /** Explicit per-network visibility on the main restaurant page; all remain available in the drawer. */
+  socialMainPage?: Partial<Record<RestaurantSocialPreset, boolean>>;
   /** Custom links beyond the ready presets (legacy repeater rows kept as custom links). */
   customSocialLinks?: { platform: string; label: string; url: string }[];
   /** Chosen brand identity preset id, or "custom" when the pickers were edited manually. */
@@ -78,6 +80,8 @@ export type RestaurantSettings = {
   brandPrimaryColor?: string;
   brandAccentColor?: string;
   brandSurfaceColor?: string;
+  /** Preferred text ink; preview falls back to a contrasting ink when this choice is unsafe. */
+  brandTextColor?: string;
   categoryOrder: string[];
   reservationsEnabled: boolean;
   reservationUrl: string;
@@ -134,11 +138,13 @@ export function emptyRestaurantSettings(): RestaurantSettings {
     contactEmail: "",
     socialLinks: [],
     socialProfiles: {},
+    socialMainPage: {},
     customSocialLinks: [],
     brandPresetId: "ethiopian-heritage",
     brandPrimaryColor: "#14532D",
     brandAccentColor: "#D97706",
     brandSurfaceColor: "#FBF7EE",
+    brandTextColor: "#292524",
     categoryOrder: [...restaurantCategorySuggestions],
     reservationsEnabled: true,
     reservationUrl: "",
