@@ -61,6 +61,11 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
   const phone = restaurant.contactPhone.trim() || restaurant.conciergePhone.trim();
   const visibleSocialLinks = restaurant.socialLinks.filter((link) => link.url.trim());
+  const brandPrimary = (restaurant.brandPrimaryColor || accentColor || "#14532D").toUpperCase();
+  const brandAccent = (restaurant.brandAccentColor || accentColor || "#D97706").toUpperCase();
+  const brandSurface = (restaurant.brandSurfaceColor || "").trim();
+  const effectiveAccent = restaurant.brandPrimaryColor ? brandPrimary : accentColor;
+  const effectiveSurface = brandSurface && /^#[0-9A-Fa-f]{6}$/.test(brandSurface) ? brandSurface : undefined;
   const callHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "";
   const supportPhone = process.env.NEXT_PUBLIC_FAIDATECH_PHONE?.trim() || "+251975498916";
   const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
@@ -221,7 +226,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       .restaurant-preview-scroll { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
       .restaurant-preview-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
     `}</style> : null}
-    <div className={frameClass}>
+    <div className={frameClass} style={effectiveSurface ? { backgroundColor: effectiveSurface } : undefined}>
       {!preview ? <div ref={settingsRef} className="fixed left-3 right-3 top-3 z-[70] flex items-start gap-2">
         <button type="button" aria-label={settingsOpen ? "Close display controls" : "Open display controls"} aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-stone-200 bg-white/95 text-stone-700 shadow-lg backdrop-blur transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8"><circle cx="12" cy="12" r="3"/><path strokeLinecap="round" strokeLinejoin="round" d="m19.4 15 .1.1 1.2.9-1.2 2.1-1.5-.6a8 8 0 0 1-1.6.9l-.3 1.6h-2.4l-.3-1.6a8 8 0 0 1-1.6-.9l-1.5.6-1.2-2.1 1.2-.9a7 7 0 0 1 0-1.8l-1.2-.9 1.2-2.1 1.5.6a8 8 0 0 1 1.6-.9l.3-1.6h2.4l.3 1.6a8 8 0 0 1 1.6.9l1.5-.6 1.2 2.1-1.2.9a7 7 0 0 1 0 1.8Z"/></svg>
@@ -244,7 +249,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
 
         <main className="mx-auto w-full max-w-3xl px-4 pb-6 sm:px-6">
           <div className="relative z-10 -mt-11 flex justify-center">
-            {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[5.5rem] w-[5.5rem] rounded-2xl border-2 border-[#fbfaf7] bg-white object-contain p-1 shadow-md" /> : <span className="grid h-[5.5rem] w-[5.5rem] place-items-center rounded-2xl border-2 border-[#fbfaf7] bg-stone-800 text-3xl font-bold text-white shadow-md">{brandName.slice(0, 1) || "R"}</span>}
+            {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[5.5rem] w-[5.5rem] rounded-2xl border-2 border-[#fbfaf7] bg-white object-contain p-1 shadow-md" /> : <span className="grid h-[5.5rem] w-[5.5rem] place-items-center rounded-2xl border-2 border-[#fbfaf7] text-3xl font-bold shadow-md" style={{ backgroundColor: brandPrimary, color: "#FFFFFF" }}>{brandName.slice(0, 1) || "R"}</span>}
           </div>
           <div className="pt-3 text-center">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-500">{restaurant.cuisineTags.slice(0, 3).join(" · ") || brandName}</p>
@@ -257,7 +262,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
           </div>
 
           <div className={`mt-5 grid gap-2.5 ${restaurant.reservationsEnabled ? "grid-cols-2" : "grid-cols-1"}`}>
-            {restaurant.reservationsEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl px-3 py-2.5 text-xs font-bold text-white shadow-sm" style={{ backgroundColor: accentColor }}>Reserve Table</button> : null}
+            {restaurant.reservationsEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl px-3 py-2.5 text-xs font-bold text-white shadow-sm" style={{ backgroundColor: effectiveAccent }}>Reserve Table</button> : null}
             <a href="#dining-menu" className="grid min-h-11 place-items-center rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold text-stone-800">View Menu</a>
           </div>
           {restaurant.styleTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{restaurant.styleTags.map((tag) => <span key={tag} className="rounded-full bg-stone-100 px-2.5 py-1 text-[9px] font-medium text-stone-600">{tag}</span>)}</div> : null}
@@ -297,7 +302,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
       </div>
 
       {restaurant.tableOrderingEnabled ? <div className={`${preview ? "shrink-0" : "sticky bottom-0 z-20"} border-t border-stone-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(28,25,23,0.08)] backdrop-blur`}>
-        <div className="mx-auto flex max-w-3xl items-center gap-2"><button type="button" onClick={() => setOrderSheetOpen(true)} className="flex min-h-11 flex-1 items-center justify-between rounded-xl px-4 text-xs font-bold text-white" style={{ backgroundColor: accentColor }}><span>Table Order</span><span>{Object.values(quantities).reduce((sum, value) => sum + value, 0)} items</span></button></div>
+        <div className="mx-auto flex max-w-3xl items-center gap-2"><button type="button" onClick={() => setOrderSheetOpen(true)} className="flex min-h-11 flex-1 items-center justify-between rounded-xl px-4 text-xs font-bold text-white" style={{ backgroundColor: effectiveAccent }}><span>Table Order</span><span>{Object.values(quantities).reduce((sum, value) => sum + value, 0)} items</span></button></div>
       </div> : null}
       {preview ? <div className="flex h-6 shrink-0 items-center justify-center bg-slate-900"><span className="h-1 w-14 rounded-full bg-slate-500" /></div> : null}
 

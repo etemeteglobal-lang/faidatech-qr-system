@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, type Dispatch, type SetStateAction } from "react";
-import type { WizardForm } from "@/components/dashboard/wizard/model";
-import { restaurantCategorySuggestions, restaurantPaymentPresets, type RestaurantMarket, type RestaurantMode, type RestaurantPaymentMethod } from "@/components/dashboard/wizard/restaurant";
+import { normalizeVCardSocialUrl, type VCardSocialPreset, type WizardForm } from "@/components/dashboard/wizard/model";
+import { restaurantBrandPresetById, restaurantBrandPresets, restaurantCategorySuggestions, restaurantPaymentPresets, restaurantSocialLabels, restaurantSocialPresets, type RestaurantMarket, type RestaurantMode, type RestaurantPaymentMethod, type RestaurantSocialPreset } from "@/components/dashboard/wizard/restaurant";
 import { createUploadProgress, uploadProfileFile, type UploadProgressState } from "@/lib/profile/upload";
 import UploadProgressFeedback from "@/components/dashboard/wizard/UploadProgressFeedback";
+import LiveQrPreview from "@/components/dashboard/wizard/LiveQrPreview";
+import VCardIcon from "@/components/qr/VCardIcon";
+import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 
 type Props = {
   form: WizardForm;
@@ -22,6 +25,16 @@ const modes: { id: RestaurantMode; title: string; note: string }[] = [
 ];
 const dietaryOptions = ["Vegetarian", "Vegan", "Gluten-Free", "Spicy", "Signature"];
 const currencies = ["ETB", "USD", "EUR", "GBP", "KES"];
+const restaurantSocialPlaceholders: Record<RestaurantSocialPreset, string> = {
+  telegram: "@username",
+  whatsapp: "+251 9… or wa.me link",
+  linkedin: "username or linkedin.com/in/…",
+  x: "@username",
+  instagram: "@username",
+  youtube: "@channel or channel URL",
+  tiktok: "@username",
+  meeting: "calendly.com/username or meeting URL",
+};
 
 type UploadTarget = "logo" | "hero" | { itemIndex: number };
 type UploadEnvelope = { data?: { url?: string }; error?: { message?: string } };
@@ -131,6 +144,42 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
     updateRestaurant({ paymentMethods: settings.paymentMethods.map((method, methodIndex) => methodIndex === index ? { ...method, ...patch } : method) });
   }
 
+  const activeBrandPreset = restaurantBrandPresetById(settings.brandPresetId ?? "");
+  const brandPrimary = (settings.brandPrimaryColor || activeBrandPreset?.primary || form.branding.accentColor || "#14532D").toUpperCase();
+  const brandAccent = (settings.brandAccentColor || activeBrandPreset?.accent || "#D97706").toUpperCase();
+  const brandSurface = (settings.brandSurfaceColor || activeBrandPreset?.surface || "#FBF7EE").toUpperCase();
+
+  function applyBrandPreset(presetId: string) {
+    const preset = restaurantBrandPresetById(presetId);
+    if (!preset) return;
+    setFormAction((current) => ({
+      ...current,
+      branding: { ...current.branding, accentColor: preset.primary.toUpperCase(), qrForeground: preset.primary.toUpperCase() },
+      profile: { ...current.profile, qrEyeColor: preset.primary.toUpperCase(), qrPageBackground: "#FFFFFF" },
+      restaurant: { ...current.restaurant, brandPresetId: preset.id, brandPrimaryColor: preset.primary.toUpperCase(), brandAccentColor: preset.accent.toUpperCase(), brandSurfaceColor: preset.surface.toUpperCase() },
+    }));
+  }
+
+  function applyBrandColor(field: "brandPrimaryColor" | "brandAccentColor" | "brandSurfaceColor", value: string) {
+    const next = value.toUpperCase();
+    setFormAction((current) => {
+      const restaurant = { ...current.restaurant, [field]: next, brandPresetId: "custom" as const };
+      if (field === "brandPrimaryColor") {
+        return { ...current, branding: { ...current.branding, accentColor: next, qrForeground: next }, profile: { ...current.profile, qrEyeColor: next }, restaurant };
+      }
+      return { ...current, restaurant };
+    });
+  }
+
+  function setSocialProfile(preset: RestaurantSocialPreset, value: string) {
+    updateRestaurant({ socialProfiles: { ...(settings.socialProfiles ?? {}), [preset]: value } });
+  }
+
+  const customSocialLinks = settings.customSocialLinks ?? settings.socialLinks;
+  function updateCustomSocialLinks(rows: { platform: string; label: string; url: string }[]) {
+    updateRestaurant({ customSocialLinks: rows, socialLinks: [] });
+  }
+
   async function copyPublicUrl() {
     if (!publicPath) return;
     try {
@@ -163,9 +212,70 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
         {uploadError ? <p role="alert" className="text-xs text-rose-700">{uploadError}</p> : null}{assetNotice ? <p role="status" className="text-xs text-stone-600">{assetNotice}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2"><Input label="Cuisine tags · comma separated" value={settings.cuisineTags.join(", ")} onChange={(value) => updateRestaurant({ cuisineTags: parseTags(value) })} placeholder="Modern Ethiopian, Seasonal" /><Input label="Dining style tags · comma separated" value={settings.styleTags.join(", ")} onChange={(value) => updateRestaurant({ styleTags: parseTags(value) })} placeholder="Chef-led, Candlelit, Shared plates" /></div>
       </section>
+      <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5" aria-labelledby="restaurant-brand-identity-title">
+        <div><h3 id="restaurant-brand-identity-title" className="text-sm font-semibold text-stone-900">Restaurant brand identity</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Choose a curated identity for your dining style, or fine-tune the primary and accent colors. The choice updates the live preview, the public restaurant view, and the QR colors immediately.</p></div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Restaurant brand identity presets">
+          {restaurantBrandPresets.map((preset) => {
+            const selected = (settings.brandPresetId ?? "") === preset.id;
+            return <button key={preset.id} type="button" role="radio" aria-checked={selected} onClick={() => applyBrandPreset(preset.id)} className={`rounded-xl border p-3 text-left transition ${selected ? "border-stone-800 bg-stone-50 ring-1 ring-stone-800" : "border-stone-200 bg-white hover:bg-stone-50"}`}>
+              <span className="flex items-center gap-2">
+                <span className="flex -space-x-1.5" aria-hidden="true">
+                  <span className="h-6 w-6 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: preset.primary }} />
+                  <span className="h-6 w-6 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: preset.accent }} />
+                  <span className="h-6 w-6 rounded-full border-2 border-white shadow-sm" style={{ backgroundColor: preset.surface }} />
+                </span>
+                <span className="min-w-0"><span className="block truncate text-xs font-semibold text-stone-900">{preset.name}</span></span>
+                {selected ? <span className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-stone-800 text-[10px] font-bold text-white" aria-hidden="true">✓</span> : null}
+              </span>
+              <span className="mt-1.5 block text-[10px] leading-4 text-stone-500">{preset.note}</span>
+              <span className="mt-1 block font-mono text-[9px] text-stone-400">{preset.primary.toUpperCase()} · {preset.accent.toUpperCase()}</span>
+            </button>;
+          })}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
+            <input type="color" aria-label="Custom primary color" value={brandPrimary} onChange={(event) => applyBrandColor("brandPrimaryColor", event.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <span><span className="block">Primary color</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandPrimary}</span></span>
+          </label>
+          <label className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
+            <input type="color" aria-label="Custom accent color" value={brandAccent} onChange={(event) => applyBrandColor("brandAccentColor", event.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <span><span className="block">Accent color</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandAccent}</span></span>
+          </label>
+          <label className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 text-xs font-semibold text-stone-700">
+            <input type="color" aria-label="Custom surface color" value={brandSurface} onChange={(event) => applyBrandColor("brandSurfaceColor", event.target.value)} className="h-10 w-12 cursor-pointer rounded-lg border-0 bg-transparent p-0" />
+            <span><span className="block">Surface color</span><span className="mt-0.5 block font-mono text-[11px] text-stone-500">{brandSurface}</span></span>
+          </label>
+        </div>
+        <p className="text-[10px] leading-4 text-stone-500">Current identity: <strong className="text-stone-700">{activeBrandPreset ? activeBrandPreset.name : "Custom colors"}</strong>. Editing a color switches to Custom and updates the QR ink and eye color when you change the primary color.</p>
+        <div className="flex items-center gap-3 rounded-xl border border-stone-200 p-3" style={{ backgroundColor: brandSurface }}>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-black" style={{ backgroundColor: brandPrimary, color: getReadableTextColor(brandPrimary) }}>{(form.title.trim().slice(0, 1) || "R").toUpperCase()}</span>
+          <span className="min-w-0"><span className="block truncate text-sm font-semibold text-stone-900">{form.title.trim() || "Your restaurant"}</span><span className="mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ backgroundColor: brandAccent, color: getReadableTextColor(brandAccent) }}>Reserve Table</span></span>
+        </div>
+      </section>
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><div><h3 className="text-sm font-semibold text-stone-900">Service mode preset</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Choose the closest service style; you can adjust the defaults below.</p></div><div className="grid gap-2">{modes.map((mode) => <button key={mode.id} type="button" onClick={() => selectMode(mode.id)} aria-pressed={settings.serviceMode === mode.id} className={`rounded-xl border p-3 text-left transition ${settings.serviceMode === mode.id ? "border-stone-800 bg-stone-100 ring-1 ring-stone-800" : "border-stone-200 bg-white hover:bg-stone-50"}`}><span className="block text-xs font-semibold text-stone-900">{mode.title}</span><span className="mt-1 block text-[10px] leading-4 text-stone-500">{mode.note}</span></button>)}</div></section>
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><h3 className="text-sm font-semibold text-stone-900">Hours, location & contact</h3><div className="grid gap-3 sm:grid-cols-2"><Input label="Operating hours" value={settings.hours} onChange={(value) => updateRestaurant({ hours: value })} placeholder="Mon–Sun · 11:00–22:00" /><Input label="Table count" value={settings.tableCount} onChange={(value) => updateRestaurant({ tableCount: value })} type="number" placeholder="24" /><Input label="Address / location" value={settings.address} onChange={(value) => updateRestaurant({ address: value })} placeholder="Bole, Addis Ababa" /><Input label="Dress code / guest note" value={settings.dressCodeNote} onChange={(value) => updateRestaurant({ dressCodeNote: value })} placeholder="Smart casual · please arrive on time" /><Input label="Contact phone" value={settings.contactPhone} onChange={(value) => updateRestaurant({ contactPhone: value })} placeholder="+251…" type="tel" /><Input label="Contact email" value={settings.contactEmail} onChange={(value) => updateRestaurant({ contactEmail: value })} placeholder="hello@restaurant.com" type="email" /></div><Toggle label="Currently open" description="Shows an open or closed status in the guest preview." checked={settings.isOpen} onChange={(value) => updateRestaurant({ isOpen: value })} />
-        <div><p className="text-xs font-semibold text-stone-700">Social media links</p><div className="mt-2 space-y-2">{settings.socialLinks.map((link, index) => <div key={`${link.platform}-${index}`} className="grid gap-2 rounded-xl bg-stone-50 p-3 sm:grid-cols-[0.8fr_1fr_1.5fr_auto]"><Input label="Platform" value={link.platform} onChange={(value) => updateRestaurant({ socialLinks: settings.socialLinks.map((row, rowIndex) => rowIndex === index ? { ...row, platform: value, label: value || row.label } : row) })} placeholder="Instagram" /><Input label="Label" value={link.label} onChange={(value) => updateRestaurant({ socialLinks: settings.socialLinks.map((row, rowIndex) => rowIndex === index ? { ...row, label: value } : row) })} placeholder="Follow us" /><Input label="Link" value={link.url} onChange={(value) => updateRestaurant({ socialLinks: settings.socialLinks.map((row, rowIndex) => rowIndex === index ? { ...row, url: value } : row) })} placeholder="https://…" type="url" /><button type="button" onClick={() => updateRestaurant({ socialLinks: settings.socialLinks.filter((_, rowIndex) => rowIndex !== index) })} aria-label="Remove social link" className="self-end rounded-lg px-2 py-2 text-xs text-rose-700">Remove</button></div>)}</div><button type="button" onClick={() => updateRestaurant({ socialLinks: [...settings.socialLinks, { platform: "Social", label: "", url: "" }] })} className="mt-2 rounded-lg border border-dashed border-stone-300 px-3 py-2 text-[10px] font-bold text-stone-700">＋ Add social link</button></div>
+        <div className="space-y-3 rounded-2xl border border-stone-200 p-4">
+          <div><h4 className="text-xs font-semibold text-stone-700">Social & messaging profiles</h4><p className="mt-0.5 text-[11px] leading-5 text-stone-500">Enter a username or handle; profile links are built automatically. Paste a full profile URL when you prefer.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {restaurantSocialPresets.map((platform) => {
+              const value = settings.socialProfiles?.[platform] ?? "";
+              const builtUrl = value.trim() ? normalizeVCardSocialUrl(platform as VCardSocialPreset, value) : "";
+              return <label key={platform} className="block text-xs font-semibold text-stone-700">
+                <span className="flex items-center gap-2"><VCardIcon name={platform} size={17} />{restaurantSocialLabels[platform]}</span>
+                <input type="text" dir="auto" value={value} onChange={(event) => setSocialProfile(platform, event.target.value)} placeholder={restaurantSocialPlaceholders[platform]} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" />
+                {builtUrl ? <span className="mt-1 block truncate font-mono text-[10px] font-normal text-stone-400" title={builtUrl}>{builtUrl}</span> : value.trim() ? <span className="mt-1 block text-[10px] font-normal text-rose-600">Enter a valid handle or profile URL</span> : null}
+              </label>;
+            })}
+          </div>
+          <div className="flex items-center justify-between gap-3"><div><h4 className="text-xs font-semibold text-stone-700">Custom links</h4><p className="mt-0.5 text-[11px] leading-5 text-stone-500">Add a label and URL for any other profile or destination.</p></div><button type="button" onClick={() => updateCustomSocialLinks([...customSocialLinks, { platform: "Custom", label: "", url: "" }])} className="shrink-0 rounded-lg border border-stone-200 px-3 py-2 text-[10px] font-bold text-stone-700 hover:border-stone-400">＋ Add custom link</button></div>
+          {customSocialLinks.map((link, index) => (
+            <div key={index} className="grid gap-2 rounded-xl bg-stone-50 p-3 sm:grid-cols-[1fr_1.5fr_auto]">
+              <Input label="Link label" value={link.label} onChange={(value) => updateCustomSocialLinks(customSocialLinks.map((row, rowIndex) => rowIndex === index ? { ...row, platform: "Custom", label: value } : row))} placeholder="Follow us" />
+              <Input label="Link URL" value={link.url} onChange={(value) => updateCustomSocialLinks(customSocialLinks.map((row, rowIndex) => rowIndex === index ? { ...row, url: value } : row))} placeholder="https://…" type="url" />
+              <button type="button" onClick={() => updateCustomSocialLinks(customSocialLinks.filter((_, rowIndex) => rowIndex !== index))} aria-label="Remove custom link" className="self-end rounded-lg px-2 py-2 text-xs text-rose-700">Remove</button>
+            </div>
+          ))}
+        </div>
       </section>
     </div> : null}
 
@@ -211,10 +321,12 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
         [settings.paymentMethods.some((method) => method.enabled), "At least one payment method active"],
       ].map(([ok, label]) => <div key={String(label)} className="flex items-center gap-2 rounded-lg bg-stone-50 px-3 py-2 text-[11px] text-stone-700"><span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-500"}`}>{ok ? "✓" : "—"}</span>{label}</div>)}</div></section>
       <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><div><h3 className="text-sm font-semibold text-stone-900">QR code identity</h3><p className="mt-1 text-[11px] text-stone-500">Style and colors use the existing QR-safe presentation settings.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-stone-700">QR style / frame<select value={form.profile.qrFrame} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrFrame: event.target.value as WizardForm["profile"]["qrFrame"] } })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal"><option value="rounded">Rounded</option><option value="square">Square</option><option value="badge">Badge</option><option value="circle">Circle</option><option value="brand">Brand frame</option></select></label><label className="block text-xs font-semibold text-stone-700">QR modules<select value={form.profile.qrDots} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrDots: event.target.value as WizardForm["profile"]["qrDots"] } })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal"><option value="square">Square</option><option value="round">Round</option><option value="circle">Circle</option><option value="diamond">Diamond</option></select></label>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-xs font-semibold text-stone-700">QR style / frame<select value={form.profile.qrFrame} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrFrame: event.target.value as WizardForm["profile"]["qrFrame"] } })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal"><option value="none">None</option><option value="rounded">Rounded</option><option value="square">Square</option><option value="badge">Badge</option><option value="circle">Circle</option><option value="brand">Brand frame</option></select></label><label className="block text-xs font-semibold text-stone-700">QR modules<select value={form.profile.qrDots} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrDots: event.target.value as WizardForm["profile"]["qrDots"] } })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal"><option value="square">Square</option><option value="round">Round</option><option value="circle">Circle</option><option value="diamond">Diamond</option><option value="heart">Heart</option><option value="line">Line / Bars</option></select></label>
           <label className="flex items-center gap-2 rounded-xl border border-stone-200 p-3 text-xs font-semibold text-stone-700"><input type="color" value={form.branding.qrForeground} onChange={(event) => setFormAction({ ...form, branding: { ...form.branding, qrForeground: event.target.value.toUpperCase() } })} className="h-9 w-10 rounded border-0 bg-transparent p-0" />QR foreground color</label><label className="flex items-center gap-2 rounded-xl border border-stone-200 p-3 text-xs font-semibold text-stone-700"><input type="color" value={form.profile.qrPageBackground} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrPageBackground: event.target.value.toUpperCase() } })} className="h-9 w-10 rounded border-0 bg-transparent p-0" />QR background color</label>
+          <label className="flex items-center gap-2 rounded-xl border border-stone-200 p-3 text-xs font-semibold text-stone-700"><input type="color" value={form.profile.qrEyeColor} onChange={(event) => setFormAction({ ...form, profile: { ...form.profile, qrEyeColor: event.target.value.toUpperCase() } })} className="h-9 w-10 rounded border-0 bg-transparent p-0" />QR eyes / frame color</label>
           <Toggle label="Center restaurant logo" checked={settings.centerLogo} onChange={(value) => { updateRestaurant({ centerLogo: value }); setFormAction((current) => ({ ...current, profile: { ...current.profile, qrLogoPlacement: value ? "center" : "none" } })); }} /><label className="block text-xs font-semibold text-stone-700">Badge template<select value={settings.badgeTemplate} onChange={(event) => updateRestaurant({ badgeTemplate: event.target.value })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal"><option value="DINING">Dining classic</option><option value="RESERVE">Reserve table</option><option value="MENU">View menu</option><option value="BRAND">Brand name badge</option></select></label>
         </div>
+        <LiveQrPreview form={form} destinationUrl={publicPath} />
         <div className="flex flex-wrap gap-2">{["SVG", "PNG", "PDF"].map((format) => <span key={format} className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-[9px] font-bold tracking-wide text-stone-600">{format} export after publish</span>)}</div>
       </section>
       <section className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><h3 className="text-xs font-semibold text-stone-800">Live guest URL</h3>{publicPath ? <div className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 text-[10px] text-stone-700">{typeof window === "undefined" ? publicPath : new URL(publicPath, window.location.origin).toString()}</code><button type="button" onClick={() => void copyPublicUrl()} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">Copy URL</button></div> : <p className="mt-1 text-[10px] text-stone-500">Your short public link is assigned when you publish.</p>}{copyMessage ? <p role="status" className="mt-2 text-[10px] text-emerald-800">{copyMessage}</p> : null}</section>

@@ -539,7 +539,55 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       address: stringAt(restaurant, "address"),
       contactPhone: stringAt(asRecord(restaurant.contact), "phone") || stringAt(asRecord(restaurant.reservations), "phone"),
       contactEmail: stringAt(asRecord(restaurant.contact), "email"),
-      socialLinks: Array.isArray(asRecord(restaurant.contact).socialLinks) ? (asRecord(restaurant.contact).socialLinks as unknown[]).flatMap((value) => { const link = asRecord(value); const platform = stringAt(link, "platform"); const label = stringAt(link, "label"); const url = stringAt(link, "url"); return platform && label && url ? [{ platform, label, url }] : []; }) : [],
+      // Backward compatible: saved payloads may carry ready socialProfiles (handle map) and/or
+      // customSocialLinks, or only the legacy flat socialLinks array. Preset links are folded
+      // back into handles; anything else stays as a custom link.
+      socialProfiles: (() => {
+        const profiles = emptyVCardSocialProfiles();
+        const saved = asRecord(asRecord(restaurant.contact).socialProfiles);
+        for (const preset of vCardSocialPresets) {
+          const raw = stringAt(saved, preset);
+          if (raw.trim()) profiles[preset] = vCardSocialInputFromUrl(preset, raw);
+        }
+        if (Array.isArray(asRecord(restaurant.contact).socialLinks)) {
+          for (const value of asRecord(restaurant.contact).socialLinks as unknown[]) {
+            const link = asRecord(value);
+            const platform = stringAt(link, "platform");
+            const url = stringAt(link, "url");
+            const preset = vCardSocialPresetForPlatform(platform);
+            if (preset && url && !profiles[preset]) profiles[preset] = vCardSocialInputFromUrl(preset, url);
+          }
+        }
+        return profiles;
+      })(),
+      customSocialLinks: (() => {
+        const custom = Array.isArray(asRecord(restaurant.contact).customSocialLinks)
+          ? (asRecord(restaurant.contact).customSocialLinks as unknown[]).flatMap((value) => { const link = asRecord(value); const platform = stringAt(link, "platform"); const label = stringAt(link, "label"); const url = stringAt(link, "url"); return platform && label && url ? [{ platform, label, url }] : []; })
+          : [];
+        const presetKeys = new Set<string>();
+        const savedProfiles = asRecord(asRecord(restaurant.contact).socialProfiles);
+        for (const preset of vCardSocialPresets) if (stringAt(savedProfiles, preset).trim()) presetKeys.add(preset);
+        const legacy = Array.isArray(asRecord(restaurant.contact).socialLinks)
+          ? (asRecord(restaurant.contact).socialLinks as unknown[]).flatMap((value) => {
+              const link = asRecord(value);
+              const platform = stringAt(link, "platform");
+              const label = stringAt(link, "label");
+              const url = stringAt(link, "url");
+              if (!platform || !label || !url) return [];
+              const preset = vCardSocialPresetForPlatform(platform);
+              // Legacy rows that map to a preset already captured above are not duplicated as custom links.
+              if (preset && presetKeys.has(preset)) return [];
+              if (preset && !custom.length && !presetKeys.has(preset)) return [];
+              return [{ platform, label, url }];
+            })
+          : [];
+        return [...custom, ...legacy];
+      })(),
+      socialLinks: [],
+      brandPresetId: stringAt(restaurant, "brandPresetId") || form.restaurant.brandPresetId || "custom",
+      brandPrimaryColor: stringAt(restaurant, "brandPrimaryColor") || form.branding.accentColor || "#14532D",
+      brandAccentColor: stringAt(restaurant, "brandAccentColor") || form.restaurant.brandAccentColor || "#D97706",
+      brandSurfaceColor: stringAt(restaurant, "brandSurfaceColor") || form.restaurant.brandSurfaceColor || "#FBF7EE",
       categoryOrder: Array.isArray(restaurant.categoryOrder) ? restaurant.categoryOrder.filter((name): name is string => typeof name === "string") : form.restaurant.categoryOrder,
       reservationsEnabled: asRecord(restaurant.reservations).enabled === true,
       reservationUrl: stringAt(asRecord(restaurant.reservations), "url"),
@@ -711,7 +759,11 @@ function findWizardValidationError(form: WizardForm): { key: MessageKey } | null
     if (items.some((item) => item.imageUrl.trim() && (restaurantMode ? !isSafeLogoUrl(item.imageUrl.trim()) : !/^https?:\/\//i.test(item.imageUrl.trim())))) return { key: "validation.menuImageUrl" };
     if (restaurantMode) {
       if (form.restaurant.contactEmail.trim() && !/^\S+@\S+\.\S+$/.test(form.restaurant.contactEmail.trim())) return { key: "validation.email" };
+      if (vCardSocialPresets.some((preset) => (form.restaurant.socialProfiles?.[preset] ?? "").trim() && !normalizeVCardSocialUrl(preset, form.restaurant.socialProfiles?.[preset] ?? ""))) return { key: "validation.profileSocialUrl" };
+      if ((form.restaurant.customSocialLinks ?? []).some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
       if (form.restaurant.socialLinks.some((link) => (link.label.trim() || link.url.trim()) && (!link.label.trim() || !link.url.trim() || !/^https?:\/\//i.test(link.url.trim())))) return { key: "validation.profileSocialUrl" };
+      const brandColors = [form.restaurant.brandPrimaryColor, form.restaurant.brandAccentColor, form.restaurant.brandSurfaceColor].filter((color): color is string => typeof color === "string" && Boolean(color.trim()));
+      if (brandColors.some((color) => !/^#[\da-f]{6}$/i.test(color))) return { key: "validation.invalidAccent" };
       if (form.restaurant.heroImageUrl.trim() && !isSafeLogoUrl(form.restaurant.heroImageUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.reservationUrl.trim() && !/^https?:\/\//i.test(form.restaurant.reservationUrl.trim())) return { key: "validation.menuImageUrl" };
       if (form.restaurant.paymentMethods.some((method) => method.link.trim() && !/^https?:\/\//i.test(method.link.trim()))) return { key: "validation.menuImageUrl" };
@@ -784,7 +836,15 @@ function describeInvalidField(form: WizardForm, key: MessageKey): string {
     if (badUrl(form.profile.announcements.find((item) => badUrl(item.mediaUrl ?? ""))?.mediaUrl ?? "") || form.profile.announcements.some((item) => item.type && item.type !== "text" && (item.text.trim() || item.badge?.trim() || item.link?.trim()) && !item.mediaUrl?.trim())) return "Announcements > Media URL (enter a valid HTTP or HTTPS URL, or upload media)";
     return "Profile > Credentials > File URL (enter a valid HTTP or HTTPS URL)";
   }
+  if (form.menuSectorId === "restaurant-dining" && key === "validation.profileSocialUrl") {
+    const invalidPreset = vCardSocialPresets.find((preset) => (form.restaurant.socialProfiles?.[preset] ?? "").trim() && !normalizeVCardSocialUrl(preset, form.restaurant.socialProfiles?.[preset] ?? ""));
+    if (invalidPreset) return `Identity & dining mode > ${vCardSocialLabels[invalidPreset]} (enter a username/handle or full profile URL)`;
+    const customIndex = (form.restaurant.customSocialLinks ?? []).findIndex((item) => (item.label.trim() || item.url.trim()) && (!item.label.trim() || !item.url.trim() || badUrl(item.url)));
+    if (customIndex >= 0) return `Identity & dining mode > Custom link ${customIndex + 1} > Label and valid URL required`;
+    return "Identity & dining mode > Social media links";
+  }
   if (key === "validation.profileSocialUrl") return `Profile > Social links > ${form.profile.socialLinks.findIndex((item) => badUrl(item.url)) + 1} > URL`;
+  if (form.menuSectorId === "restaurant-dining" && key === "validation.invalidAccent") return "Identity & dining mode > Brand identity colors (choose a valid #RRGGBB color)";
   if (key === "validation.profileMapUrl") return "Profile > Map URL";
   if (key === "validation.email") return form.purpose === "SECTOR_PROFILE" ? "Profile > Email" : "Contact details > Email";
   if (key === "validation.profileNameRequired") return "Profile > First name and Last name";
@@ -1016,8 +1076,29 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       contact: {
         phone: optional(form.restaurant.contactPhone),
         email: optional(form.restaurant.contactEmail),
-        socialLinks: form.restaurant.socialLinks.filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Social", label: link.label.trim(), url: link.url.trim() })),
+        // Ready presets: store the built profile URL (public view + legacy readers) and the
+        // raw handle map so the wizard can re-open with handles intact.
+        socialProfiles: Object.fromEntries(vCardSocialPresets.flatMap((preset) => {
+          const raw = (form.restaurant.socialProfiles?.[preset] ?? "").trim();
+          return raw ? [[preset, raw]] : [];
+        })),
+        customSocialLinks: [...(form.restaurant.customSocialLinks ?? []), ...form.restaurant.socialLinks]
+          .filter((link) => link.label.trim() && link.url.trim())
+          .map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })),
+        socialLinks: [
+          ...vCardSocialPresets.flatMap((preset) => {
+            const url = normalizeVCardSocialUrl(preset, form.restaurant.socialProfiles?.[preset] ?? "");
+            return url ? [{ platform: vCardSocialLabels[preset], label: vCardSocialLabels[preset], url }] : [];
+          }),
+          ...[...(form.restaurant.customSocialLinks ?? []), ...form.restaurant.socialLinks]
+            .filter((link) => link.label.trim() && link.url.trim())
+            .map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })),
+        ],
       },
+      brandPresetId: optional(form.restaurant.brandPresetId ?? ""),
+      brandPrimaryColor: optional(form.restaurant.brandPrimaryColor ?? ""),
+      brandAccentColor: optional(form.restaurant.brandAccentColor ?? ""),
+      brandSurfaceColor: optional(form.restaurant.brandSurfaceColor ?? ""),
       categoryOrder: categoryNames,
       reservations: {
         enabled: form.restaurant.reservationsEnabled,

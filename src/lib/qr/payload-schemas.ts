@@ -387,7 +387,23 @@ const restaurantExperienceSchema = z.object({
     phone: optionalText(80),
     email: z.string().trim().email().max(254).optional(),
     socialLinks: z.array(socialLinkSchema).max(20),
+    // Ready social/messaging handles keyed by preset (raw handle or full URL as entered).
+    socialProfiles: z.object({
+      telegram: optionalText(300),
+      whatsapp: optionalText(300),
+      linkedin: optionalText(300),
+      x: optionalText(300),
+      instagram: optionalText(300),
+      youtube: optionalText(300),
+      tiktok: optionalText(300),
+      meeting: optionalText(500),
+    }).strict().optional(),
+    customSocialLinks: z.array(socialLinkSchema).max(20).optional(),
   }).strict().optional(),
+  brandPresetId: optionalText(60),
+  brandPrimaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  brandAccentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  brandSurfaceColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
   reservations: z.object({ enabled: z.boolean(), url: webUrl.optional(), phone: optionalText(80), note: optionalText(500) }).strict(),
   tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict().superRefine((range, context) => {
