@@ -183,6 +183,7 @@ export async function cleanupUnreferencedTenantAssets(organizationId: string, ca
 
   const { error } = await createAssetStorageClient().storage.from(BUCKET).remove(unusedKeys);
   if (error) {
+    if (String((error as { statusCode?: number }).statusCode ?? "") === "404" || /not found|does not exist/i.test(error.message ?? "")) return unusedKeys;
     throw new ApiError(502, "storage_cleanup_failed", "A replaced file could not be removed from workspace storage.");
   }
   return unusedKeys;

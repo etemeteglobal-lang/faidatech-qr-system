@@ -149,13 +149,14 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     const quickLinkStyle = updated.destinationType === "URL" && rawPayload.quickLink === true;
     const vCardStyle = updated.destinationType === "VCARD";
     const restaurantStyle = updated.destinationType === "MENU" && typeof rawPayload.restaurantExperience === "object" && rawPayload.restaurantExperience !== null;
-    const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle;
+    const cafeStyle = updated.destinationType === "MENU" && typeof rawPayload.cafeExperience === "object" && rawPayload.cafeExperience !== null;
+    const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle || cafeStyle;
     const profileLogoUrl = usesCustomQrStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
     const profileLogoPlacement = usesCustomQrStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
     const profileQrDots = usesCustomQrStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
     const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
-    const qrForeground = (vCardStyle || restaurantStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(updated.payload)?.qrForeground;
+    const qrForeground = (vCardStyle || restaurantStyle || cafeStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(updated.payload)?.qrForeground;
     const qrImageDataUrl = await generateQrImageDataUrl(
       updated.shortCode,
       qrForeground,
@@ -182,13 +183,23 @@ export async function DELETE(request: NextRequest, context: RouteContext): Promi
     const tenant = await requireTenantContext(request);
     ensurePostgresConfigured();
     const id = await validatedId(context);
+    const existing = await prisma.qRCode.findFirst({
+      where: { id, organizationId: tenant.organizationId, deletedAt: null },
+      select: { payload: true },
+    });
+    if (!existing) throw new ApiError(404, "qr_not_found", "QR code not found.");
     const result = await prisma.qRCode.updateMany({
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
       data: { isActive: false, deletedAt: new Date() },
     });
 
-    if (result.count === 0) {
-      throw new ApiError(404, "qr_not_found", "QR code not found.");
+    if (result.count === 0) throw new ApiError(404, "qr_not_found", "QR code not found.");
+    try {
+      await cleanupUnreferencedTenantAssets(tenant.organizationId, collectTenantAssetUrls([existing.payload], tenant.organizationId));
+      const snapshot = await getBillingSnapshot(tenant.organizationId);
+      if (snapshot?.quota) await reconcileTenantStorageUsage(tenant.organizationId, snapshot.plan.id);
+    } catch (cleanupError) {
+      console.error("Deleted QR asset cleanup or storage synchronization failed:", cleanupError);
     }
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/qrcodes");

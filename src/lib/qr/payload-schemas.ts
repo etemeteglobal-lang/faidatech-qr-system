@@ -354,6 +354,7 @@ const menuItemSchema = z
     imageUrls: z.array(z.union([webUrl, tenantImageUrl])).max(3).optional(),
     isAvailable: z.boolean().default(true),
     dietaryTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+    modifiers: z.array(z.object({ group: z.string().trim().min(1).max(80), options: z.array(z.string().trim().min(1).max(80)).max(20), required: z.boolean().optional() }).strict()).max(20).optional(),
   })
   .strict();
 
@@ -436,6 +437,32 @@ const restaurantExperienceSchema = z.object({
   badgeTemplate: z.string().trim().min(1).max(60),
 }).strict();
 
+const cafeExperienceSchema = z.object({
+  tagline: optionalText(180),
+  heroImageUrl: z.union([webUrl, tenantImageUrl]).optional(),
+  vibeTags: z.array(z.string().trim().min(1).max(60)).max(20),
+  hours: optionalText(500),
+  isOpen: z.boolean(),
+  tableCount: z.number().int().min(0).max(10000).optional(),
+  address: optionalText(500),
+  contact: z.object({ phone: optionalText(80), email: z.string().trim().email().max(254).optional(), socialMainPage: z.record(z.string().trim().min(1).max(40), z.boolean()).optional() }).strict().optional(),
+  wifi: z.object({ enabled: z.boolean(), ssid: optionalText(120), password: optionalText(160) }).strict(),
+  categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
+  sortMode: z.enum(["featured", "popular", "price-low", "price-high"]),
+  tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict(),
+  service: z.object({ pickup: z.boolean(), takeaway: z.boolean(), callBarista: z.boolean() }).strict(),
+  paymentRegion: z.enum(["GLOBAL", "ETHIOPIA", "CUSTOM"]),
+  paymentMethods: z.array(restaurantPaymentMethodSchema).max(40),
+  notifications: z.object({ telegram: z.boolean(), dashboardSound: z.boolean(), sms: z.boolean() }).strict(),
+  brandPrimaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  brandAccentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  brandSurfaceColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  brandTextColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  promoBanners: z.array(z.object({ title: optionalText(120), text: optionalText(400), imageUrl: z.union([webUrl, tenantImageUrl]).optional(), link: webUrl.optional() }).strict()).max(10).optional(),
+  centerLogo: z.boolean(),
+  badgeTemplate: z.string().trim().min(1).max(60),
+}).strict();
+
 const telebirrCheckoutSchema = z
   .object({
     merchantName: z.string().trim().min(1).max(120),
@@ -453,6 +480,7 @@ export const menuPayloadSchema = z
     categories: z.array(menuCategorySchema).min(1).max(100),
     telebirrCheckout: telebirrCheckoutSchema.optional(),
     restaurantExperience: restaurantExperienceSchema.optional(),
+    cafeExperience: cafeExperienceSchema.optional(),
     qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
     qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),

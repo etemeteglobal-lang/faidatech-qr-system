@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/LocaleProvider";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLivePreview";
 import { emptyRestaurantSettings } from "@/components/dashboard/wizard/restaurant";
+import CafeLivePreview from "@/components/dashboard/wizard/CafeLivePreview";
 
 type MenuPayload = z.infer<typeof menuPayloadSchema>;
 
@@ -31,6 +32,11 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const displayName = localizedText(copy.title, localizedText(copy.displayName, payload.displayName));
   const description = localizedText(copy.description, payload.description ?? "");
   const numberLocale = localeMetadata[locale].formattingLocale;
+  const cafe = payload.cafeExperience;
+  if (cafe) {
+    const cafeItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={cafe} items={cafeItems} />;
+  }
   const dining = payload.restaurantExperience;
   if (dining) {
     const reservations = dining.reservations;

@@ -6,6 +6,8 @@ import PayloadEditor from "@/components/dashboard/wizard/PayloadEditor";
 import BrandingEditor from "@/components/dashboard/wizard/BrandingEditor";
 import RestaurantMenuBuilder from "@/components/dashboard/wizard/RestaurantMenuBuilder";
 import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLivePreview";
+import CafeMenuBuilder from "@/components/dashboard/wizard/CafeMenuBuilder";
+import CafeLivePreview from "@/components/dashboard/wizard/CafeLivePreview";
 import SectorProfileExperience from "@/components/qr/SectorProfileExperience";
 import StorageAllowanceIndicator from "@/components/dashboard/wizard/StorageAllowanceIndicator";
 import DashboardPageHeading from "@/components/dashboard/DashboardPageHeading";
@@ -113,6 +115,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const { locale, t } = useI18n();
   const purpose = form.purpose;
   const isRestaurantPreview = purpose === "MENU" && form.menuSectorId === "restaurant-dining";
+  const isCafePreview = purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop";
   const purposeCard = purposeCards.find((card) => card.id === purpose);
   const label = purposeCard ? t(purposeCard.titleKey) : t("preview.selectPurpose");
   const copy = localizedOverride(form.localizedContent, locale);
@@ -153,7 +156,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
     <aside className={`flex min-h-0 flex-col overflow-hidden ${isRestaurantPreview ? "border-0 bg-transparent p-0 shadow-none lg:h-full lg:max-h-full" : "rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
       <div className={isRestaurantPreview ? "hidden" : "flex items-center justify-between"}><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
       <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isRestaurantPreview ? "mt-0 flex items-center justify-center overflow-hidden" : "mt-4 overflow-y-auto"}`}>
-      {purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
+      {purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.cafe} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
         <div className="dashboard-preview-visitor-canvas overflow-hidden rounded-[25px] bg-[#f7faf9]">
           <div className="flex h-8 items-center justify-center bg-white"><span className="h-1.5 w-14 rounded-full bg-slate-200" /></div>
           <div className="min-h-[410px] px-4 pb-5 pt-4">
@@ -328,6 +331,7 @@ export default function QRCodeWizard() {
   const selectedPurpose = purposeCards.find((card) => card.id === form.purpose);
 
   const isRestaurantDining = form.purpose === "MENU" && form.menuSectorId === "restaurant-dining";
+  const isCafe = form.purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop";
 
   function continueStep() {
     setError("");
@@ -459,7 +463,7 @@ export default function QRCodeWizard() {
 
       <div className={`grid items-start gap-5 xl:gap-7 ${showPublicPreview ? "lg:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
         <section className={`min-w-0 border-slate-200 bg-white ${menuSectorPickerOpen && step === 0 ? "p-3 sm:p-4" : "p-4 sm:p-6"} ${menuSectorPickerOpen && step === 0 ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-x-0 shadow-none sm:mx-0 sm:w-auto sm:rounded-[24px] sm:border-x sm:shadow-sm" : "rounded-[24px] border shadow-sm"}`}>
-          {step < 3 && !isRestaurantDining ? (
+          {step < 3 && !isRestaurantDining && !isCafe ? (
             <div className={`flex items-center ${menuSectorPickerOpen && step === 0 ? "mb-3 gap-1.5" : "mb-6 gap-2"}`} aria-label={t("wizard.progress")}>
               {(["wizard.stepPurpose", "wizard.stepDetails", "wizard.stepReview"] as const).map((labelKey, index) => (
                 <div key={labelKey} className="flex min-w-0 flex-1 items-center gap-2">
@@ -475,6 +479,7 @@ export default function QRCodeWizard() {
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
 
           {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && step < 3 ? <CafeMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
@@ -564,7 +569,7 @@ export default function QRCodeWizard() {
             </div>
           ) : null}
 
-          {!loadingRecord && step === 1 && !isRestaurantDining ? (
+          {!loadingRecord && step === 1 && !isRestaurantDining && !isCafe ? (
             <div className="space-y-6">
               <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{selectedPurpose ? t(selectedPurpose.titleKey) : t("wizard.destinationDetails")}</p><h2 className="mt-1 text-lg font-semibold text-faida-navy">{t("wizard.contentPrompt")}</h2></div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -577,7 +582,7 @@ export default function QRCodeWizard() {
             </div>
           ) : null}
 
-          {!loadingRecord && step === 2 && !isRestaurantDining ? (
+          {!loadingRecord && step === 2 && !isRestaurantDining && !isCafe ? (
             <div className="space-y-5">
               <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("wizard.readyToPublish")}</p><h2 className="mt-1 text-lg font-semibold text-faida-navy">{t("wizard.reviewTitle")}</h2><p className="mt-1 text-sm text-faida-slate">{t("wizard.reviewDescription")}</p></div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
@@ -602,7 +607,7 @@ export default function QRCodeWizard() {
             </div>
           ) : null}
 
-          {!loadingRecord && step < 3 && !isRestaurantDining ? (
+          {!loadingRecord && step < 3 && !isRestaurantDining && !isCafe ? (
             <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
               <button type="button" onClick={() => { setError(""); setStep(Math.max(0, step - 1)); }} disabled={step === 0} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-faida-slate transition hover:bg-slate-50 disabled:invisible">{direction === "rtl" ? "→" : "←"} {t("common.back")}</button>
               {step < 2 ? menuSectorPickerOpen && step === 0 ? null : <button type="button" onClick={continueStep} className="rounded-xl bg-faida-navy px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">{t("common.continue")} <span aria-hidden="true">{direction === "rtl" ? "←" : "→"}</span></button> : <button type="button" disabled={saving} onClick={() => void saveQrCode()} className="rounded-xl bg-faida-green px-5 py-2.5 text-sm font-bold text-faida-navy transition hover:bg-emerald-300 disabled:cursor-wait disabled:opacity-60">{saving ? t("wizard.saving") : editId ? t("wizard.saveChanges") : t("wizard.createQrAction")}</button>}
