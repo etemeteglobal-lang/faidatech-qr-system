@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/LocaleProvider";
 import { getReadableTextColor } from "@/lib/qr/brand-presentation";
 import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLivePreview";
 import { emptyRestaurantSettings } from "@/components/dashboard/wizard/restaurant";
+import { emptyCafeSettings } from "@/components/dashboard/wizard/cafe";
 import CafeLivePreview from "@/components/dashboard/wizard/CafeLivePreview";
 
 type MenuPayload = z.infer<typeof menuPayloadSchema>;
@@ -35,7 +36,43 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const cafe = payload.cafeExperience;
   if (cafe) {
     const cafeItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
-    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={cafe} items={cafeItems} />;
+    const cafeSettings = {
+      ...emptyCafeSettings(),
+      tagline: cafe.tagline ?? "",
+      heroImageUrl: cafe.heroImageUrl ?? "",
+      vibeTags: cafe.vibeTags,
+      hours: cafe.hours ?? "",
+      isOpen: cafe.isOpen,
+      tableCount: cafe.tableCount === undefined ? "" : String(cafe.tableCount),
+      address: cafe.address ?? "",
+      contactPhone: cafe.contact?.phone ?? "",
+      contactEmail: cafe.contact?.email ?? "",
+      socialMainPage: cafe.contact?.socialMainPage ?? {},
+      wifiEnabled: cafe.wifi.enabled,
+      wifiSsid: cafe.wifi.ssid ?? "",
+      wifiPassword: cafe.wifi.password ?? "",
+      categoryOrder: cafe.categoryOrder,
+      sortMode: cafe.sortMode,
+      tableOrderingEnabled: cafe.tableOrdering.enabled,
+      tableNumberFrom: cafe.tableOrdering.from === undefined ? "1" : String(cafe.tableOrdering.from),
+      tableNumberTo: cafe.tableOrdering.to === undefined ? "24" : String(cafe.tableOrdering.to),
+      pickupEnabled: cafe.service.pickup,
+      takeawayEnabled: cafe.service.takeaway,
+      callBaristaEnabled: cafe.service.callBarista,
+      paymentRegion: cafe.paymentRegion,
+      paymentMethods: cafe.paymentMethods.map((method) => ({ ...method, link: method.link ?? "", note: method.note ?? "" })),
+      telegramNotifications: cafe.notifications.telegram,
+      dashboardSoundNotifications: cafe.notifications.dashboardSound,
+      smsNotifications: cafe.notifications.sms,
+      brandPrimaryColor: cafe.brandPrimaryColor,
+      brandAccentColor: cafe.brandAccentColor,
+      brandSurfaceColor: cafe.brandSurfaceColor,
+      brandTextColor: cafe.brandTextColor,
+      promoBanners: (cafe.promoBanners ?? []).map((banner) => ({ title: banner.title ?? "", text: banner.text ?? "", imageUrl: banner.imageUrl ?? "", link: banner.link ?? "" })),
+      centerLogo: cafe.centerLogo,
+      badgeTemplate: cafe.badgeTemplate,
+    };
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={cafeSettings} items={cafeItems} />;
   }
   const dining = payload.restaurantExperience;
   if (dining) {
