@@ -1,7 +1,11 @@
+import { emptyRestaurantSettings, restaurantBrandPresetById, restaurantBrandPresets, restaurantPaymentPresets, restaurantSocialLabels, restaurantSocialPresets, type RestaurantSettings, type RestaurantMode, type RestaurantPaymentMethod, type RestaurantSocialPreset } from "./restaurant";
+
 export type CafeMarket = "GLOBAL" | "ETHIOPIA" | "CUSTOM";
 export type CafeModifier = { group: string; options: string[]; required?: boolean };
-export type CafePaymentMethod = { id: string; name: string; enabled: boolean; link: string; note: string };
-export type CafeSettings = {
+export type CafeMode = RestaurantMode;
+export type CafePaymentMethod = RestaurantPaymentMethod;
+export type CafeSocialPreset = RestaurantSocialPreset;
+export type CafeSettings = RestaurantSettings & {
   tagline: string;
   heroImageUrl: string;
   vibeTags: string[];
@@ -39,9 +43,15 @@ export type CafeSettings = {
 
 export const cafeVibeSuggestions = ["Specialty Coffee", "Ethiopian Roast", "Workspace Friendly", "House Bakery", "Outdoor Seating"] as const;
 export const cafeCategorySuggestions = ["Espresso Bar", "Brewed Coffee", "Tea & Refreshments", "Pastries", "Breakfast & Light Bites"] as const;
+export const cafeBrandPresets = restaurantBrandPresets;
+export const cafeBrandPresetById = restaurantBrandPresetById;
+export const cafePaymentPresets = restaurantPaymentPresets;
+export const cafeSocialLabels = restaurantSocialLabels;
+export const cafeSocialPresets = restaurantSocialPresets;
 
 export function emptyCafeSettings(): CafeSettings {
   return {
+    ...emptyRestaurantSettings(),
     tagline: "",
     heroImageUrl: "",
     vibeTags: [],
