@@ -459,6 +459,7 @@ const cafeExperienceSchema = z.object({
   countryRegion: optionalText(80),
   currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
   moodFilter: optionalText(80),
+  moodFilters: z.array(z.enum(["High Energy", "Cozy", "Iced", "Low Caffeine"])).max(4).optional(),
   categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
   sortMode: z.enum(["featured", "popular", "price-low", "price-high"]),
   tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict(),

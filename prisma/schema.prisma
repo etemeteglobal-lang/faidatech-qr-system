@@ -166,6 +166,7 @@ model Organization {
   campaigns          Campaign[]
   qrCodes            QRCode[]
   scanEvents         ScanAnalytics[]
+  menuLikes          MenuLike[]
   subscriptions      Subscription[]
   planQuotas         PlanQuota[]
   billingCheckouts   BillingCheckout[]
@@ -350,6 +351,7 @@ model QRCode {
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   campaign     Campaign?       @relation(fields: [campaignId, organizationId], references: [id, organizationId], onDelete: Restrict)
   scanEvents   ScanAnalytics[]
+  menuLikes    MenuLike[]
   @@unique([id, organizationId])
   @@index([organizationId, deletedAt, createdAt])
   @@index([organizationId, campaignId])
@@ -655,4 +657,20 @@ model EcosystemAuditLog {
   actor          User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   @@index([organizationId, createdAt])
   @@index([organizationId, entityType, entityId, createdAt])
+}
+
+
+model MenuLike {
+  id             String   @id @default(cuid())
+  organizationId String
+  qrCodeId       String
+  itemKey        String   @db.VarChar(512)
+  visitorToken   String   @db.VarChar(128)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  qrCode         QRCode @relation(fields: [qrCodeId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  @@unique([qrCodeId, itemKey, visitorToken])
+  @@index([organizationId, qrCodeId, itemKey])
+  @@index([qrCodeId, createdAt])
 }

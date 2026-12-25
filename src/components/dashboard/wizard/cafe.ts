@@ -42,6 +42,7 @@ export type CafeSettings = RestaurantSettings & {
   countryRegion: string;
   currency: string;
   moodFilter: string;
+  moodFilters: string[];
   sharedTableEnabled: boolean;
   baristaStatusEnabled: boolean;
   baristaStatus: string;
@@ -101,6 +102,7 @@ export function emptyCafeSettings(): CafeSettings {
     countryRegion: "ET",
     currency: "ETB",
     moodFilter: "",
+    moodFilters: [],
     sharedTableEnabled: false,
     baristaStatusEnabled: false,
     baristaStatus: "Preparing orders",

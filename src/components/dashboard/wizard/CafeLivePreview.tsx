@@ -12,6 +12,7 @@ import FaidatechLogo from "@/components/brand/FaidatechLogo";
 import FaidatechSystemMark from "@/components/qr/FaidatechSystemMark";
 import VCardIcon, { socialIconForPlatform } from "@/components/qr/VCardIcon";
 import { colorContrastRatio, getReadableTextColor } from "@/lib/qr/brand-presentation";
+import { useMenuLikes } from "./useMenuLikes";
 
 type CafeItem = {
   name: string;
@@ -42,7 +43,6 @@ type Props = {
 
 type VisitorTheme = "light" | "dark";
 const PUBLIC_THEME_KEY = "faidatech.public-visitor-theme.v1";
-const CAFE_LIKES_KEY = "faidatech.cafe-likes.v1";
 const CAFE_TASTE_KEY = "faidatech.cafe-taste-memory.v1";
 
 function dishPhotos(item: CafeItem): string[] {
@@ -98,8 +98,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [wifiVisible, setWifiVisible] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [likedItems, setLikedItems] = useState<Record<string, boolean>>({});
-  const [likesLoaded, setLikesLoaded] = useState(false);
+  const itemLikeKeys = useMemo(() => items.map((item) => dishLikeKey(item)), [items]);
+  const { likedItems, likeCounts, toggleLike } = useMenuLikes(itemLikeKeys, !preview);
+  const [activeMoodFilter, setActiveMoodFilter] = useState(cafe.moodFilters?.[0] ?? cafe.moodFilter ?? "");
   const [activePromoIndex, setActivePromoIndex] = useState(0);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
@@ -178,39 +179,6 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   }, [preview, theme]);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(CAFE_LIKES_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          const liked: Record<string, boolean> = {};
-          for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-            if (value === true) liked[key] = true;
-          }
-          setLikedItems(liked);
-        }
-      }
-    } catch {
-      // Likes still work for the current visit if browser storage is unavailable.
-    } finally {
-      setLikesLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!likesLoaded) return;
-    try { window.localStorage.setItem(CAFE_LIKES_KEY, JSON.stringify(likedItems)); } catch { /* keep the current visit's likes in memory */ }
-  }, [likesLoaded, likedItems]);
-
-  useEffect(() => {
-    if (preview) return;
-    try {
-      const saved = window.localStorage.getItem(CAFE_TASTE_KEY);
-      if (saved) setTasteMemory(JSON.parse(saved) as Record<string, number>);
-    } catch { /* taste memory is optional */ }
-  }, [preview]);
-
-  useEffect(() => {
     setActivePromoIndex((current) => promoSlides.length ? current % promoSlides.length : 0);
     if (promoSlides.length < 2) return;
     const timer = window.setInterval(() => setActivePromoIndex((current) => (current + 1) % promoSlides.length), 5000);
@@ -244,7 +212,6 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     if (callHref) window.location.href = callHref;
   };
   const changeQuantity = (name: string, by: number) => setQuantities((current) => ({ ...current, [name]: Math.max(0, (current[name] ?? 0) + by) }));
-  const toggleLike = (key: string) => setLikedItems((current) => ({ ...current, [key]: !current[key] }));
   const continueOrder = () => {
     const nextTaste = Object.fromEntries(cartItems.map((item) => [item.name, quantities[item.name] ?? 0]));
     setTasteMemory(nextTaste);
@@ -414,14 +381,14 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
           </div>
           {cafe.styleTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{cafe.styleTags.map((tag) => <span key={tag} className="rounded-full px-2.5 py-1 text-[9px] font-medium" style={{ backgroundColor: visibleSurface, color: surfaceInk }}>{tag}</span>)}</div> : null}
           {cafe.vibeTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{cafe.vibeTags.map((tag) => <span key={tag} className="rounded-full border px-2.5 py-1 text-[9px] font-semibold" style={{ borderColor: effectiveAccent, color: effectivePrimary }}>{tag}</span>)}</div> : null}
-          {cafe.wifiEnabled ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border p-3 text-left shadow-sm" style={{ backgroundColor: whiteCardSurface, borderColor: effectiveAccent, color: whiteCardInk }}><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color: effectivePrimary }}>Customer Wi-Fi</p><p className="mt-1 break-words text-sm font-semibold">{cafe.wifiSsid || "Cafe guest network"}</p><p className="mt-0.5 text-[10px] opacity-70">{wifiVisible ? cafe.wifiPassword || "No password" : "••••••••"}</p></div><div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => setWifiVisible((value) => !value)} className="rounded-xl border px-3 py-2 text-[10px] font-bold">{wifiVisible ? "Mask" : "Show"}</button><button type="button" onClick={() => { void navigator.clipboard?.writeText(cafe.wifiPassword || ""); }} className="rounded-xl px-3 py-2 text-[10px] font-bold" style={{ backgroundColor: effectivePrimary, color: primaryInk }}>Copy</button></div></div></section> : null}
+          {cafe.wifiEnabled ? <section className="relative mx-auto mt-4 max-w-xl rounded-2xl border p-3 text-left shadow-sm" style={{ backgroundColor: whiteCardSurface, borderColor: effectiveAccent, color: whiteCardInk }}><div className="pointer-events-none absolute inset-0 grid place-items-center opacity-[0.12]" aria-hidden="true"><svg viewBox="0 0 48 48" className="h-20 w-20 fill-none stroke-current" strokeWidth="2"><path strokeLinecap="round" d="M8 24a16 16 0 0 1 32 0M14 24a10 10 0 0 1 20 0M20 24a4 4 0 0 1 8 0"/><circle cx="24" cy="31" r="2.5" fill="currentColor" stroke="none"/></svg></div><div className="relative flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color: effectivePrimary }}>Customer Wi-Fi</p><p className="mt-1 break-words text-sm font-semibold">{cafe.wifiSsid || "Cafe guest network"}</p><p className="mt-0.5 text-[10px] opacity-70">{wifiVisible ? cafe.wifiPassword || "No password" : "••••••••"}</p></div><div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => setWifiVisible((value) => !value)} className="rounded-xl border px-3 py-2 text-[10px] font-bold">{wifiVisible ? "Mask" : "Show"}</button><button type="button" onClick={() => { void navigator.clipboard?.writeText(cafe.wifiPassword || ""); }} className="rounded-xl px-3 py-2 text-[10px] font-bold" style={{ backgroundColor: effectivePrimary, color: primaryInk }}>Copy</button></div></div></section> : null}
           <div className="mt-4 grid gap-2 sm:grid-cols-3">{cafe.tableOrderingEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl px-3 py-2.5 text-xs font-bold shadow-sm" style={{ backgroundColor: effectiveAccent, color: accentInk }}>Order to Table</a> : null}{cafe.pickupEnabled || cafe.takeawayEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>Counter Pickup</a> : null}{cafe.callBaristaEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>Call Barista</button> : null}</div>
           {cafe.baristaStatusEnabled ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-800">Barista status</p><p className="mt-1 text-sm font-semibold text-emerald-950">{cafe.baristaStatus || "Preparing orders"}</p>{cafe.baristaNote ? <p className="mt-1 text-[11px] leading-4 text-emerald-900">{cafe.baristaNote}</p> : null}</section> : null}
           {cafe.communityCards.length ? <section className="mt-5"><p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>Community at the cafe</p><div className="grid gap-2 sm:grid-cols-2">{cafe.communityCards.map((card, index) => <article key={`${card.title}-${index}`} className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><h3 className="text-sm font-semibold text-stone-900">{card.title || "Cafe event"}</h3>{card.text ? <p className="mt-1 text-[11px] leading-5 text-stone-600">{card.text}</p> : null}{card.link ? <a href={card.link} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-bold text-emerald-800 underline">View details</a> : null}</article>)}</div></section> : null}
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>THE KITCHEN</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>Menu</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{cafe.serviceMode === "SIGNATURE" ? "Specialty coffee" : cafe.serviceMode === "COUNTER" ? "Counter service" : "Cafe menu"}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {cafe.moodFilter ? <div className="mb-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span>Showing a {cafe.moodFilter.toLowerCase()} menu</span><button type="button" onClick={() => undefined} className="rounded-full border border-amber-300 px-2 py-1 text-[9px]">Mood filter</button></div> : null}
+            {(cafe.moodFilters?.length || cafe.moodFilter) ? <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span className="mr-1">Mood & caffeine</span>{[...(cafe.moodFilters ?? []), ...(cafe.moodFilter && !(cafe.moodFilters ?? []).includes(cafe.moodFilter) ? [cafe.moodFilter] : [])].map((filter) => <button type="button" key={filter} aria-pressed={activeMoodFilter === filter} onClick={() => setActiveMoodFilter((current) => current === filter ? "" : filter)} className={`rounded-full border px-2 py-1 text-[9px] ${activeMoodFilter === filter ? "border-amber-800 bg-amber-800 text-white" : "border-amber-300 bg-white text-amber-900"}`}>{filter}</button>)}</div> : null}
             <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label="Menu categories">
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
               {!categories.length ? <span className="text-xs text-stone-400">Add dishes to see menu categories</span> : null}
@@ -429,7 +396,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
             <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
               <div className="flex" style={{ width: `${categorySlides.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
                 {categorySlides.map((category, categoryIndex) => {
-                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category && (!cafe.moodFilter || !item.moodTags?.length || item.moodTags.includes(cafe.moodFilter))).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
+                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category && (!activeMoodFilter || item.moodTags?.includes(activeMoodFilter))).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
                   const isActiveSlide = categoryIndex === activeCategoryIndex;
                   return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
                     <div className={layout === "grid" ? `grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}` : "space-y-2.5"}>
@@ -437,9 +404,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                         <DishPhotoGallery name={item.name} urls={dishPhotos(item)} compact={layout === "list"} showControls={layout === "grid"} />
                         <div className={`flex min-w-0 flex-1 items-start justify-between gap-3 ${layout === "list" ? "p-2.5" : "p-3.5"}`}>
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
-                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
+                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
-                            {item.originTags?.length || item.moodTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{[...(item.originTags ?? []), ...(item.moodTags ?? [])].map((tag) => <span key={tag} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[8px] font-semibold text-amber-900">{tag}</span>)}</div> : null}
+                            {item.originTags?.length || item.moodTags?.length ? <div className="mt-2 flex max-w-full flex-nowrap gap-1 overflow-hidden whitespace-nowrap">{[...(item.originTags ?? []), ...(item.moodTags ?? [])].slice(0, 5).map((tag) => <span key={tag} className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[8px] font-semibold text-amber-900">{tag}</span>)}</div> : null}
                             {layout === "grid" && item.modifiers?.length ? <div className="mt-2 flex max-w-full flex-wrap gap-1">{item.modifiers.flatMap((modifier) => modifier.options.slice(0, 4).map((option) => { const modifierKey = `${item.name}-${modifier.group}`; const selected = selectedModifiers[modifierKey] === option; return <button type="button" key={`${modifier.group}-${option}`} aria-pressed={selected} onClick={() => setSelectedModifiers((current) => ({ ...current, [modifierKey]: selected ? "" : option }))} className={`max-w-full break-words rounded-full border px-2 py-0.5 text-[8px] font-semibold transition ${selected ? "bg-stone-800 text-white" : "bg-white"}`} style={{ borderColor: `${effectiveAccent}88`, color: selected ? "#FFFFFF" : effectivePrimary }}>{option}</button>; }))}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>

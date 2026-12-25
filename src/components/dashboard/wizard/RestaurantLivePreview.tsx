@@ -12,6 +12,7 @@ import FaidatechLogo from "@/components/brand/FaidatechLogo";
 import FaidatechSystemMark from "@/components/qr/FaidatechSystemMark";
 import VCardIcon, { socialIconForPlatform } from "@/components/qr/VCardIcon";
 import { colorContrastRatio, getReadableTextColor } from "@/lib/qr/brand-presentation";
+import { useMenuLikes } from "./useMenuLikes";
 
 type DiningItem = {
   name: string;
@@ -38,7 +39,6 @@ type Props = {
 
 type VisitorTheme = "light" | "dark";
 const PUBLIC_THEME_KEY = "faidatech.public-visitor-theme.v1";
-const RESTAURANT_LIKES_KEY = "faidatech.restaurant-likes.v1";
 
 function dishPhotos(item: DiningItem): string[] {
   return [...new Set((item.imageUrls?.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : []).filter((url) => typeof url === "string" && url.trim()).map((url) => url.trim()))].slice(0, 3);
@@ -92,8 +92,8 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [categoryDragging, setCategoryDragging] = useState(false);
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const [likedItems, setLikedItems] = useState<Record<string, boolean>>({});
-  const [likesLoaded, setLikesLoaded] = useState(false);
+  const itemLikeKeys = useMemo(() => items.map((item) => dishLikeKey(item)), [items]);
+  const { likedItems, likeCounts, toggleLike } = useMenuLikes(itemLikeKeys, !preview);
   const [activePromoIndex, setActivePromoIndex] = useState(0);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
   const promoSlides = useMemo(() => restaurant.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()), [restaurant.promoBanners]);
@@ -163,31 +163,6 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   }, [preview, theme]);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(RESTAURANT_LIKES_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          const liked: Record<string, boolean> = {};
-          for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-            if (value === true) liked[key] = true;
-          }
-          setLikedItems(liked);
-        }
-      }
-    } catch {
-      // Likes still work for the current visit if browser storage is unavailable.
-    } finally {
-      setLikesLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!likesLoaded) return;
-    try { window.localStorage.setItem(RESTAURANT_LIKES_KEY, JSON.stringify(likedItems)); } catch { /* keep the current visit's likes in memory */ }
-  }, [likesLoaded, likedItems]);
-
-  useEffect(() => {
     setActivePromoIndex((current) => promoSlides.length ? current % promoSlides.length : 0);
     if (promoSlides.length < 2) return;
     const timer = window.setInterval(() => setActivePromoIndex((current) => (current + 1) % promoSlides.length), 5000);
@@ -222,7 +197,6 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     else if (callHref) window.location.href = callHref;
   };
   const changeQuantity = (name: string, by: number) => setQuantities((current) => ({ ...current, [name]: Math.max(0, (current[name] ?? 0) + by) }));
-  const toggleLike = (key: string) => setLikedItems((current) => ({ ...current, [key]: !current[key] }));
   const continueOrder = () => {
     if (selectedPaymentMethod?.link) window.open(selectedPaymentMethod.link, "_blank", "noopener,noreferrer");
     setOrderSheetOpen(false);
@@ -407,7 +381,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
                         <DishPhotoGallery name={item.name} urls={dishPhotos(item)} />
                         <div className="flex items-start justify-between gap-3 p-3.5">
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
-                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
+                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>
