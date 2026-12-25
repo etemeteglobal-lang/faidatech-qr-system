@@ -116,6 +116,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
   const purpose = form.purpose;
   const isRestaurantPreview = purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const isCafePreview = purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop";
+  const isCleanMenuPreview = isRestaurantPreview || isCafePreview;
   const purposeCard = purposeCards.find((card) => card.id === purpose);
   const label = purposeCard ? t(purposeCard.titleKey) : t("preview.selectPurpose");
   const copy = localizedOverride(form.localizedContent, locale);
@@ -153,9 +154,9 @@ function MobilePreview({ form }: { form: WizardForm }) {
   </span> : null;
 
   return (
-    <aside className={`flex min-h-0 flex-col overflow-hidden ${isRestaurantPreview ? "border-0 bg-transparent p-0 shadow-none lg:h-full lg:max-h-full" : "rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
-      <div className={isRestaurantPreview ? "hidden" : "flex items-center justify-between"}><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
-      <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isRestaurantPreview ? "mt-0 flex items-center justify-center overflow-hidden" : "mt-4 overflow-y-auto"}`}>
+    <aside className={`flex min-h-0 flex-col overflow-hidden ${isCleanMenuPreview ? "border-0 bg-transparent p-0 shadow-none lg:h-full lg:max-h-full" : "rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
+      <div className={isCleanMenuPreview ? "hidden" : "flex items-center justify-between"}><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
+      <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isCleanMenuPreview ? "mt-0 flex items-center justify-center overflow-hidden" : "mt-4 overflow-y-auto"}`}>
       {purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.cafe} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
         <div className="dashboard-preview-visitor-canvas overflow-hidden rounded-[25px] bg-[#f7faf9]">
           <div className="flex h-8 items-center justify-center bg-white"><span className="h-1.5 w-14 rounded-full bg-slate-200" /></div>
