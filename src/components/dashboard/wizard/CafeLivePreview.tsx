@@ -105,6 +105,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [sharedOrder, setSharedOrder] = useState(false);
   const [tasteMemory, setTasteMemory] = useState<Record<string, number>>({});
+  const [selectedModifiers, setSelectedModifiers] = useState<Record<string, string>>({});
   const promoSlides = useMemo(() => cafe.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()), [cafe.promoBanners]);
   const active = categories.includes(activeCategory) ? activeCategory : categories[0] ?? "";
   const activeCategoryIndex = Math.max(0, categories.indexOf(active));
@@ -408,9 +409,8 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <div className="mt-5 grid grid-cols-1 gap-2.5">
             <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl px-3 py-2.5 text-xs font-bold shadow-sm" style={{ backgroundColor: effectiveAccent, color: accentInk }}>View Menu</a>
-            <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>Browse drinks & pastries</a>
           </div>
           {cafe.styleTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{cafe.styleTags.map((tag) => <span key={tag} className="rounded-full px-2.5 py-1 text-[9px] font-medium" style={{ backgroundColor: visibleSurface, color: surfaceInk }}>{tag}</span>)}</div> : null}
           {cafe.vibeTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{cafe.vibeTags.map((tag) => <span key={tag} className="rounded-full border px-2.5 py-1 text-[9px] font-semibold" style={{ borderColor: effectiveAccent, color: effectivePrimary }}>{tag}</span>)}</div> : null}
@@ -440,7 +440,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                             <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
                             {item.originTags?.length || item.moodTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{[...(item.originTags ?? []), ...(item.moodTags ?? [])].map((tag) => <span key={tag} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[8px] font-semibold text-amber-900">{tag}</span>)}</div> : null}
-                            {item.modifiers?.length ? <div className="mt-2 flex max-w-full flex-wrap gap-1">{item.modifiers.flatMap((modifier) => modifier.options.slice(0, 4).map((option) => <span key={`${modifier.group}-${option}`} className="max-w-full break-words rounded-full border px-2 py-0.5 text-[8px] font-semibold" style={{ borderColor: `${effectiveAccent}88`, color: effectivePrimary }}>{option}</span>))}</div> : null}
+                            {layout === "grid" && item.modifiers?.length ? <div className="mt-2 flex max-w-full flex-wrap gap-1">{item.modifiers.flatMap((modifier) => modifier.options.slice(0, 4).map((option) => { const modifierKey = `${item.name}-${modifier.group}`; const selected = selectedModifiers[modifierKey] === option; return <button type="button" key={`${modifier.group}-${option}`} aria-pressed={selected} onClick={() => setSelectedModifiers((current) => ({ ...current, [modifierKey]: selected ? "" : option }))} className={`max-w-full break-words rounded-full border px-2 py-0.5 text-[8px] font-semibold transition ${selected ? "bg-stone-800 text-white" : "bg-white"}`} style={{ borderColor: `${effectiveAccent}88`, color: selected ? "#FFFFFF" : effectivePrimary }}>{option}</button>; }))}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>
                           <div className="shrink-0 text-end"><span className="whitespace-nowrap text-xs font-bold text-stone-900">{currencyPrice(item)}</span>{cafe.tableOrderingEnabled && item.isAvailable !== false ? <button type="button" onClick={() => changeQuantity(item.name, 1)} className="mt-2 block rounded-lg border border-stone-300 px-2 py-1 text-[9px] font-bold text-stone-700 hover:bg-stone-50">Add</button> : null}</div>
