@@ -39,6 +39,14 @@ export type CafeSettings = RestaurantSettings & {
   promoBanners: { title: string; text: string; imageUrl: string; link: string }[];
   centerLogo: boolean;
   badgeTemplate: string;
+  countryRegion: string;
+  currency: string;
+  moodFilter: string;
+  sharedTableEnabled: boolean;
+  baristaStatusEnabled: boolean;
+  baristaStatus: string;
+  baristaNote: string;
+  communityCards: { title: string; text: string; link: string }[];
 };
 
 export const cafeVibeSuggestions = ["Specialty Coffee", "Ethiopian Roast", "Workspace Friendly", "House Bakery", "Outdoor Seating"] as const;
@@ -90,5 +98,13 @@ export function emptyCafeSettings(): CafeSettings {
     promoBanners: [],
     centerLogo: true,
     badgeTemplate: "COFFEE",
+    countryRegion: "ET",
+    currency: "ETB",
+    moodFilter: "",
+    sharedTableEnabled: false,
+    baristaStatusEnabled: false,
+    baristaStatus: "Preparing orders",
+    baristaNote: "",
+    communityCards: [],
   };
 }

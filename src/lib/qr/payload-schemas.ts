@@ -355,6 +355,8 @@ const menuItemSchema = z
     isAvailable: z.boolean().default(true),
     dietaryTags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
     modifiers: z.array(z.object({ group: z.string().trim().min(1).max(80), options: z.array(z.string().trim().min(1).max(80)).max(20), required: z.boolean().optional() }).strict()).max(20).optional(),
+    originTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+    moodTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
   })
   .strict();
 
@@ -445,12 +447,24 @@ const cafeExperienceSchema = z.object({
   isOpen: z.boolean(),
   tableCount: z.number().int().min(0).max(10000).optional(),
   address: optionalText(500),
-  contact: z.object({ phone: optionalText(80), email: z.string().trim().email().max(254).optional(), socialMainPage: z.record(z.string().trim().min(1).max(40), z.boolean()).optional() }).strict().optional(),
+  contact: z.object({
+    phone: optionalText(80),
+    email: z.string().trim().email().max(254).optional(),
+    socialLinks: z.array(socialLinkSchema).max(20).optional(),
+    socialProfiles: z.object({ telegram: optionalText(300), whatsapp: optionalText(300), linkedin: optionalText(300), x: optionalText(300), instagram: optionalText(300), youtube: optionalText(300), tiktok: optionalText(300), meeting: optionalText(500) }).strict().optional(),
+    socialMainPage: z.record(z.string().trim().min(1).max(40), z.boolean()).optional(),
+    customSocialLinks: z.array(socialLinkSchema).max(20).optional(),
+  }).strict().optional(),
   wifi: z.object({ enabled: z.boolean(), ssid: optionalText(120), password: optionalText(160) }).strict(),
+  countryRegion: optionalText(80),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/).optional(),
+  moodFilter: optionalText(80),
   categoryOrder: z.array(z.string().trim().min(1).max(100)).max(100),
   sortMode: z.enum(["featured", "popular", "price-low", "price-high"]),
   tableOrdering: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(10000).optional(), to: z.number().int().min(0).max(10000).optional() }).strict(),
   service: z.object({ pickup: z.boolean(), takeaway: z.boolean(), callBarista: z.boolean() }).strict(),
+  sharedTableEnabled: z.boolean().optional(),
+  barista: z.object({ enabled: z.boolean(), status: optionalText(120), note: optionalText(400) }).strict().optional(),
   paymentRegion: z.enum(["GLOBAL", "ETHIOPIA", "CUSTOM"]),
   paymentMethods: z.array(restaurantPaymentMethodSchema).max(40),
   notifications: z.object({ telegram: z.boolean(), dashboardSound: z.boolean(), sms: z.boolean() }).strict(),
@@ -461,6 +475,7 @@ const cafeExperienceSchema = z.object({
   promoBanners: z.array(z.object({ title: optionalText(120), text: optionalText(400), imageUrl: z.union([webUrl, tenantImageUrl]).optional(), link: webUrl.optional() }).strict()).max(10).optional(),
   centerLogo: z.boolean(),
   badgeTemplate: z.string().trim().min(1).max(60),
+  communityCards: z.array(z.object({ title: optionalText(120), text: optionalText(400), link: webUrl.optional() }).strict()).max(10).optional(),
 }).strict();
 
 const telebirrCheckoutSchema = z

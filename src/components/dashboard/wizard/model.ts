@@ -137,7 +137,7 @@ export type WizardForm = {
   vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuSectorId: BusinessSectorId | "";
-  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; imageUrls: string[]; isAvailable: boolean; dietaryTags: string[]; modifiers?: { group: string; options: string[]; required?: boolean }[] }[];
+  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; imageUrls: string[]; isAvailable: boolean; dietaryTags: string[]; modifiers?: { group: string; options: string[]; required?: boolean }[]; originTags?: string[]; moodTags?: string[] }[];
   restaurant: RestaurantSettings;
   cafe: CafeSettings;
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
@@ -526,6 +526,8 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
           isAvailable: item["isAvailable"] !== false,
           dietaryTags: Array.isArray(item["dietaryTags"]) ? item["dietaryTags"].filter((tag): tag is string => typeof tag === "string") : [],
           modifiers: Array.isArray(item.modifiers) ? item.modifiers.flatMap((modifier) => { const row = asRecord(modifier); const group = stringAt(row, "group"); const options = Array.isArray(row.options) ? row.options.filter((option): option is string => typeof option === "string") : []; return group && options.length ? [{ group, options, required: row.required === true }] : []; }) : [],
+          originTags: Array.isArray(item.originTags) ? item.originTags.filter((tag): tag is string => typeof tag === "string") : [],
+          moodTags: Array.isArray(item.moodTags) ? item.moodTags.filter((tag): tag is string => typeof tag === "string") : [],
         };
       });
     });
@@ -539,17 +541,26 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
         hours: stringAt(cafe, "hours") || form.cafe.hours, isOpen: cafe.isOpen !== false,
         tableCount: typeof cafe.tableCount === "number" ? String(cafe.tableCount) : "", address: stringAt(cafe, "address"),
         contactPhone: stringAt(asRecord(cafe.contact), "phone"), contactEmail: stringAt(asRecord(cafe.contact), "email"),
+        socialLinks: Array.isArray(asRecord(cafe.contact).socialLinks) ? (asRecord(cafe.contact).socialLinks as CafeSettings["socialLinks"]) : [],
+        socialProfiles: asRecord(cafe.contact).socialProfiles as CafeSettings["socialProfiles"] ?? {},
         socialMainPage: asRecord(cafe.contact).socialMainPage as CafeSettings["socialMainPage"] ?? {},
+        customSocialLinks: Array.isArray(asRecord(cafe.contact).customSocialLinks) ? (asRecord(cafe.contact).customSocialLinks as CafeSettings["customSocialLinks"]) : [],
+        countryRegion: stringAt(cafe, "countryRegion") || form.cafe.countryRegion, currency: stringAt(cafe, "currency") || form.cafe.currency,
+        moodFilter: stringAt(cafe, "moodFilter"),
         wifiEnabled: asRecord(cafe.wifi).enabled === true, wifiSsid: stringAt(asRecord(cafe.wifi), "ssid"), wifiPassword: stringAt(asRecord(cafe.wifi), "password"),
         categoryOrder: Array.isArray(cafe.categoryOrder) ? cafe.categoryOrder.filter((name): name is string => typeof name === "string") : form.cafe.categoryOrder,
         sortMode: (["featured", "popular", "price-low", "price-high"].includes(stringAt(cafe, "sortMode")) ? stringAt(cafe, "sortMode") : form.cafe.sortMode) as CafeSettings["sortMode"],
         tableOrderingEnabled: asRecord(cafe.tableOrdering).enabled === true, tableNumberFrom: typeof asRecord(cafe.tableOrdering).from === "number" ? String(asRecord(cafe.tableOrdering).from) : "1", tableNumberTo: typeof asRecord(cafe.tableOrdering).to === "number" ? String(asRecord(cafe.tableOrdering).to) : "24",
         pickupEnabled: asRecord(cafe.service).pickup !== false, takeawayEnabled: asRecord(cafe.service).takeaway !== false, callBaristaEnabled: asRecord(cafe.service).callBarista !== false,
+        sharedTableEnabled: cafe.sharedTableEnabled === true,
+        baristaStatusEnabled: asRecord(cafe.barista).enabled === true, baristaStatus: stringAt(asRecord(cafe.barista), "status") || form.cafe.baristaStatus, baristaNote: stringAt(asRecord(cafe.barista), "note"),
         paymentRegion: (['GLOBAL','ETHIOPIA','CUSTOM'].includes(stringAt(cafe, 'paymentRegion')) ? stringAt(cafe, 'paymentRegion') : form.cafe.paymentRegion) as CafeSettings['paymentRegion'],
         paymentMethods: cafePayments.length ? cafePayments.map((value) => { const method = asRecord(value); return { id: stringAt(method, 'id'), name: stringAt(method, 'name'), enabled: method.enabled === true, link: stringAt(method, 'link'), note: stringAt(method, 'note') }; }) : form.cafe.paymentMethods,
         telegramNotifications: asRecord(cafe.notifications).telegram === true, dashboardSoundNotifications: asRecord(cafe.notifications).dashboardSound !== false, smsNotifications: asRecord(cafe.notifications).sms === true,
         brandPrimaryColor: stringAt(cafe, 'brandPrimaryColor') || form.cafe.brandPrimaryColor, brandAccentColor: stringAt(cafe, 'brandAccentColor') || form.cafe.brandAccentColor, brandSurfaceColor: stringAt(cafe, 'brandSurfaceColor') || form.cafe.brandSurfaceColor, brandTextColor: stringAt(cafe, 'brandTextColor') || form.cafe.brandTextColor,
-        promoBanners: Array.isArray(cafe.promoBanners) ? cafe.promoBanners.flatMap((value) => { const banner = asRecord(value); const title = stringAt(banner, 'title'); const text = stringAt(banner, 'text'); const imageUrl = stringAt(banner, 'imageUrl'); const link = stringAt(banner, 'link'); return title || text || imageUrl ? [{ title, text, imageUrl, link }] : []; }) : [], centerLogo: cafe.centerLogo !== false, badgeTemplate: stringAt(cafe, 'badgeTemplate') || 'COFFEE',
+        promoBanners: Array.isArray(cafe.promoBanners) ? cafe.promoBanners.flatMap((value) => { const banner = asRecord(value); const title = stringAt(banner, 'title'); const text = stringAt(banner, 'text'); const imageUrl = stringAt(banner, 'imageUrl'); const link = stringAt(banner, 'link'); return title || text || imageUrl ? [{ title, text, imageUrl, link }] : []; }) : [],
+        communityCards: Array.isArray(cafe.communityCards) ? cafe.communityCards.flatMap((value) => { const card = asRecord(value); return stringAt(card, "title") || stringAt(card, "text") ? [{ title: stringAt(card, "title"), text: stringAt(card, "text"), link: stringAt(card, "link") }] : []; }) : [],
+        centerLogo: cafe.centerLogo !== false, badgeTemplate: stringAt(cafe, 'badgeTemplate') || 'COFFEE',
       };
     }
     const restaurant = asRecord(valueAt(payload, "restaurantExperience"));
@@ -1071,7 +1082,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
   }
 
   if (form.purpose === "MENU") {
-    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; imageUrls?: string[]; isAvailable: boolean; dietaryTags: string[] }[] }>();
+    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; imageUrls?: string[]; isAvailable: boolean; dietaryTags: string[]; originTags?: string[]; moodTags?: string[] }[] }>();
     for (const item of form.menuItems.filter((row) => row.name.trim())) {
       const categoryName = item.category.trim() || "Main menu";
       const category = grouped.get(categoryName) ?? { name: categoryName, description: optional(item.categoryDescription), items: [] };
@@ -1086,6 +1097,8 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
         ...(imageUrls.length ? { imageUrls } : {}),
         isAvailable: item.isAvailable,
         dietaryTags: item.dietaryTags.map((tag) => tag.trim()).filter(Boolean),
+        ...(form.menuSectorId === "cafe-coffee-shop" && item.originTags?.length ? { originTags: item.originTags.map((tag) => tag.trim()).filter(Boolean) } : {}),
+        ...(form.menuSectorId === "cafe-coffee-shop" && item.moodTags?.length ? { moodTags: item.moodTags.map((tag) => tag.trim()).filter(Boolean) } : {}),
         ...(item.modifiers?.length ? { modifiers: item.modifiers.filter((modifier) => modifier.group.trim() && modifier.options.length).map((modifier) => ({ group: modifier.group.trim(), options: modifier.options.map((option) => option.trim()).filter(Boolean), required: modifier.required === true })) } : {}),
       });
       grouped.set(categoryName, category);
@@ -1107,13 +1120,14 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       : undefined;
     const cafe = form.menuSectorId === "cafe-coffee-shop" ? {
       tagline: optional(form.cafe.tagline), heroImageUrl: optionalWebUrl(form.cafe.heroImageUrl), vibeTags: form.cafe.vibeTags.map((tag) => tag.trim()).filter(Boolean), hours: optional(form.cafe.hours), isOpen: form.cafe.isOpen,
-      tableCount: form.cafe.tableCount.trim() ? Number(form.cafe.tableCount) : undefined, address: optional(form.cafe.address), contact: { phone: optional(form.cafe.contactPhone), email: optional(form.cafe.contactEmail), socialMainPage: form.cafe.socialMainPage },
+      tableCount: form.cafe.tableCount.trim() ? Number(form.cafe.tableCount) : undefined, address: optional(form.cafe.address), contact: { phone: optional(form.cafe.contactPhone), email: optional(form.cafe.contactEmail), socialLinks: [...(form.cafe.customSocialLinks ?? []), ...form.cafe.socialLinks].filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })), socialProfiles: form.cafe.socialProfiles, socialMainPage: form.cafe.socialMainPage, customSocialLinks: form.cafe.customSocialLinks ?? [] },
       wifi: { enabled: form.cafe.wifiEnabled, ssid: optional(form.cafe.wifiSsid), password: optional(form.cafe.wifiPassword) }, categoryOrder: categoryNames, sortMode: form.cafe.sortMode,
       tableOrdering: { enabled: form.cafe.tableOrderingEnabled, from: form.cafe.tableNumberFrom.trim() ? Number(form.cafe.tableNumberFrom) : undefined, to: form.cafe.tableNumberTo.trim() ? Number(form.cafe.tableNumberTo) : undefined },
-      service: { pickup: form.cafe.pickupEnabled, takeaway: form.cafe.takeawayEnabled, callBarista: form.cafe.callBaristaEnabled }, paymentRegion: form.cafe.paymentRegion,
+      countryRegion: optional(form.cafe.countryRegion), currency: form.cafe.currency.trim().toUpperCase() || "ETB", moodFilter: optional(form.cafe.moodFilter),
+      service: { pickup: form.cafe.pickupEnabled, takeaway: form.cafe.takeawayEnabled, callBarista: form.cafe.callBaristaEnabled }, sharedTableEnabled: form.cafe.sharedTableEnabled, barista: { enabled: form.cafe.baristaStatusEnabled, status: optional(form.cafe.baristaStatus), note: optional(form.cafe.baristaNote) }, paymentRegion: form.cafe.paymentRegion,
       paymentMethods: form.cafe.paymentMethods.map((method) => ({ id: method.id.trim(), name: method.name.trim(), enabled: method.enabled, link: optionalWebUrl(method.link), note: optional(method.note) })).filter((method) => method.id && method.name),
       notifications: { telegram: form.cafe.telegramNotifications, dashboardSound: form.cafe.dashboardSoundNotifications, sms: form.cafe.smsNotifications }, brandPrimaryColor: form.cafe.brandPrimaryColor, brandAccentColor: form.cafe.brandAccentColor, brandSurfaceColor: form.cafe.brandSurfaceColor, brandTextColor: form.cafe.brandTextColor,
-      promoBanners: form.cafe.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })), centerLogo: form.cafe.centerLogo, badgeTemplate: form.cafe.badgeTemplate,
+      promoBanners: form.cafe.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })), communityCards: form.cafe.communityCards.filter((card) => card.title.trim() || card.text.trim()).slice(0, 10).map((card) => ({ title: optional(card.title), text: optional(card.text), link: optionalWebUrl(card.link) })), centerLogo: form.cafe.centerLogo, badgeTemplate: form.cafe.badgeTemplate,
     } : undefined;
     const restaurant = form.menuSectorId === "restaurant-dining" ? {
       tagline: optional(form.restaurant.tagline),

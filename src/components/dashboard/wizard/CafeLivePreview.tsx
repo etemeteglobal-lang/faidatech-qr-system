@@ -23,6 +23,8 @@ type CafeItem = {
   imageUrls?: string[];
   isAvailable?: boolean;
   dietaryTags?: string[];
+  originTags?: string[];
+  moodTags?: string[];
   modifiers?: { group: string; options: string[] }[];
 };
 
@@ -40,6 +42,7 @@ type Props = {
 type VisitorTheme = "light" | "dark";
 const PUBLIC_THEME_KEY = "faidatech.public-visitor-theme.v1";
 const CAFE_LIKES_KEY = "faidatech.cafe-likes.v1";
+const CAFE_TASTE_KEY = "faidatech.cafe-taste-memory.v1";
 
 function dishPhotos(item: CafeItem): string[] {
   return [...new Set((item.imageUrls?.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : []).filter((url) => typeof url === "string" && url.trim()).map((url) => url.trim()))].slice(0, 3);
@@ -98,6 +101,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const [likesLoaded, setLikesLoaded] = useState(false);
   const [activePromoIndex, setActivePromoIndex] = useState(0);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
+  const [layout, setLayout] = useState<"grid" | "list" | "compact">("grid");
+  const [sharedOrder, setSharedOrder] = useState(false);
+  const [tasteMemory, setTasteMemory] = useState<Record<string, number>>({});
   const promoSlides = useMemo(() => cafe.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()), [cafe.promoBanners]);
   const active = categories.includes(activeCategory) ? activeCategory : categories[0] ?? "";
   const activeCategoryIndex = Math.max(0, categories.indexOf(active));
@@ -107,7 +113,12 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const enabledPaymentMethods = cafe.paymentMethods.filter((method) => method.enabled);
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
   const phone = cafe.contactPhone.trim() || cafe.conciergePhone.trim();
-  const visibleSocialLinks = cafe.socialLinks.filter((link) => link.url.trim());
+  const profileSocialLinks = cafeSocialPresets.flatMap((preset) => {
+    const raw = cafe.socialProfiles?.[preset] ?? "";
+    const url = raw.trim() ? normalizeVCardSocialUrl(preset as VCardSocialPreset, raw) : "";
+    return url ? [{ platform: preset, label: cafeSocialLabels[preset], url }] : [];
+  });
+  const visibleSocialLinks = [...cafe.socialLinks, ...(cafe.customSocialLinks ?? []), ...profileSocialLinks].filter((link, index, links) => link.url.trim() && links.findIndex((candidate) => candidate.url.trim() === link.url.trim()) === index);
   const brandPrimary = (cafe.brandPrimaryColor || accentColor || "#14532D").toUpperCase();
   const brandAccent = (cafe.brandAccentColor || accentColor || "#D97706").toUpperCase();
   const brandSurface = (cafe.brandSurfaceColor || "#FBFAF7").toUpperCase();
@@ -190,6 +201,14 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   }, [likesLoaded, likedItems]);
 
   useEffect(() => {
+    if (preview) return;
+    try {
+      const saved = window.localStorage.getItem(CAFE_TASTE_KEY);
+      if (saved) setTasteMemory(JSON.parse(saved) as Record<string, number>);
+    } catch { /* taste memory is optional */ }
+  }, [preview]);
+
+  useEffect(() => {
     setActivePromoIndex((current) => promoSlides.length ? current % promoSlides.length : 0);
     if (promoSlides.length < 2) return;
     const timer = window.setInterval(() => setActivePromoIndex((current) => (current + 1) % promoSlides.length), 5000);
@@ -225,6 +244,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const changeQuantity = (name: string, by: number) => setQuantities((current) => ({ ...current, [name]: Math.max(0, (current[name] ?? 0) + by) }));
   const toggleLike = (key: string) => setLikedItems((current) => ({ ...current, [key]: !current[key] }));
   const continueOrder = () => {
+    const nextTaste = Object.fromEntries(cartItems.map((item) => [item.name, quantities[item.name] ?? 0]));
+    setTasteMemory(nextTaste);
+    try { window.localStorage.setItem(CAFE_TASTE_KEY, JSON.stringify(nextTaste)); } catch { /* keep current visit memory */ }
     if (selectedPaymentMethod?.link) window.open(selectedPaymentMethod.link, "_blank", "noopener,noreferrer");
     setOrderSheetOpen(false);
   };
@@ -393,9 +415,12 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
           {cafe.vibeTags.length ? <div className="mt-4 flex flex-wrap justify-center gap-1.5">{cafe.vibeTags.map((tag) => <span key={tag} className="rounded-full border px-2.5 py-1 text-[9px] font-semibold" style={{ borderColor: effectiveAccent, color: effectivePrimary }}>{tag}</span>)}</div> : null}
           {cafe.wifiEnabled ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border p-3 text-left shadow-sm" style={{ backgroundColor: whiteCardSurface, borderColor: effectiveAccent, color: whiteCardInk }}><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color: effectivePrimary }}>Customer Wi-Fi</p><p className="mt-1 break-words text-sm font-semibold">{cafe.wifiSsid || "Cafe guest network"}</p><p className="mt-0.5 text-[10px] opacity-70">{wifiVisible ? cafe.wifiPassword || "No password" : "••••••••"}</p></div><div className="flex shrink-0 flex-wrap gap-2"><button type="button" onClick={() => setWifiVisible((value) => !value)} className="rounded-xl border px-3 py-2 text-[10px] font-bold">{wifiVisible ? "Mask" : "Show"}</button><button type="button" onClick={() => { void navigator.clipboard?.writeText(cafe.wifiPassword || ""); }} className="rounded-xl px-3 py-2 text-[10px] font-bold" style={{ backgroundColor: effectivePrimary, color: primaryInk }}>Copy</button></div></div></section> : null}
           <div className="mt-4 grid gap-2 sm:grid-cols-3">{cafe.tableOrderingEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl px-3 py-2.5 text-xs font-bold shadow-sm" style={{ backgroundColor: effectiveAccent, color: accentInk }}>Order to Table</a> : null}{cafe.pickupEnabled || cafe.takeawayEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>Counter Pickup</a> : null}{cafe.callBaristaEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>Call Barista</button> : null}</div>
+          {cafe.baristaStatusEnabled ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-800">Barista status</p><p className="mt-1 text-sm font-semibold text-emerald-950">{cafe.baristaStatus || "Preparing orders"}</p>{cafe.baristaNote ? <p className="mt-1 text-[11px] leading-4 text-emerald-900">{cafe.baristaNote}</p> : null}</section> : null}
+          {cafe.communityCards.length ? <section className="mt-5"><p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>Community at the cafe</p><div className="grid gap-2 sm:grid-cols-2">{cafe.communityCards.map((card, index) => <article key={`${card.title}-${index}`} className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><h3 className="text-sm font-semibold text-stone-900">{card.title || "Cafe event"}</h3>{card.text ? <p className="mt-1 text-[11px] leading-5 text-stone-600">{card.text}</p> : null}{card.link ? <a href={card.link} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-bold text-emerald-800 underline">View details</a> : null}</article>)}</div></section> : null}
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
-            <div className="mb-3 flex items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>THE KITCHEN</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>Menu</h2></div><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{cafe.serviceMode === "SIGNATURE" ? "Specialty coffee" : cafe.serviceMode === "COUNTER" ? "Counter service" : "Cafe menu"}</span></div>
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>THE KITCHEN</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>Menu</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{cafe.serviceMode === "SIGNATURE" ? "Specialty coffee" : cafe.serviceMode === "COUNTER" ? "Counter service" : "Cafe menu"}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Cards</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button><button type="button" onClick={() => setLayout("compact")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "compact" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Compact</button></div></div></div>
+            {cafe.moodFilter ? <div className="mb-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span>Showing a {cafe.moodFilter.toLowerCase()} menu</span><button type="button" onClick={() => undefined} className="rounded-full border border-amber-300 px-2 py-1 text-[9px]">Mood filter</button></div> : null}
             <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label="Menu categories">
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
               {!categories.length ? <span className="text-xs text-stone-400">Add dishes to see menu categories</span> : null}
@@ -403,16 +428,17 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
             <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
               <div className="flex" style={{ width: `${categorySlides.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
                 {categorySlides.map((category, categoryIndex) => {
-                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
+                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category && (!cafe.moodFilter || !item.moodTags?.length || item.moodTags.includes(cafe.moodFilter))).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
                   const isActiveSlide = categoryIndex === activeCategoryIndex;
                   return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
-                    <div className={`grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`}>
+                    <div className={layout === "grid" ? `grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}` : layout === "list" ? "space-y-2.5" : "grid grid-cols-1 gap-2"}>
                       {slideItems.map(({ item, likeKey }) => <article key={likeKey} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
                         <DishPhotoGallery name={item.name} urls={dishPhotos(item)} />
                         <div className="flex items-start justify-between gap-3 p-3.5">
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
                             <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
+                            {item.originTags?.length || item.moodTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{[...(item.originTags ?? []), ...(item.moodTags ?? [])].map((tag) => <span key={tag} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[8px] font-semibold text-amber-900">{tag}</span>)}</div> : null}
                             {item.modifiers?.length ? <div className="mt-2 flex max-w-full flex-wrap gap-1">{item.modifiers.flatMap((modifier) => modifier.options.slice(0, 4).map((option) => <span key={`${modifier.group}-${option}`} className="max-w-full break-words rounded-full border px-2 py-0.5 text-[8px] font-semibold" style={{ borderColor: `${effectiveAccent}88`, color: effectivePrimary }}>{option}</span>))}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>
@@ -489,7 +515,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
         <section role="dialog" aria-modal="true" aria-labelledby="cafe-order-title" onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] p-5 shadow-2xl sm:rounded-[28px]" style={{ backgroundColor: visibleSurface, color: surfaceInk }}>
           <div className="mx-auto mb-4 h-1 w-12 rounded-full bg-stone-300 sm:hidden" />
           <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color: surfaceInk }}>{brandName}</p><h2 id="cafe-order-title" className="mt-1 text-xl font-semibold" style={{ color: surfaceInk }}>Table order</h2></div><button type="button" onClick={() => setOrderSheetOpen(false)} aria-label="Close order sheet" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-lg">×</button></div>
+          {Object.keys(tasteMemory).length ? <button type="button" onClick={() => setQuantities(tasteMemory)} className="mt-4 w-full rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-left text-[10px] font-bold text-amber-950">Order Again · restore your last taste</button> : null}
           <label className="mt-4 block text-xs font-semibold" style={{ color: surfaceInk }}>Table number<input type="number" min={cafe.tableNumberFrom || 1} max={cafe.tableNumberTo || undefined} defaultValue={cafe.tableNumberFrom || 1} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-900" /></label>
+          {cafe.sharedTableEnabled ? <label className="mt-3 flex items-start gap-2 rounded-xl border border-stone-200 bg-white p-3 text-[10px] font-semibold text-stone-700"><input type="checkbox" checked={sharedOrder} onChange={(event) => setSharedOrder(event.target.checked)} className="mt-0.5 accent-stone-800" /><span>Shared table / split order<span className="mt-0.5 block font-normal text-stone-500">Let the cafe know this order should be shared with your table.</span></span></label> : null}
           <div className="mt-4 space-y-2">{cartItems.length ? cartItems.map((item) => <div key={item.name} className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3"><div className="min-w-0"><p className="truncate text-xs font-semibold text-stone-800">{item.name}</p><p className="mt-0.5 text-[10px] text-stone-500">{currencyPrice(item)}</p></div><div className="flex items-center gap-2"><button type="button" onClick={() => changeQuantity(item.name, -1)} className="grid h-7 w-7 place-items-center rounded-full border">−</button><span className="min-w-4 text-center text-xs font-bold">{quantities[item.name]}</span><button type="button" onClick={() => changeQuantity(item.name, 1)} className="grid h-7 w-7 place-items-center rounded-full border">+</button></div></div>) : <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500">Choose a dish and add it to your table order.</p>}</div>
           <fieldset className="mt-4 rounded-xl bg-white p-3"><legend className="text-[10px] font-bold uppercase tracking-wide text-stone-500">Choose payment method</legend><div className="mt-2 space-y-1.5">{enabledPaymentMethods.map((method) => <label key={method.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-stone-100 p-2 text-[10px] text-stone-700"><input type="radio" name="cafe-payment-method" checked={(selectedPaymentMethod?.id ?? "") === method.id} onChange={() => setSelectedPaymentMethodId(method.id)} className="mt-0.5 accent-stone-800" /><span><span className="font-semibold">{method.name}</span>{method.note ? <span className="mt-0.5 block text-stone-500">{method.note}</span> : method.link ? <span className="mt-0.5 block text-stone-500">Online checkout available</span> : null}</span></label>)}{!enabledPaymentMethods.length ? <span className="text-[10px] text-stone-400">Ask your concierge about payment.</span> : null}</div></fieldset>
           
