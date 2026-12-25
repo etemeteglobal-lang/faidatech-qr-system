@@ -234,7 +234,6 @@ function MobilePreview({ form }: { form: WizardForm }) {
           <div className="flex h-6 items-center justify-center bg-white"><span className="h-1 w-16 rounded-full bg-slate-300" /></div>
         </div>
       </div>}
-      {purpose !== "SECTOR_PROFILE" && !isRestaurantPreview ? <p className="mt-4 text-center text-[11px] text-faida-slate">{t("preview.mobileWidth")}</p> : null}
       </div>
     </aside>
   );
@@ -616,7 +615,7 @@ export default function QRCodeWizard() {
           ) : null}
         </section>
 
-        <div id="public-visitor-preview" hidden={!showPublicPreview || step < 1} className={`min-w-0 ${isRestaurantDining ? "lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:self-start" : "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start"}`}>
+        <div id="public-visitor-preview" hidden={!showPublicPreview || step < 1} className={`min-w-0 ${isRestaurantDining || isCafe ? "lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:self-start" : "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start"}`}>
           <MobilePreview form={form} />
         </div>
       </div>
