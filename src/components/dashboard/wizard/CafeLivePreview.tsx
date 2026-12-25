@@ -52,7 +52,7 @@ function dishLikeKey(item: CafeItem): string {
   return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item)]);
 }
 
-function DishPhotoGallery({ name, urls }: { name: string; urls: string[] }) {
+function DishPhotoGallery({ name, urls, compact = false }: { name: string; urls: string[]; compact?: boolean }) {
   const [activePhoto, setActivePhoto] = useState(0);
   useEffect(() => {
     setActivePhoto((current) => urls.length ? current % urls.length : 0);
@@ -62,7 +62,7 @@ function DishPhotoGallery({ name, urls }: { name: string; urls: string[] }) {
   }, [urls.length]);
 
   if (!urls.length) return null;
-  return <div className="relative h-52 w-full overflow-hidden bg-stone-100 sm:h-44" aria-label={`${name || "Dish"} photos`}>
+  return <div className={`relative overflow-hidden bg-stone-100 ${compact ? "h-20 w-20 shrink-0 self-stretch sm:h-20" : "h-52 w-full sm:h-44"}`} aria-label={`${name || "Dish"} photos`}>
     {urls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={index === activePhoto ? `${name || "Dish"} photo ${index + 1} of ${urls.length}` : ""} aria-hidden={index !== activePhoto} className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${index === activePhoto ? "opacity-100" : "opacity-0"}`} />)}
     {urls.length > 1 ? <>
       <button type="button" onClick={() => setActivePhoto((current) => (current - 1 + urls.length) % urls.length)} aria-label="Previous dish photo" className="absolute left-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-lg font-bold text-white shadow">‹</button>
@@ -384,7 +384,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
       </div> : <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div>}
 
       <div className={preview ? "cafe-preview-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""}>
-        <section aria-label="Cafe hero cover" className="relative z-0 h-40 w-full overflow-visible sm:h-56">
+        <section aria-label="Cafe hero cover" className={`relative z-0 w-full overflow-visible ${preview ? "h-56 sm:h-72" : "h-40 sm:h-56"}`}>
           <div className="absolute inset-0 overflow-hidden rounded-b-2xl bg-stone-200">
             {cafe.heroImageUrl ? <img src={cafe.heroImageUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-stone-200 via-stone-100 to-emerald-50" />}
           </div>
@@ -432,9 +432,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                   const isActiveSlide = categoryIndex === activeCategoryIndex;
                   return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
                     <div className={layout === "grid" ? `grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}` : layout === "list" ? "space-y-2.5" : "grid grid-cols-1 gap-2"}>
-                      {slideItems.map(({ item, likeKey }) => <article key={likeKey} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-                        <DishPhotoGallery name={item.name} urls={dishPhotos(item)} />
-                        <div className="flex items-start justify-between gap-3 p-3.5">
+                      {slideItems.map(({ item, likeKey }) => <article key={likeKey} className={`${layout === "grid" ? "" : "flex items-stretch"} overflow-hidden rounded-2xl border border-stone-200 bg-white`}>
+                        <DishPhotoGallery name={item.name} urls={dishPhotos(item)} compact={layout !== "grid"} />
+                        <div className={`flex min-w-0 flex-1 items-start justify-between gap-3 ${layout === "compact" ? "p-2.5" : "p-3.5"}`}>
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
                             <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
