@@ -83,7 +83,7 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       centerLogo: cafe.centerLogo,
       badgeTemplate: cafe.badgeTemplate,
     };
-    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={cafeSettings} items={cafeItems} />;
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={cafeSettings} items={cafeItems} publicHeroTall />;
   }
   const dining = payload.restaurantExperience;
   if (dining) {

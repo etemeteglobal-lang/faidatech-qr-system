@@ -37,6 +37,7 @@ type Props = {
   cafe: CafeSettings;
   items: CafeItem[];
   preview?: boolean;
+  publicHeroTall?: boolean;
 };
 
 type VisitorTheme = "light" | "dark";
@@ -52,7 +53,7 @@ function dishLikeKey(item: CafeItem): string {
   return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item)]);
 }
 
-function DishPhotoGallery({ name, urls, compact = false }: { name: string; urls: string[]; compact?: boolean }) {
+function DishPhotoGallery({ name, urls, compact = false, showControls = true }: { name: string; urls: string[]; compact?: boolean; showControls?: boolean }) {
   const [activePhoto, setActivePhoto] = useState(0);
   useEffect(() => {
     setActivePhoto((current) => urls.length ? current % urls.length : 0);
@@ -64,7 +65,7 @@ function DishPhotoGallery({ name, urls, compact = false }: { name: string; urls:
   if (!urls.length) return null;
   return <div className={`relative overflow-hidden bg-stone-100 ${compact ? "h-20 w-20 shrink-0 self-stretch sm:h-20" : "h-52 w-full sm:h-44"}`} aria-label={`${name || "Dish"} photos`}>
     {urls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={index === activePhoto ? `${name || "Dish"} photo ${index + 1} of ${urls.length}` : ""} aria-hidden={index !== activePhoto} className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-in-out ${index === activePhoto ? "opacity-100" : "opacity-0"}`} />)}
-    {urls.length > 1 ? <>
+    {urls.length > 1 && showControls ? <>
       <button type="button" onClick={() => setActivePhoto((current) => (current - 1 + urls.length) % urls.length)} aria-label="Previous dish photo" className="absolute left-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-lg font-bold text-white shadow">‹</button>
       <button type="button" onClick={() => setActivePhoto((current) => (current + 1) % urls.length)} aria-label="Next dish photo" className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-lg font-bold text-white shadow">›</button>
       <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[9px] font-semibold text-white" aria-live="polite">{activePhoto + 1} / {urls.length}</span>
@@ -79,7 +80,7 @@ function safeInk(preferred: string, background: string): string {
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
-export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe, items, preview = false }: Props) {
+export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe, items, preview = false, publicHeroTall = false }: Props) {
   const { locale } = useI18n();
   const categories = useMemo(() => [...new Set(items.map((item) => item.category.trim()).filter(Boolean))], [items]);
   const [activeCategory, setActiveCategory] = useState("");
@@ -101,7 +102,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const [likesLoaded, setLikesLoaded] = useState(false);
   const [activePromoIndex, setActivePromoIndex] = useState(0);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
-  const [layout, setLayout] = useState<"grid" | "list" | "compact">("grid");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [sharedOrder, setSharedOrder] = useState(false);
   const [tasteMemory, setTasteMemory] = useState<Record<string, number>>({});
   const promoSlides = useMemo(() => cafe.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()), [cafe.promoBanners]);
@@ -384,7 +385,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
       </div> : <div className="flex h-7 shrink-0 items-center justify-center bg-slate-900"><span className="h-1.5 w-14 rounded-full bg-slate-500" /></div>}
 
       <div className={preview ? "cafe-preview-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain" : ""}>
-        <section aria-label="Cafe hero cover" className={`relative z-0 w-full overflow-visible ${preview ? "h-56 sm:h-72" : "h-40 sm:h-56"}`}>
+        <section aria-label="Cafe hero cover" className={`relative z-0 w-full overflow-visible ${preview ? "h-40 sm:h-56" : publicHeroTall ? "h-48 sm:h-64" : "h-40 sm:h-56"}`}>
           <div className="absolute inset-0 overflow-hidden rounded-b-2xl bg-stone-200">
             {cafe.heroImageUrl ? <img src={cafe.heroImageUrl} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-stone-200 via-stone-100 to-emerald-50" />}
           </div>
@@ -419,7 +420,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
           {cafe.communityCards.length ? <section className="mt-5"><p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>Community at the cafe</p><div className="grid gap-2 sm:grid-cols-2">{cafe.communityCards.map((card, index) => <article key={`${card.title}-${index}`} className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><h3 className="text-sm font-semibold text-stone-900">{card.title || "Cafe event"}</h3>{card.text ? <p className="mt-1 text-[11px] leading-5 text-stone-600">{card.text}</p> : null}{card.link ? <a href={card.link} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-bold text-emerald-800 underline">View details</a> : null}</article>)}</div></section> : null}
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>THE KITCHEN</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>Menu</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{cafe.serviceMode === "SIGNATURE" ? "Specialty coffee" : cafe.serviceMode === "COUNTER" ? "Counter service" : "Cafe menu"}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Cards</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button><button type="button" onClick={() => setLayout("compact")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "compact" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Compact</button></div></div></div>
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>THE KITCHEN</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>Menu</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{cafe.serviceMode === "SIGNATURE" ? "Specialty coffee" : cafe.serviceMode === "COUNTER" ? "Counter service" : "Cafe menu"}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
             {cafe.moodFilter ? <div className="mb-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span>Showing a {cafe.moodFilter.toLowerCase()} menu</span><button type="button" onClick={() => undefined} className="rounded-full border border-amber-300 px-2 py-1 text-[9px]">Mood filter</button></div> : null}
             <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label="Menu categories">
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
@@ -431,10 +432,10 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                   const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category && (!cafe.moodFilter || !item.moodTags?.length || item.moodTags.includes(cafe.moodFilter))).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
                   const isActiveSlide = categoryIndex === activeCategoryIndex;
                   return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
-                    <div className={layout === "grid" ? `grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}` : layout === "list" ? "space-y-2.5" : "grid grid-cols-1 gap-2"}>
+                    <div className={layout === "grid" ? `grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}` : "space-y-2.5"}>
                       {slideItems.map(({ item, likeKey }) => <article key={likeKey} className={`${layout === "grid" ? "" : "flex items-stretch"} overflow-hidden rounded-2xl border border-stone-200 bg-white`}>
-                        <DishPhotoGallery name={item.name} urls={dishPhotos(item)} compact={layout !== "grid"} />
-                        <div className={`flex min-w-0 flex-1 items-start justify-between gap-3 ${layout === "compact" ? "p-2.5" : "p-3.5"}`}>
+                        <DishPhotoGallery name={item.name} urls={dishPhotos(item)} compact={layout === "list"} showControls={layout === "grid"} />
+                        <div className={`flex min-w-0 flex-1 items-start justify-between gap-3 ${layout === "list" ? "p-2.5" : "p-3.5"}`}>
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
                             <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likedItems[likeKey] ? 1 : 0} likes`} title="Your like is saved on this device" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likedItems[likeKey] ? 1 : 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
