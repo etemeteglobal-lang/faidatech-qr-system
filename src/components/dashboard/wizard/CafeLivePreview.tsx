@@ -336,7 +336,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const cancelContactSheetDrag = () => { contactDragStart.current = null; };
 
   const frameClass = preview
-    ? "mx-auto flex h-[min(82dvh,800px)] w-auto max-w-[380px] aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full lg:max-h-[800px]"
+    ? "mx-auto flex h-[min(82dvh,800px)] w-auto max-w-[380px] aspect-[9/19] flex-col overflow-hidden rounded-[30px] border-[6px] border-slate-900 bg-white shadow-none lg:h-full lg:max-h-[800px]"
     : "cafe-public-view relative mx-auto min-h-screen w-full max-w-5xl overflow-visible text-stone-900";
 
   return <>
