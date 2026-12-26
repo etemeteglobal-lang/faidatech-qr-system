@@ -5,6 +5,10 @@ import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/api/errors";
 import { ensurePostgresConfigured, prisma } from "@/lib/prisma";
 import { SHORT_CODE_PATTERN } from "@/lib/qr/short-code";
 
+// Always read the shared DB aggregate at request time; never cache or
+// prerender GET counts (a cached/static GET would freeze per-moment counts).
+export const dynamic = "force-dynamic";
+
 const querySchema = z.object({ shortCode: z.string().regex(SHORT_CODE_PATTERN), itemKey: z.string().trim().min(1).max(512) });
 const bodySchema = querySchema.extend({ liked: z.boolean() }).strict();
 const VISITOR_COOKIE = "faidatech_menu_visitor";
