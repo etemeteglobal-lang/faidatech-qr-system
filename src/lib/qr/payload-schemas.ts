@@ -479,6 +479,20 @@ const cafeExperienceSchema = z.object({
   communityCards: z.array(z.object({ title: optionalText(120), text: optionalText(400), link: webUrl.optional() }).strict()).max(10).optional(),
 }).strict();
 
+const bakeryExperienceSchema = cafeExperienceSchema.extend({
+  freshBatchNote: optionalText(300),
+  preorder: z.object({ enabled: z.boolean(), leadHours: optionalText(40), phone: optionalText(80) }).strict().optional(),
+  customCake: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  delivery: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+}).strict();
+
+const fastFoodExperienceSchema = cafeExperienceSchema.extend({
+  pickupWindowNote: optionalText(300),
+  delivery: z.object({ enabled: z.boolean(), areaNote: optionalText(400) }).strict().optional(),
+  combos: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  driveThruEnabled: z.boolean().optional(),
+}).strict();
+
 const telebirrCheckoutSchema = z
   .object({
     merchantName: z.string().trim().min(1).max(120),
@@ -497,6 +511,8 @@ export const menuPayloadSchema = z
     telebirrCheckout: telebirrCheckoutSchema.optional(),
     restaurantExperience: restaurantExperienceSchema.optional(),
     cafeExperience: cafeExperienceSchema.optional(),
+    bakeryExperience: bakeryExperienceSchema.optional(),
+    fastFoodExperience: fastFoodExperienceSchema.optional(),
     qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
     qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),

@@ -36,6 +36,61 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const numberLocale = localeMetadata[locale].formattingLocale;
   const genericLikeKeys = categories.flatMap((category) => category.items.map((item) => JSON.stringify([category.name.trim().toLowerCase(), item.name.trim().toLowerCase(), String(item.priceETB), (item.currency ?? "ETB").toUpperCase()])));
   const { likedItems: genericLikedItems, likeCounts: genericLikeCounts, likesLoaded: genericLikesLoaded, toggleLike: toggleGenericLike } = useMenuLikes(genericLikeKeys, true);
+  const bakery = payload.bakeryExperience;
+  const fastFood = payload.fastFoodExperience;
+  const sectorExperience = bakery ?? fastFood;
+  if (sectorExperience) {
+    const sectorItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
+    const sectorCafeSettings = {
+      ...emptyCafeSettings(),
+      tagline: sectorExperience.tagline ?? "",
+      heroImageUrl: sectorExperience.heroImageUrl ?? "",
+      vibeTags: sectorExperience.vibeTags,
+      hours: sectorExperience.hours ?? "",
+      isOpen: sectorExperience.isOpen,
+      tableCount: sectorExperience.tableCount === undefined ? "" : String(sectorExperience.tableCount),
+      address: sectorExperience.address ?? "",
+      contactPhone: sectorExperience.contact?.phone ?? "",
+      contactEmail: sectorExperience.contact?.email ?? "",
+      socialLinks: sectorExperience.contact?.socialLinks ?? [],
+      socialProfiles: sectorExperience.contact?.socialProfiles ?? {},
+      socialMainPage: sectorExperience.contact?.socialMainPage ?? {},
+      customSocialLinks: sectorExperience.contact?.customSocialLinks ?? [],
+      wifiEnabled: sectorExperience.wifi.enabled,
+      wifiSsid: sectorExperience.wifi.ssid ?? "",
+      wifiPassword: sectorExperience.wifi.password ?? "",
+      categoryOrder: sectorExperience.categoryOrder,
+      sortMode: sectorExperience.sortMode,
+      countryRegion: sectorExperience.countryRegion ?? "ET",
+      currency: sectorExperience.currency ?? "ETB",
+      moodFilter: sectorExperience.moodFilter ?? "",
+      moodFilters: sectorExperience.moodFilters ?? (sectorExperience.moodFilter ? [sectorExperience.moodFilter] : []),
+      tableOrderingEnabled: sectorExperience.tableOrdering.enabled,
+      tableNumberFrom: sectorExperience.tableOrdering.from === undefined ? "1" : String(sectorExperience.tableOrdering.from),
+      tableNumberTo: sectorExperience.tableOrdering.to === undefined ? "24" : String(sectorExperience.tableOrdering.to),
+      pickupEnabled: sectorExperience.service.pickup,
+      takeawayEnabled: sectorExperience.service.takeaway,
+      callBaristaEnabled: sectorExperience.service.callBarista,
+      sharedTableEnabled: sectorExperience.sharedTableEnabled === true,
+      baristaStatusEnabled: sectorExperience.barista?.enabled === true,
+      baristaStatus: sectorExperience.barista?.status ?? "Preparing orders",
+      baristaNote: sectorExperience.barista?.note ?? "",
+      paymentRegion: sectorExperience.paymentRegion,
+      paymentMethods: sectorExperience.paymentMethods.map((method) => ({ ...method, link: method.link ?? "", note: method.note ?? "" })),
+      telegramNotifications: sectorExperience.notifications.telegram,
+      dashboardSoundNotifications: sectorExperience.notifications.dashboardSound,
+      smsNotifications: sectorExperience.notifications.sms,
+      brandPrimaryColor: sectorExperience.brandPrimaryColor,
+      brandAccentColor: sectorExperience.brandAccentColor,
+      brandSurfaceColor: sectorExperience.brandSurfaceColor,
+      brandTextColor: sectorExperience.brandTextColor,
+      promoBanners: (sectorExperience.promoBanners ?? []).map((banner) => ({ title: banner.title ?? "", text: banner.text ?? "", imageUrl: banner.imageUrl ?? "", link: banner.link ?? "" })),
+      communityCards: (sectorExperience.communityCards ?? []).map((card) => ({ title: card.title ?? "", text: card.text ?? "", link: card.link ?? "" })),
+      centerLogo: sectorExperience.centerLogo,
+      badgeTemplate: sectorExperience.badgeTemplate,
+    };
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={sectorCafeSettings} items={sectorItems} publicHeroTall={true} />;
+  }
   const cafe = payload.cafeExperience;
   if (cafe) {
     const cafeItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
