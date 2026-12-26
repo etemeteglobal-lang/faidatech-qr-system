@@ -93,7 +93,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
   const [theme, setTheme] = useState<VisitorTheme>("light");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const itemLikeKeys = useMemo(() => items.map((item) => dishLikeKey(item)), [items]);
-  const { likedItems, likeCounts, toggleLike } = useMenuLikes(itemLikeKeys, !preview);
+  const { likedItems, likeCounts, likesLoaded, toggleLike } = useMenuLikes(itemLikeKeys, !preview);
   const [activePromoIndex, setActivePromoIndex] = useState(0);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
   const promoSlides = useMemo(() => restaurant.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()), [restaurant.promoBanners]);
@@ -381,7 +381,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
                         <DishPhotoGallery name={item.name} urls={dishPhotos(item)} />
                         <div className="flex items-start justify-between gap-3 p-3.5">
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
-                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleLike(likeKey); }} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
+                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" disabled={!likesLoaded || likeCounts[likeKey] === undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleLike(likeKey); }} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>
