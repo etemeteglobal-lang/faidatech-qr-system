@@ -10,13 +10,11 @@ function publicShortCode(): string {
 
 type LikePayload = { count: number; liked: boolean };
 
-async function fetchLikeCount(shortCode: string, itemKey: string): Promise<LikePayload> {
-  const response = await fetch(`/api/menu-likes?shortCode=${encodeURIComponent(shortCode)}&itemKey=${encodeURIComponent(itemKey)}`, { cache: "no-store" });
-  if (!response.ok) throw new Error("like_failed");
-  const body = await response.json() as { data?: { count?: unknown; liked?: unknown } };
-  const count = body.data?.count;
-  if (typeof count !== "number" || !Number.isFinite(count) || count < 0) throw new Error("like_failed");
-  return { count, liked: body.data?.liked === true };
+function parseLikePayload(value: unknown): LikePayload | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as { count?: unknown; liked?: unknown };
+  if (typeof candidate.count !== "number" || !Number.isFinite(candidate.count) || candidate.count < 0) return null;
+  return { count: candidate.count, liked: candidate.liked === true };
 }
 
 export function useMenuLikes(itemKeys: string[], enabled: boolean) {
@@ -35,22 +33,38 @@ export function useMenuLikes(itemKeys: string[], enabled: boolean) {
     let cancelled = false;
     setLikesLoaded(false);
     const uniqueKeys = [...new Set(itemKeys)];
-    void Promise.allSettled(uniqueKeys.map(async (itemKey) => [itemKey, await fetchLikeCount(shortCode, itemKey)] as const))
-      .then((results) => {
+    // ONE batch GET for the whole menu (repeated ?key= params; JSON-encoded
+    // itemKeys are URL-encoded per value, so commas inside keys are safe).
+    const params = new URLSearchParams({ shortCode });
+    uniqueKeys.forEach((itemKey) => params.append("key", itemKey));
+    void fetch(`/api/menu-likes?${params.toString()}`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("like_failed");
+        const body = await response.json() as { data?: { items?: Record<string, unknown> } };
+        if (!body.data?.items || typeof body.data.items !== "object") throw new Error("like_failed");
         if (cancelled) return;
         const nextLiked: Record<string, boolean> = {};
         const nextCounts: Record<string, number> = {};
-        results.forEach((result) => {
-          // Failed/malformed GETs are omitted (no fabricated 0): the key
-          // stays unhydrated until a successful refresh, instead of
-          // overwriting the shared DB aggregate with a per-device 0.
-          if (result.status !== "fulfilled") return;
-          const [key, value] = result.value;
-          confirmedRef.current[key] = value;
-          if (value.liked) nextLiked[key] = true;
-          nextCounts[key] = value.count;
-        });
-        setLikedItems(nextLiked); setLikeCounts(nextCounts); setLikesLoaded(true);
+        for (const itemKey of uniqueKeys) {
+          const parsed = parseLikePayload(body.data.items[itemKey]);
+          // Missing/malformed entries are omitted (no fabricated 0): the key
+          // stays unhydrated instead of overwriting the DB aggregate.
+          if (!parsed) continue;
+          confirmedRef.current[itemKey] = parsed;
+          if (parsed.liked) nextLiked[itemKey] = true;
+          nextCounts[itemKey] = parsed.count;
+        }
+        // Merge, never replace wholesale: a failed/partial refresh must not
+        // wipe counts already hydrated from the DB.
+        setLikedItems((current) => ({ ...current, ...nextLiked }));
+        setLikeCounts((current) => ({ ...current, ...nextCounts }));
+        setLikesLoaded(true);
+      })
+      .catch(() => {
+        // 503/network error: keep previously hydrated counts untouched.
+        // Only unblock toggling for keys already confirmed; unhydrated keys
+        // stay disabled via the per-key confirmed check in toggleLike.
+        if (!cancelled) setLikesLoaded(true);
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,9 +82,8 @@ export function useMenuLikes(itemKeys: string[], enabled: boolean) {
     void fetch("/api/menu-likes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortCode, itemKey, liked: next }) }).then(async (response) => {
       if (!response.ok) throw new Error("like_failed");
       const body = await response.json() as { data?: { count?: unknown; liked?: unknown } };
-      const count = body.data?.count;
-      if (typeof count !== "number" || !Number.isFinite(count) || count < 0) throw new Error("like_failed");
-      const confirmed: LikePayload = { count, liked: body.data?.liked === true };
+      const confirmed = parseLikePayload(body.data);
+      if (!confirmed) throw new Error("like_failed");
       confirmedRef.current[itemKey] = confirmed;
       setLikedItems((current) => ({ ...current, [itemKey]: confirmed.liked }));
       setLikeCounts((current) => ({ ...current, [itemKey]: confirmed.count }));
