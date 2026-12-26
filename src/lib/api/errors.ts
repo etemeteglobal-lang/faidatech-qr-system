@@ -15,7 +15,7 @@ export function apiErrorResponse(error: unknown): Response {
   if (error instanceof ApiError) {
     return Response.json(
       { error: { code: error.code, message: error.message } },
-      { status: error.status, headers: { "Cache-Control": "no-store" } },
+      { status: error.status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
     );
   }
 

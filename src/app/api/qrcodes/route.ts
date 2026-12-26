@@ -128,9 +128,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   try {
     const tenant = await requireTenantContext(request);
     ensurePostgresConfigured();
-    await assertDynamicQrQuota(tenant.organizationId);
     const input = createQrCodeSchema.parse(await readJsonBody(request));
     const payload = parseDestinationPayload(input.destinationType, input.payload);
+    await assertDynamicQrQuota(tenant.organizationId);
 
     if (input.campaignId) {
       const campaign = await prisma.campaign.findFirst({

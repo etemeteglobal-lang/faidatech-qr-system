@@ -293,6 +293,7 @@ export default function QRCodeWizard() {
   const [editId, setEditId] = useState<string | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<SaveResponse | null>(null);
   const [showPublicPreview, setShowPublicPreview] = useState(false);
@@ -362,6 +363,7 @@ export default function QRCodeWizard() {
   }
 
   async function saveQrCode() {
+    if (savingRef.current) return;
     const issue = validateWizardForm(form);
     if (issue || !form.purpose) {
       setError(issue ? `${t(issue.key)} Field: ${issue.field}.` : `${t("validation.choosePurpose")} Field: QR details > Destination type.`);
@@ -369,28 +371,50 @@ export default function QRCodeWizard() {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setError("");
     try {
       const payload = buildDestinationPayload(form);
       const destinationType = destinationForPurpose(form.purpose);
-      const response = await fetch(editId ? `/api/qrcodes/${encodeURIComponent(editId)}` : "/api/qrcodes", {
-        method: editId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: form.title.trim(),
-          description: form.description.trim() || null,
-          destinationType,
-          payload,
-        }),
-      });
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 30000);
+      let response: Response;
+      try {
+        response = await fetch(editId ? `/api/qrcodes/${encodeURIComponent(editId)}` : "/api/qrcodes", {
+          method: editId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: form.title.trim(),
+            description: form.description.trim() || null,
+            destinationType,
+            payload,
+          }),
+          signal: controller.signal,
+        });
+      } catch (reason) {
+        if (reason instanceof DOMException && reason.name === "AbortError") {
+          throw new Error("The request timed out. Check your connection and try again — your menu was not saved twice.");
+        }
+        throw reason;
+      } finally {
+        window.clearTimeout(timeout);
+      }
       const body = (await response.json().catch(() => ({}))) as SaveResponse;
-      if (!response.ok) throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
+      if (!response.ok) {
+        const serverMessage = body.error?.message?.trim();
+        if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
+          throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
+        }
+        if (response.status === 400 && serverMessage) throw new Error(serverMessage);
+        throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
+      }
       setSuccess(body);
       setStep(3);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("error.couldNotSaveQr"));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -489,13 +513,13 @@ export default function QRCodeWizard() {
           {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{error}</div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
 
-          {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "cafe-coffee-shop" && step < 3 ? <CafeMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "bakery-pastry" && step < 3 ? <BakeryMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "fast-food-takeaway" && step < 3 ? <FastFoodMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "cafe-coffee-shop" && step < 3 ? <CafeMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "bakery-pastry" && step < 3 ? <BakeryMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "fast-food-takeaway" && step < 3 ? <FastFoodMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
