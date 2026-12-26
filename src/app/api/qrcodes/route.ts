@@ -156,7 +156,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       const quickLinkStyle = input.destinationType === "URL" && rawPayload.quickLink === true;
       const vCardStyle = input.destinationType === "VCARD";
       const restaurantStyle = input.destinationType === "MENU" && typeof rawPayload.restaurantExperience === "object" && rawPayload.restaurantExperience !== null;
-      const cafeStyle = input.destinationType === "MENU" && typeof rawPayload.cafeExperience === "object" && rawPayload.cafeExperience !== null;
+      const cafeStyle = input.destinationType === "MENU" && ["cafeExperience", "bakeryExperience", "fastFoodExperience", "juiceExperience", "loungeExperience", "cateringExperience"].some((key) => typeof rawPayload[key] === "object" && rawPayload[key] !== null);
       const usesCustomQrStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle || cafeStyle;
       const profileLogoUrl = usesCustomQrStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
       const profileLogoPlacement = usesCustomQrStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";

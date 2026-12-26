@@ -37,8 +37,10 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const quickLinkStyle = qrCode.destinationType === "URL" && rawPayload.quickLink === true;
     const vCardStyle = qrCode.destinationType === "VCARD";
     const restaurantStyle = qrCode.destinationType === "MENU" && typeof rawPayload.restaurantExperience === "object" && rawPayload.restaurantExperience !== null;
-    const useStoredStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle;
-    const qrForeground = (vCardStyle || restaurantStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(qrCode.payload)?.qrForeground;
+    const cafeStyle = qrCode.destinationType === "MENU" && ["cafeExperience", "bakeryExperience", "fastFoodExperience", "juiceExperience", "loungeExperience", "cateringExperience"].some((key) => typeof rawPayload[key] === "object" && rawPayload[key] !== null);
+    const menuStyle = qrCode.destinationType === "MENU";
+    const useStoredStyle = profileStyle || quickLinkStyle || vCardStyle || restaurantStyle || cafeStyle || menuStyle;
+    const qrForeground = (vCardStyle || restaurantStyle || cafeStyle || menuStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(qrCode.payload)?.qrForeground;
     const profileLogoUrl = useStoredStyle && typeof profileBranding.logoUrl === "string" ? profileBranding.logoUrl : undefined;
     const profileLogoPlacement = useStoredStyle && ["none", "center", "above"].includes(String(rawPayload.qrLogoPlacement)) ? rawPayload.qrLogoPlacement as "none" | "center" | "above" : "none";
     const profileQrDots = useStoredStyle && typeof rawPayload.qrDots === "string" ? rawPayload.qrDots : undefined;
