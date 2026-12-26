@@ -49,8 +49,14 @@ function dishPhotos(item: CafeItem): string[] {
   return [...new Set((item.imageUrls?.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : []).filter((url) => typeof url === "string" && url.trim()).map((url) => url.trim()))].slice(0, 3);
 }
 
+function dishLikeKeyHash(text: string): string {
+  let hash = 5381;
+  for (let index = 0; index < text.length; index += 1) hash = ((hash << 5) + hash + text.charCodeAt(index)) >>> 0;
+  return hash.toString(36);
+}
+
 function dishLikeKey(item: CafeItem): string {
-  return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item)]);
+  return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item).map(dishLikeKeyHash)]);
 }
 
 function DishPhotoGallery({ name, urls, compact = false, showControls = true }: { name: string; urls: string[]; compact?: boolean; showControls?: boolean }) {

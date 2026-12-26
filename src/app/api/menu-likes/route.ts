@@ -71,7 +71,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     const visitor = deviceIdentity(request, deviceKey);
 
     if (keys !== null) {
-      const uniqueKeys = [...new Set(keys.map((key) => itemKeySchema.parse(key)))];
+      // Tolerate legacy/over-long keys (e.g. restaurant keys embedding full
+      // photo URLs): skip keys failing validation instead of 400-ing the
+      // whole batch and locking every like button on the menu.
+      const uniqueKeys = [...new Set(keys.map((key) => key.trim()).filter((key) => itemKeySchema.safeParse(key).success))];
       if (uniqueKeys.length > MAX_BATCH_KEYS) throw new ApiError(400, "validation_error", `At most ${MAX_BATCH_KEYS} item keys per request.`);
       // One aggregate query for the whole menu + one for this visitor's
       // likes — replaces N parallel per-item requests (the pool-pressure

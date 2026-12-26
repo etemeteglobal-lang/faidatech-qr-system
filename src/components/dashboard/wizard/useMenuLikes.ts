@@ -52,7 +52,7 @@ export function useMenuLikes(itemKeys: string[], enabled: boolean) {
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setLikesLoaded(false);
-    const uniqueKeys = [...new Set(itemKeys)];
+    const uniqueKeys = [...new Set(itemKeys.map((key) => key.trim()).filter((key) => key.length >= 1 && key.length <= 512))];
 
     const hydrate = (attempt: number): void => {
       // ONE batch GET for the whole menu (repeated ?key= params; JSON-encoded
@@ -91,6 +91,9 @@ export function useMenuLikes(itemKeys: string[], enabled: boolean) {
         })
         .catch(() => {
           if (cancelled) return;
+          // 400 (validation): never permanently lock buttons — surface the
+          // valid subset on retry and unblock toggling for hydrated keys.
+          setLikesLoaded(true);
           // 503/network error: keep previously hydrated counts untouched and
           // retry once shortly; unhydrated keys stay disabled meanwhile
           // (per-key confirmed check in toggleLike) instead of guessing.
