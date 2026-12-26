@@ -493,6 +493,30 @@ const fastFoodExperienceSchema = cafeExperienceSchema.extend({
   driveThruEnabled: z.boolean().optional(),
 }).strict();
 
+const juiceExperienceSchema = cafeExperienceSchema.extend({
+  freshSqueezeNote: optionalText(300),
+  subscription: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  detox: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  delivery: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+}).strict();
+
+const loungeExperienceSchema = cafeExperienceSchema.extend({
+  happyHour: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  liveMusicNote: optionalText(300),
+  bottleService: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  ageNote: optionalText(200),
+}).strict();
+
+const cateringExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  bookingPhone: optionalText(80),
+  minGuests: optionalText(40),
+  maxGuests: optionalText(40),
+  tasting: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  rental: z.object({ enabled: z.boolean(), note: optionalText(400) }).strict().optional(),
+  serviceAreaNote: optionalText(300),
+}).strict();
+
 const telebirrCheckoutSchema = z
   .object({
     merchantName: z.string().trim().min(1).max(120),
@@ -513,6 +537,9 @@ export const menuPayloadSchema = z
     cafeExperience: cafeExperienceSchema.optional(),
     bakeryExperience: bakeryExperienceSchema.optional(),
     fastFoodExperience: fastFoodExperienceSchema.optional(),
+    juiceExperience: juiceExperienceSchema.optional(),
+    loungeExperience: loungeExperienceSchema.optional(),
+    cateringExperience: cateringExperienceSchema.optional(),
     qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
     qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),

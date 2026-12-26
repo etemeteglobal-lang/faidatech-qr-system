@@ -38,7 +38,10 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const { likedItems: genericLikedItems, likeCounts: genericLikeCounts, likesLoaded: genericLikesLoaded, toggleLike: toggleGenericLike } = useMenuLikes(genericLikeKeys, true);
   const bakery = payload.bakeryExperience;
   const fastFood = payload.fastFoodExperience;
-  const sectorExperience = bakery ?? fastFood;
+  const juice = payload.juiceExperience;
+  const lounge = payload.loungeExperience;
+  const catering = payload.cateringExperience;
+  const sectorExperience = bakery ?? fastFood ?? juice ?? lounge ?? catering;
   if (sectorExperience) {
     const sectorItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
     const sectorCafeSettings = {
