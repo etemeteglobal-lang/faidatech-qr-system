@@ -167,17 +167,18 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       {active ? <section aria-live="polite">
         {localizedField(copy, `menu.categories[${activeCategoryIndex}].description`, active.description) ? <p className="mb-3 text-sm text-faida-slate">{localizedField(copy, `menu.categories[${activeCategoryIndex}].description`, active.description)}</p> : null}
         <div className="space-y-3">
-          {active.items.map((item, index) => {
+          {active.items.map((item, index) => ({ item, index, likeKey: JSON.stringify([active.name.trim().toLowerCase(), item.name.trim().toLowerCase(), String(item.priceETB), (item.currency ?? "ETB").toUpperCase()]) }))
+            .sort((left, right) => (genericLikeCounts[right.likeKey] ?? 0) - (genericLikeCounts[left.likeKey] ?? 0) || Number(Boolean(genericLikedItems[right.likeKey])) - Number(Boolean(genericLikedItems[left.likeKey])) || left.index - right.index)
+            .map(({ item, index, likeKey: genericLikeKey }) => {
             const path = `menu.categories[${activeCategoryIndex}].items[${index}]`;
             const itemName = localizedField(copy, `${path}.name`, item.name) ?? item.name;
             const itemDescription = localizedField(copy, `${path}.description`, item.description);
-            const genericLikeKey = JSON.stringify([active.name.trim().toLowerCase(), item.name.trim().toLowerCase(), String(item.priceETB), (item.currency ?? "ETB").toUpperCase()]);
             return <article key={`${item.name}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 className="font-semibold text-faida-navy">{itemName}</h2>
                   {itemDescription ? <p className="mt-1.5 text-sm leading-6 text-faida-slate">{itemDescription}</p> : null}
                   {!item.isAvailable ? <span className="mt-3 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">{t("common.unavailable")}</span> : null}
-                  <button type="button" aria-pressed={Boolean(genericLikedItems[genericLikeKey])} disabled={!genericLikesLoaded || genericLikeCounts[genericLikeKey] === undefined} onClick={() => toggleGenericLike(genericLikeKey)} className={`mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ${genericLikedItems[genericLikeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-white text-slate-600"}`}><span aria-hidden="true">{genericLikedItems[genericLikeKey] ? "♥" : "♡"}</span><span>{genericLikeCounts[genericLikeKey] ?? "…"}</span></button>
+                  <button type="button" aria-pressed={Boolean(genericLikedItems[genericLikeKey])} disabled={!genericLikesLoaded || genericLikeCounts[genericLikeKey] === undefined} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleGenericLike(genericLikeKey); }} className={`mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ${genericLikedItems[genericLikeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-white text-slate-600"}`}><span aria-hidden="true">{genericLikedItems[genericLikeKey] ? "♥" : "♡"}</span><span>{genericLikeCounts[genericLikeKey] ?? "…"}</span></button>
                 </div>
                 <span className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-bold tabular-nums" style={{ color: accent }}>{formatPrice(item.priceETB, numberLocale, item.currency ?? "ETB")}</span>
               </div>

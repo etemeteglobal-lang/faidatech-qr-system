@@ -220,7 +220,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
     scrollMenuToTop();
   };
   const startCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (categories.length < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (categories.length < 2 || event.pointerType === "mouse" || (event.pointerType !== "touch" && event.pointerType !== "pen" && event.button !== 0)) return;
     categorySwipeStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     event.currentTarget.setPointerCapture(event.pointerId);
     setCategoryDragOffset(0);
@@ -373,7 +373,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
             <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
               <div className="flex" style={{ width: `${categorySlides.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
                 {categorySlides.map((category, categoryIndex) => {
-                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category).sort((left, right) => Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
+                  const slideItems = category ? items.map((item, sourceIndex) => ({ item, sourceIndex, likeKey: dishLikeKey(item) })).filter(({ item }) => item.category.trim() === category).sort((left, right) => (likeCounts[right.likeKey] ?? 0) - (likeCounts[left.likeKey] ?? 0) || Number(Boolean(likedItems[right.likeKey])) - Number(Boolean(likedItems[left.likeKey])) || left.sourceIndex - right.sourceIndex) : [];
                   const isActiveSlide = categoryIndex === activeCategoryIndex;
                   return <div key={category || "empty-menu"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
                     <div className={`grid grid-cols-1 gap-2.5 ${preview ? "" : "md:grid-cols-2 lg:grid-cols-3"}`}>
@@ -381,7 +381,7 @@ export default function RestaurantLivePreview({ title, description, brandName, l
                         <DishPhotoGallery name={item.name} urls={dishPhotos(item)} />
                         <div className="flex items-start justify-between gap-3 p-3.5">
                           <div className="min-w-0"><h3 className="break-words text-sm font-semibold text-stone-900">{item.name || "Dish name"}</h3>{item.description ? <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-stone-500">{item.description}</p> : null}
-                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" onClick={() => toggleLike(likeKey)} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
+                            <button type="button" aria-pressed={Boolean(likedItems[likeKey])} aria-label={`${likedItems[likeKey] ? "Unlike" : "Like"} ${item.name || "dish"}; ${likeCounts[likeKey] ?? 0} likes`} title="Your like is saved to this menu" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); toggleLike(likeKey); }} className={`mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-[10px] font-semibold transition ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 bg-white text-stone-600 hover:border-rose-200 hover:text-rose-700"}`}><span aria-hidden="true">{likedItems[likeKey] ? "♥" : "♡"}</span><span>{likeCounts[likeKey] ?? 0}</span></button>
                             {item.dietaryTags?.length ? <div className="mt-2 flex flex-wrap gap-1">{item.dietaryTags.map((tag) => <span key={tag} className="rounded-full bg-[#eff3ec] px-2 py-0.5 text-[8px] font-semibold text-[#52664a]">{tag}</span>)}</div> : null}
                             {item.isAvailable === false ? <p className="mt-2 text-[9px] font-semibold text-stone-400">Currently unavailable</p> : null}
                           </div>
