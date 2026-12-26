@@ -14,6 +14,7 @@ type Props = {
   setFormAction: Dispatch<SetStateAction<WizardForm>>;
   onPublish: () => void;
   publishing?: boolean;
+  publishProgress?: { percentage: number; label: string } | null;
   onExit: () => void;
   publicPath: string;
 };
@@ -52,7 +53,7 @@ function parseTags(value: string) {
   return [...new Set(value.split(",").map((tag) => tag.trim()).filter(Boolean))].slice(0, 20);
 }
 
-export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, publishing, onExit, publicPath }: Props) {
+export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, publishing, publishProgress, onExit, publicPath }: Props) {
   const [activeStep, setActiveStep] = useState(0);
   const [uploading, setUploading] = useState("");
   const [uploadError, setUploadError] = useState("");
@@ -442,6 +443,7 @@ export default function RestaurantMenuBuilder({ form, setFormAction, onPublish, 
       <section className="rounded-2xl border border-stone-200 bg-stone-50 p-4"><h3 className="text-xs font-semibold text-stone-800">Live guest URL</h3>{publicPath ? <div className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 text-[10px] text-stone-700">{typeof window === "undefined" ? publicPath : new URL(publicPath, window.location.origin).toString()}</code><button type="button" onClick={() => void copyPublicUrl()} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">Copy URL</button></div> : <p className="mt-1 text-[10px] text-stone-500">Your short public link is assigned when you publish.</p>}{copyMessage ? <p role="status" className="mt-2 text-[10px] text-emerald-800">{copyMessage}</p> : null}</section>
     </div> : null}
 
+    {publishProgress ? <div role="status" aria-live="polite" className="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5"><div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-emerald-900"><span>{publishProgress.label}</span><span>{publishProgress.percentage}%</span></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-emerald-100"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${publishProgress.percentage}%` }} /></div></div> : null}
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-4"><button type="button" onClick={() => activeStep === 0 ? onExit() : setActiveStep((step) => Math.max(0, step - 1))} className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-semibold text-stone-700">{activeStep === 0 ? "Change business type" : "Back"}</button><span className="text-[9px] text-stone-400">Edits preview live as you type</span>{activeStep < 3 ? <button type="button" onClick={() => setActiveStep((step) => Math.min(3, step + 1))} className="rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-bold text-white">Continue <span aria-hidden="true">→</span></button> : <button type="button" onClick={onPublish} disabled={publishing} className="rounded-xl bg-[#1e3527] px-5 py-2.5 text-xs font-bold text-white">Publish dining QR</button>}</div>
   </div>;
 }

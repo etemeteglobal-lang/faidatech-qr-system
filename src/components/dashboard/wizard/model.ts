@@ -906,6 +906,10 @@ function optional(value: string): string | undefined {
   return value.trim() || undefined;
 }
 
+function hexOrUndefined(value: unknown): string | undefined {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value.trim()) ? value.trim().toUpperCase() : undefined;
+}
+
 function optionalWebUrl(value: string): string | undefined {
   return optional(value);
 }
@@ -1142,8 +1146,8 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
   const branding: Record<string, string> = {};
   if (form.branding.brandName.trim()) branding.brandName = form.branding.brandName.trim();
   if (form.branding.logoUrl.trim()) branding.logoUrl = form.branding.logoUrl.trim();
-  if (form.branding.accentColor.toUpperCase() !== DEFAULT_ACCENT) branding.accentColor = form.branding.accentColor.toUpperCase();
-  if (form.branding.qrForeground.toUpperCase() !== DEFAULT_QR_FOREGROUND) branding.qrForeground = form.branding.qrForeground.toUpperCase();
+  if (/^#[\da-f]{6}$/i.test(form.branding.accentColor)) branding.accentColor = form.branding.accentColor.toUpperCase();
+  if (/^#[\da-f]{6}$/i.test(form.branding.qrForeground)) branding.qrForeground = form.branding.qrForeground.toUpperCase();
   const localizedContent: LocalizedContent = {};
   for (const locale of uniqueLocaleCodes) {
     const source = form.localizedContent[locale];
@@ -1328,7 +1332,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       countryRegion: optional(cafeSettingsForPayload.countryRegion), currency: cafeSettingsForPayload.currency.trim().toUpperCase() || "ETB", moodFilter: optional(cafeSettingsForPayload.moodFilter), moodFilters: cafeSettingsForPayload.moodFilters.filter((value): value is "High Energy" | "Cozy" | "Iced" | "Low Caffeine" => ["High Energy", "Cozy", "Iced", "Low Caffeine"].includes(value)),
       service: { pickup: cafeSettingsForPayload.pickupEnabled, takeaway: cafeSettingsForPayload.takeawayEnabled, callBarista: cafeSettingsForPayload.callBaristaEnabled }, sharedTableEnabled: cafeSettingsForPayload.sharedTableEnabled, barista: { enabled: cafeSettingsForPayload.baristaStatusEnabled, status: optional(cafeSettingsForPayload.baristaStatus), note: optional(cafeSettingsForPayload.baristaNote) }, paymentRegion: cafeSettingsForPayload.paymentRegion,
       paymentMethods: cafeSettingsForPayload.paymentMethods.map((method) => ({ id: method.id.trim(), name: method.name.trim(), enabled: method.enabled, link: optionalWebUrl(method.link), note: optional(method.note) })).filter((method) => method.id && method.name),
-      notifications: { telegram: cafeSettingsForPayload.telegramNotifications, dashboardSound: cafeSettingsForPayload.dashboardSoundNotifications, sms: cafeSettingsForPayload.smsNotifications }, brandPrimaryColor: cafeSettingsForPayload.brandPrimaryColor, brandAccentColor: cafeSettingsForPayload.brandAccentColor, brandSurfaceColor: cafeSettingsForPayload.brandSurfaceColor, brandTextColor: cafeSettingsForPayload.brandTextColor,
+      notifications: { telegram: cafeSettingsForPayload.telegramNotifications, dashboardSound: cafeSettingsForPayload.dashboardSoundNotifications, sms: cafeSettingsForPayload.smsNotifications }, brandPrimaryColor: hexOrUndefined(cafeSettingsForPayload.brandPrimaryColor), brandAccentColor: hexOrUndefined(cafeSettingsForPayload.brandAccentColor), brandSurfaceColor: hexOrUndefined(cafeSettingsForPayload.brandSurfaceColor), brandTextColor: hexOrUndefined(cafeSettingsForPayload.brandTextColor),
       promoBanners: cafeSettingsForPayload.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })), communityCards: cafeSettingsForPayload.communityCards.filter((card) => card.title.trim() || card.text.trim()).slice(0, 10).map((card) => ({ title: optional(card.title), text: optional(card.text), link: optionalWebUrl(card.link) })), centerLogo: cafeSettingsForPayload.centerLogo, badgeTemplate: cafeSettingsForPayload.badgeTemplate,
     } : undefined;
     const bakeryExperience = form.menuSectorId === "bakery-pastry" && cafe ? { ...(cafe as object), freshBatchNote: optional(form.bakery.freshBatchNote), preorder: { enabled: form.bakery.preorderEnabled, leadHours: optional(form.bakery.preorderLeadHours), phone: optional(form.bakery.preorderPhone) }, customCake: { enabled: form.bakery.customCakeEnabled, note: optional(form.bakery.cakeOrderNote) }, delivery: { enabled: form.bakery.deliveryEnabled, note: optional(form.bakery.deliveryNote) } } : undefined;
@@ -1371,10 +1375,10 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
         ],
       },
       brandPresetId: optional(form.restaurant.brandPresetId ?? ""),
-      brandPrimaryColor: optional(form.restaurant.brandPrimaryColor ?? ""),
-      brandAccentColor: optional(form.restaurant.brandAccentColor ?? ""),
-      brandSurfaceColor: optional(form.restaurant.brandSurfaceColor ?? ""),
-      brandTextColor: optional(form.restaurant.brandTextColor ?? ""),
+      brandPrimaryColor: hexOrUndefined(form.restaurant.brandPrimaryColor),
+      brandAccentColor: hexOrUndefined(form.restaurant.brandAccentColor),
+      brandSurfaceColor: hexOrUndefined(form.restaurant.brandSurfaceColor),
+      brandTextColor: hexOrUndefined(form.restaurant.brandTextColor),
       promoBanners: form.restaurant.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })),
       categoryOrder: categoryNames,
       reservations: {
