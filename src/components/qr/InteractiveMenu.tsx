@@ -11,7 +11,7 @@ import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLiveP
 import { emptyRestaurantSettings } from "@/components/dashboard/wizard/restaurant";
 import { emptyCafeSettings } from "@/components/dashboard/wizard/cafe";
 import CafeLivePreview from "@/components/dashboard/wizard/CafeLivePreview";
-import { remainingSectorConfigs, type RemainingSectorId } from "@/components/dashboard/wizard/sectors";
+import { remainingSectorConfigs, sectorShellLabels, type RemainingSectorId } from "@/components/dashboard/wizard/sectors";
 import { useMenuLikes } from "@/components/dashboard/wizard/useMenuLikes";
 
 type MenuPayload = z.infer<typeof menuPayloadSchema>;
@@ -95,20 +95,20 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       socialProfiles: sectorExperience.contact?.socialProfiles ?? {},
       socialMainPage: sectorExperience.contact?.socialMainPage ?? {},
       customSocialLinks: sectorExperience.contact?.customSocialLinks ?? [],
-      wifiEnabled: sectorExperience.wifi.enabled,
+      wifiEnabled: remainingSectorId ? remainingSectorConfigs[remainingSectorId].builder.showWifi && sectorExperience.wifi.enabled : sectorExperience.wifi.enabled,
       wifiSsid: sectorExperience.wifi.ssid ?? "",
       wifiPassword: sectorExperience.wifi.password ?? "",
       categoryOrder: sectorExperience.categoryOrder,
       sortMode: sectorExperience.sortMode,
       countryRegion: sectorExperience.countryRegion ?? "ET",
       currency: sectorExperience.currency ?? "ETB",
-      moodFilter: sectorExperience.moodFilter ?? "",
-      moodFilters: sectorExperience.moodFilters ?? (sectorExperience.moodFilter ? [sectorExperience.moodFilter] : []),
+      moodFilter: remainingSectorId ? "" : (sectorExperience.moodFilter ?? ""),
+      moodFilters: remainingSectorId ? [] : (sectorExperience.moodFilters ?? (sectorExperience.moodFilter ? [sectorExperience.moodFilter] : [])),
       tableOrderingEnabled: sectorExperience.tableOrdering.enabled,
       tableNumberFrom: sectorExperience.tableOrdering.from === undefined ? "1" : String(sectorExperience.tableOrdering.from),
       tableNumberTo: sectorExperience.tableOrdering.to === undefined ? "24" : String(sectorExperience.tableOrdering.to),
       pickupEnabled: sectorExperience.service.pickup,
-      takeawayEnabled: sectorExperience.service.takeaway,
+      takeawayEnabled: remainingSectorId ? false : sectorExperience.service.takeaway,
       callBaristaEnabled: sectorExperience.service.callBarista,
       sharedTableEnabled: sectorExperience.sharedTableEnabled === true,
       baristaStatusEnabled: sectorExperience.barista?.enabled === true,
@@ -129,7 +129,7 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       badgeTemplate: sectorExperience.badgeTemplate,
     };
     const remainingConfig = remainingSectorId ? remainingSectorConfigs[remainingSectorId] : null;
-    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={sectorCafeSettings} items={sectorItems} publicHeroTall={true} {...(remainingConfig ? { shellLabels: { menuLabel: remainingConfig.label, ctaLabel: remainingConfig.ctaLabel, orderLabel: remainingConfig.orderLabel, pickupLabel: remainingConfig.pickupLabel, callLabel: remainingConfig.callLabel, statusLabel: remainingConfig.statusLabel, communityLabel: remainingConfig.communityLabel, menuTitle: remainingConfig.menuTitle, menuEyebrow: remainingConfig.menuEyebrow, contactTitle: `Contact ${payload.branding?.brandName || displayName}`, orderSheetTitle: remainingConfig.orderLabel } } : {})} />;
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={sectorCafeSettings} items={sectorItems} publicHeroTall={true} {...(remainingSectorId ? { shellLabels: sectorShellLabels(remainingSectorId, payload.branding?.brandName || displayName) } : {})} />;
   }
   const cafe = payload.cafeExperience;
   if (cafe) {

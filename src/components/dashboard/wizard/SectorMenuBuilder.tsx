@@ -60,7 +60,7 @@ export default function SectorMenuBuilder({ form, setFormAction, onPublish, publ
     });
   };
   return <div className="space-y-3">
-    <CafeMenuBuilder form={proxiedForm} setFormAction={proxiedSetForm} onPublish={onPublish} publishing={publishing} publishProgress={publishProgress} onExit={onExit} publicPath={publicPath} />
+    <CafeMenuBuilder sectorCopy={{ ...config.builder, ctaLabel: config.ctaLabel }} vibeSuggestions={config.tagSuggestions} categorySuggestions={config.categorySuggestions} form={proxiedForm} setFormAction={proxiedSetForm} onPublish={onPublish} publishing={publishing} publishProgress={publishProgress} onExit={onExit} publicPath={publicPath} />
     {extrasSection}
   </div>;
 }

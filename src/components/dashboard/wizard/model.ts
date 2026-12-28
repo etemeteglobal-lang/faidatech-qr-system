@@ -440,12 +440,12 @@ function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: Se
     socialMainPage: contact.socialMainPage as SectorSettings["socialMainPage"] ?? {},
     customSocialLinks: Array.isArray(contact.customSocialLinks) ? (contact.customSocialLinks as SectorSettings["customSocialLinks"]) : [],
     countryRegion: stringAt(exp, "countryRegion") || fallback.countryRegion, currency: stringAt(exp, "currency") || fallback.currency,
-    moodFilter: stringAt(exp, "moodFilter"), moodFilters: Array.isArray(exp.moodFilters) ? exp.moodFilters.filter((value): value is string => typeof value === "string") : [],
-    wifiEnabled: asRecord(exp.wifi).enabled === true, wifiSsid: stringAt(asRecord(exp.wifi), "ssid"), wifiPassword: stringAt(asRecord(exp.wifi), "password"),
+    moodFilter: "", moodFilters: [],
+    wifiEnabled: remainingSectorConfigs[sectorId].builder.showWifi ? asRecord(exp.wifi).enabled === true : false, wifiSsid: stringAt(asRecord(exp.wifi), "ssid"), wifiPassword: stringAt(asRecord(exp.wifi), "password"),
     categoryOrder: Array.isArray(exp.categoryOrder) ? exp.categoryOrder.filter((name): name is string => typeof name === "string") : fallback.categoryOrder,
     sortMode: (["featured", "popular", "price-low", "price-high"].includes(stringAt(exp, "sortMode")) ? stringAt(exp, "sortMode") : fallback.sortMode) as SectorSettings["sortMode"],
     tableOrderingEnabled: asRecord(exp.tableOrdering).enabled === true, tableNumberFrom: typeof asRecord(exp.tableOrdering).from === "number" ? String(asRecord(exp.tableOrdering).from) : "", tableNumberTo: typeof asRecord(exp.tableOrdering).to === "number" ? String(asRecord(exp.tableOrdering).to) : "",
-    pickupEnabled: asRecord(exp.service).pickup !== false, takeawayEnabled: asRecord(exp.service).takeaway !== false, callBaristaEnabled: asRecord(exp.service).callBarista !== false,
+    pickupEnabled: asRecord(exp.service).pickup !== false, takeawayEnabled: false, callBaristaEnabled: asRecord(exp.service).callBarista !== false,
     sharedTableEnabled: exp.sharedTableEnabled === true,
     baristaStatusEnabled: asRecord(exp.barista).enabled === true, baristaStatus: stringAt(asRecord(exp.barista), "status") || fallback.baristaStatus, baristaNote: stringAt(asRecord(exp.barista), "note"),
     paymentRegion: (['GLOBAL','ETHIOPIA','CUSTOM'].includes(stringAt(exp, 'paymentRegion')) ? stringAt(exp, 'paymentRegion') : fallback.paymentRegion) as SectorSettings['paymentRegion'],
@@ -1532,7 +1532,15 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       const sectorId = form.menuSectorId as RemainingSectorId;
       const sectorSettings = ((form as unknown as Record<string, SectorSettings>)[remainingSectorSettingsKeys[sectorId]] ?? cafeSettingsForPayload) as SectorSettings;
       const extras = Object.fromEntries(remainingSectorConfigs[sectorId].extras.map((extra) => extra.kind === "toggleNote" ? [extra.key, (sectorSettings as unknown as Record<string, unknown>)[extra.key] === true] : [extra.key, optional(String((sectorSettings as unknown as Record<string, unknown>)[extra.key] ?? ""))]));
-      sectorExperiences[remainingSectorExperienceKeys[sectorId]] = { ...(cafe as object), ...extras };
+      // Non-food sectors never persist cafe defaults: no Wi-Fi (unless the sector allows it), no table ordering, no cafe mood filters.
+      const cfg = remainingSectorConfigs[sectorId];
+      const wifi = (cafe as unknown as Record<string, unknown>).wifi as Record<string, unknown> | undefined;
+      sectorExperiences[remainingSectorExperienceKeys[sectorId]] = { ...(cafe as object), ...extras,
+        wifi: cfg.builder.showWifi ? wifi : { enabled: false },
+        tableOrdering: { enabled: sectorSettings.tableOrderingEnabled === true },
+        moodFilter: undefined, moodFilters: [],
+        service: { pickup: sectorSettings.pickupEnabled, takeaway: false, callBarista: sectorSettings.callBaristaEnabled },
+      };
     }
     const restaurant = form.menuSectorId === "restaurant-dining" ? {
       tagline: optional(form.restaurant.tagline),
