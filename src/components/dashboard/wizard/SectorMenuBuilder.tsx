@@ -26,18 +26,27 @@ type Props = {
 export default function SectorMenuBuilder({ form, setFormAction, onPublish, publishing, publishProgress, onExit, publicPath, sectorId, settingsKey }: Props) {
   const config = remainingSectorConfigs[sectorId];
   const settings = (form as unknown as Record<string, SectorSettings>)[settingsKey] ?? (form.cafe as SectorSettings);
+  // Appointment/service sectors keep their visit notes; retail/catalog sectors hide them.
+  const showDetails = config.domain !== "retail";
+  const filledCount = config.extras.filter((extra) => {
+    const value = (settings as unknown as Record<string, unknown>)[extra.key];
+    return extra.kind === "toggleNote" ? value === true : Boolean(String(value ?? "").trim());
+  }).length;
   const updateExtra = (key: string, value: string | boolean) =>
     setFormAction((current) => {
       const slice = ((current as unknown as Record<string, SectorSettings>)[settingsKey] ?? current.cafe) as SectorSettings;
       return { ...current, [settingsKey]: { ...slice, [key]: value } } as WizardForm;
     });
-  const extrasSection = (
-    <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5" aria-label={`${config.label} details`}>
-      <div>
-        <h3 className="text-sm font-semibold text-stone-900">{config.label} details</h3>
-        <p className="mt-1 text-[11px] leading-5 text-stone-500">Sector-specific notes shown to visitors on your public page. Leave blank to hide.</p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+  const extrasSection = showDetails ? (
+    <details className="group rounded-2xl border border-stone-200 bg-white" aria-label={`${config.label} details`}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block text-xs font-semibold text-stone-900">{config.label} details <span className="font-normal text-stone-400">(optional)</span></span>
+          <span className="mt-0.5 block text-[11px] leading-4 text-stone-500">Appointment / visit notes shown on your public page. Leave blank to hide.{filledCount ? ` ${filledCount} filled.` : ""}</span>
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-stone-400 transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="grid gap-3 border-t border-stone-100 px-4 py-4 sm:grid-cols-2">
         {config.extras.map((extra) => extra.kind === "toggleNote" ? (
           <label key={extra.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-white p-3.5">
             <input type="checkbox" checked={Boolean((settings as unknown as Record<string, unknown>)[extra.key])} onChange={(event) => updateExtra(extra.key, event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-stone-800" />
@@ -49,8 +58,8 @@ export default function SectorMenuBuilder({ form, setFormAction, onPublish, publ
           </label>
         ))}
       </div>
-    </section>
-  );
+    </details>
+  ) : null;
   const proxiedForm: WizardForm = { ...form, cafe: settings };
   const proxiedSetForm: Dispatch<SetStateAction<WizardForm>> = (action) => {
     setFormAction((current) => {
@@ -60,7 +69,7 @@ export default function SectorMenuBuilder({ form, setFormAction, onPublish, publ
     });
   };
   return <div className="space-y-3">
-    <CafeMenuBuilder sectorCopy={{ ...config.builder, ctaLabel: config.ctaLabel }} vibeSuggestions={config.tagSuggestions} categorySuggestions={config.categorySuggestions} form={proxiedForm} setFormAction={proxiedSetForm} onPublish={onPublish} publishing={publishing} publishProgress={publishProgress} onExit={onExit} publicPath={publicPath} />
     {extrasSection}
+    <CafeMenuBuilder sectorCopy={{ ...config.builder, ctaLabel: config.ctaLabel }} vibeSuggestions={config.tagSuggestions} categorySuggestions={config.categorySuggestions} form={proxiedForm} setFormAction={proxiedSetForm} onPublish={onPublish} publishing={publishing} publishProgress={publishProgress} onExit={onExit} publicPath={publicPath} />
   </div>;
 }
