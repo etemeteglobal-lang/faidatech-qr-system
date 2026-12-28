@@ -11,6 +11,7 @@ import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLiveP
 import { emptyRestaurantSettings } from "@/components/dashboard/wizard/restaurant";
 import { emptyCafeSettings } from "@/components/dashboard/wizard/cafe";
 import CafeLivePreview from "@/components/dashboard/wizard/CafeLivePreview";
+import { remainingSectorConfigs, type RemainingSectorId } from "@/components/dashboard/wizard/sectors";
 import { useMenuLikes } from "@/components/dashboard/wizard/useMenuLikes";
 
 type MenuPayload = z.infer<typeof menuPayloadSchema>;
@@ -41,7 +42,42 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
   const juice = payload.juiceExperience;
   const lounge = payload.loungeExperience;
   const catering = payload.cateringExperience;
-  const sectorExperience = bakery ?? fastFood ?? juice ?? lounge ?? catering;
+  const beautySalonSpaExp = payload.beautySalonSpaExperience;
+  const barbershopGroomingExp = payload.barbershopGroomingExperience;
+  const gymFitnessCenterExp = payload.gymFitnessCenterExperience;
+  const yogaPilatesStudioExp = payload.yogaPilatesStudioExperience;
+  const dentalClinicCareExp = payload.dentalClinicCareExperience;
+  const medicalClinicSpecialistExp = payload.medicalClinicSpecialistExperience;
+  const pharmacyMedicalSuppliesExp = payload.pharmacyMedicalSuppliesExperience;
+  const opticalEyewearShopExp = payload.opticalEyewearShopExperience;
+  const boutiqueClothingStoreExp = payload.boutiqueClothingStoreExperience;
+  const footwearAccessoriesExp = payload.footwearAccessoriesExperience;
+  const electronicsMobileShopExp = payload.electronicsMobileShopExperience;
+  const supermarketGroceryExp = payload.supermarketGroceryExperience;
+  const cosmeticsPerfumeSkincareExp = payload.cosmeticsPerfumeSkincareExperience;
+  const furnitureHomeDecorExp = payload.furnitureHomeDecorExperience;
+  const hardwareConstructionExp = payload.hardwareConstructionExperience;
+  const bookstoreStationeryGiftsExp = payload.bookstoreStationeryGiftsExperience;
+  const jewelryWatchShopExp = payload.jewelryWatchShopExperience;
+  const hotelResortExp = payload.hotelResortExperience;
+  const guesthouseBnbExp = payload.guesthouseBnbExperience;
+  const tourTravelAgencyExp = payload.tourTravelAgencyExperience;
+  const carRentalShuttleExp = payload.carRentalShuttleExperience;
+  const autoServiceGarageExp = payload.autoServiceGarageExperience;
+  const carWashDetailingExp = payload.carWashDetailingExperience;
+  const phoneLaptopRepairExp = payload.phoneLaptopRepairExperience;
+  const homeMaintenanceExp = payload.homeMaintenanceExperience;
+  const cleaningHousekeepingExp = payload.cleaningHousekeepingExperience;
+  const printingDesignCopyExp = payload.printingDesignCopyExperience;
+  const eventPlannerDecorationExp = payload.eventPlannerDecorationExperience;
+  const photographyVideographyExp = payload.photographyVideographyExperience;
+  const trainingAcademyTutoringExp = payload.trainingAcademyTutoringExperience;
+  const laundryDryCleaningExp = payload.laundryDryCleaningExperience;
+  const petCareVeterinaryExp = payload.petCareVeterinaryExperience;
+  const customBusinessOtherExp = payload.customBusinessOtherExperience;
+  const remainingExp = beautySalonSpaExp ?? barbershopGroomingExp ?? gymFitnessCenterExp ?? yogaPilatesStudioExp ?? dentalClinicCareExp ?? medicalClinicSpecialistExp ?? pharmacyMedicalSuppliesExp ?? opticalEyewearShopExp ?? boutiqueClothingStoreExp ?? footwearAccessoriesExp ?? electronicsMobileShopExp ?? supermarketGroceryExp ?? cosmeticsPerfumeSkincareExp ?? furnitureHomeDecorExp ?? hardwareConstructionExp ?? bookstoreStationeryGiftsExp ?? jewelryWatchShopExp ?? hotelResortExp ?? guesthouseBnbExp ?? tourTravelAgencyExp ?? carRentalShuttleExp ?? autoServiceGarageExp ?? carWashDetailingExp ?? phoneLaptopRepairExp ?? homeMaintenanceExp ?? cleaningHousekeepingExp ?? printingDesignCopyExp ?? eventPlannerDecorationExp ?? photographyVideographyExp ?? trainingAcademyTutoringExp ?? laundryDryCleaningExp ?? petCareVeterinaryExp ?? customBusinessOtherExp;
+  const remainingSectorId = ((beautySalonSpaExp ? "beauty-salon-spa" : null) || (barbershopGroomingExp ? "barbershop-grooming" : null) || (gymFitnessCenterExp ? "gym-fitness-center" : null) || (yogaPilatesStudioExp ? "yoga-pilates-studio" : null) || (dentalClinicCareExp ? "dental-clinic-care" : null) || (medicalClinicSpecialistExp ? "medical-clinic-specialist" : null) || (pharmacyMedicalSuppliesExp ? "pharmacy-medical-supplies" : null) || (opticalEyewearShopExp ? "optical-eyewear-shop" : null) || (boutiqueClothingStoreExp ? "boutique-clothing-store" : null) || (footwearAccessoriesExp ? "footwear-accessories" : null) || (electronicsMobileShopExp ? "electronics-mobile-shop" : null) || (supermarketGroceryExp ? "supermarket-grocery" : null) || (cosmeticsPerfumeSkincareExp ? "cosmetics-perfume-skincare" : null) || (furnitureHomeDecorExp ? "furniture-home-decor" : null) || (hardwareConstructionExp ? "hardware-construction" : null) || (bookstoreStationeryGiftsExp ? "bookstore-stationery-gifts" : null) || (jewelryWatchShopExp ? "jewelry-watch-shop" : null) || (hotelResortExp ? "hotel-resort" : null) || (guesthouseBnbExp ? "guesthouse-bnb" : null) || (tourTravelAgencyExp ? "tour-travel-agency" : null) || (carRentalShuttleExp ? "car-rental-shuttle" : null) || (autoServiceGarageExp ? "auto-service-garage" : null) || (carWashDetailingExp ? "car-wash-detailing" : null) || (phoneLaptopRepairExp ? "phone-laptop-repair" : null) || (homeMaintenanceExp ? "home-maintenance" : null) || (cleaningHousekeepingExp ? "cleaning-housekeeping" : null) || (printingDesignCopyExp ? "printing-design-copy" : null) || (eventPlannerDecorationExp ? "event-planner-decoration" : null) || (photographyVideographyExp ? "photography-videography" : null) || (trainingAcademyTutoringExp ? "training-academy-tutoring" : null) || (laundryDryCleaningExp ? "laundry-dry-cleaning" : null) || (petCareVeterinaryExp ? "pet-care-veterinary" : null) || (customBusinessOtherExp ? "custom-business-other" : null)) as RemainingSectorId | null;
+  const sectorExperience = bakery ?? fastFood ?? juice ?? lounge ?? catering ?? remainingExp;
   if (sectorExperience) {
     const sectorItems = payload.categories.flatMap((category) => category.items.map((item) => ({ ...item, category: category.name, priceETB: item.priceETB })));
     const sectorCafeSettings = {
@@ -92,7 +128,8 @@ export default function InteractiveMenu({ payload }: { payload: MenuPayload }) {
       centerLogo: sectorExperience.centerLogo,
       badgeTemplate: sectorExperience.badgeTemplate,
     };
-    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={sectorCafeSettings} items={sectorItems} publicHeroTall={true} />;
+    const remainingConfig = remainingSectorId ? remainingSectorConfigs[remainingSectorId] : null;
+    return <CafeLivePreview title={displayName} description={description} brandName={payload.branding?.brandName || displayName} logoUrl={payload.branding?.logoUrl || ""} accentColor={accent} cafe={sectorCafeSettings} items={sectorItems} publicHeroTall={true} {...(remainingConfig ? { shellLabels: { menuLabel: remainingConfig.label, ctaLabel: remainingConfig.ctaLabel, orderLabel: remainingConfig.orderLabel, pickupLabel: remainingConfig.pickupLabel, callLabel: remainingConfig.callLabel, statusLabel: remainingConfig.statusLabel, communityLabel: remainingConfig.communityLabel, menuTitle: remainingConfig.menuTitle, menuEyebrow: remainingConfig.menuEyebrow, contactTitle: `Contact ${payload.branding?.brandName || displayName}`, orderSheetTitle: remainingConfig.orderLabel } } : {})} />;
   }
   const cafe = payload.cafeExperience;
   if (cafe) {

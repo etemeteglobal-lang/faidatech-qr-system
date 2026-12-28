@@ -12,6 +12,7 @@ import { emptyFastFoodSettings, type FastFoodSettings } from "@/components/dashb
 import { emptyJuiceSettings, type JuiceSettings } from "@/components/dashboard/wizard/juice";
 import { emptyLoungeSettings, type LoungeSettings } from "@/components/dashboard/wizard/lounge";
 import { emptyCateringSettings, type CateringSettings } from "@/components/dashboard/wizard/catering";
+import { emptySectorSettings, remainingSectorConfigs, type RemainingSectorId, type SectorSettings } from "@/components/dashboard/wizard/sectors";
 
 export type WizardPurpose = "SECTOR_PROFILE" | "LANDING_PAGE" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "LOCAL_PAYMENTS";
 type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
@@ -150,6 +151,39 @@ export type WizardForm = {
   juice: JuiceSettings;
   lounge: LoungeSettings;
   catering: CateringSettings;
+  beauty: SectorSettings;
+  barber: SectorSettings;
+  gym: SectorSettings;
+  yoga: SectorSettings;
+  dental: SectorSettings;
+  medical: SectorSettings;
+  pharmacy: SectorSettings;
+  optical: SectorSettings;
+  boutique: SectorSettings;
+  footwear: SectorSettings;
+  electronics: SectorSettings;
+  supermarket: SectorSettings;
+  cosmetics: SectorSettings;
+  furniture: SectorSettings;
+  hardware: SectorSettings;
+  bookstore: SectorSettings;
+  jewelry: SectorSettings;
+  hotel: SectorSettings;
+  guesthouse: SectorSettings;
+  travel: SectorSettings;
+  carRental: SectorSettings;
+  autoService: SectorSettings;
+  carWash: SectorSettings;
+  deviceRepair: SectorSettings;
+  homeMaintenance: SectorSettings;
+  cleaning: SectorSettings;
+  printing: SectorSettings;
+  events: SectorSettings;
+  photo: SectorSettings;
+  academy: SectorSettings;
+  laundry: SectorSettings;
+  petCare: SectorSettings;
+  custom: SectorSettings;
   telebirr: { merchantName: string; merchantCode: string; checkoutUrl: string; metadata: KeyValue[] };
   audioLinks: Record<LocaleCode, string>;
   transcripts: Record<LocaleCode, string>;
@@ -230,6 +264,39 @@ export function emptyWizardForm(): WizardForm {
     juice: emptyJuiceSettings(),
     lounge: emptyLoungeSettings(),
     catering: emptyCateringSettings(),
+    beauty: emptySectorSettings("beauty-salon-spa"),
+    barber: emptySectorSettings("barbershop-grooming"),
+    gym: emptySectorSettings("gym-fitness-center"),
+    yoga: emptySectorSettings("yoga-pilates-studio"),
+    dental: emptySectorSettings("dental-clinic-care"),
+    medical: emptySectorSettings("medical-clinic-specialist"),
+    pharmacy: emptySectorSettings("pharmacy-medical-supplies"),
+    optical: emptySectorSettings("optical-eyewear-shop"),
+    boutique: emptySectorSettings("boutique-clothing-store"),
+    footwear: emptySectorSettings("footwear-accessories"),
+    electronics: emptySectorSettings("electronics-mobile-shop"),
+    supermarket: emptySectorSettings("supermarket-grocery"),
+    cosmetics: emptySectorSettings("cosmetics-perfume-skincare"),
+    furniture: emptySectorSettings("furniture-home-decor"),
+    hardware: emptySectorSettings("hardware-construction"),
+    bookstore: emptySectorSettings("bookstore-stationery-gifts"),
+    jewelry: emptySectorSettings("jewelry-watch-shop"),
+    hotel: emptySectorSettings("hotel-resort"),
+    guesthouse: emptySectorSettings("guesthouse-bnb"),
+    travel: emptySectorSettings("tour-travel-agency"),
+    carRental: emptySectorSettings("car-rental-shuttle"),
+    autoService: emptySectorSettings("auto-service-garage"),
+    carWash: emptySectorSettings("car-wash-detailing"),
+    deviceRepair: emptySectorSettings("phone-laptop-repair"),
+    homeMaintenance: emptySectorSettings("home-maintenance"),
+    cleaning: emptySectorSettings("cleaning-housekeeping"),
+    printing: emptySectorSettings("printing-design-copy"),
+    events: emptySectorSettings("event-planner-decoration"),
+    photo: emptySectorSettings("photography-videography"),
+    academy: emptySectorSettings("training-academy-tutoring"),
+    laundry: emptySectorSettings("laundry-dry-cleaning"),
+    petCare: emptySectorSettings("pet-care-veterinary"),
+    custom: emptySectorSettings("custom-business-other"),
     telebirr: { merchantName: "", merchantCode: "", checkoutUrl: "", metadata: [] },
     audioLinks: emptyLocaleStrings(),
     transcripts: emptyLocaleStrings(),
@@ -353,6 +420,116 @@ function vCardShapeFrom(value: string): WizardForm["vcard"]["profileImageShape"]
   if (value === "heart") return "diamond";
   return "circle";
 }
+
+
+function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: SectorSettings, sectorId: RemainingSectorId): SectorSettings {
+  const payments = Array.isArray(exp.paymentMethods) ? exp.paymentMethods : [];
+  const contact = asRecord(exp.contact);
+  const extras = Object.fromEntries(remainingSectorConfigs[sectorId].extras.map((extra) => {
+    if (extra.kind === "toggleNote") return [extra.key, exp[extra.key] === true];
+    return [extra.key, stringAt(exp, extra.key)];
+  }));
+  return { ...fallback,
+    tagline: stringAt(exp, "tagline"), heroImageUrl: stringAt(exp, "heroImageUrl"),
+    vibeTags: Array.isArray(exp.vibeTags) ? exp.vibeTags.filter((tag): tag is string => typeof tag === "string") : [],
+    hours: stringAt(exp, "hours") || fallback.hours, isOpen: exp.isOpen !== false,
+    tableCount: typeof exp.tableCount === "number" ? String(exp.tableCount) : "", address: stringAt(exp, "address"),
+    contactPhone: stringAt(contact, "phone"), contactEmail: stringAt(contact, "email"),
+    socialLinks: Array.isArray(contact.socialLinks) ? (contact.socialLinks as SectorSettings["socialLinks"]) : [],
+    socialProfiles: contact.socialProfiles as SectorSettings["socialProfiles"] ?? {},
+    socialMainPage: contact.socialMainPage as SectorSettings["socialMainPage"] ?? {},
+    customSocialLinks: Array.isArray(contact.customSocialLinks) ? (contact.customSocialLinks as SectorSettings["customSocialLinks"]) : [],
+    countryRegion: stringAt(exp, "countryRegion") || fallback.countryRegion, currency: stringAt(exp, "currency") || fallback.currency,
+    moodFilter: stringAt(exp, "moodFilter"), moodFilters: Array.isArray(exp.moodFilters) ? exp.moodFilters.filter((value): value is string => typeof value === "string") : [],
+    wifiEnabled: asRecord(exp.wifi).enabled === true, wifiSsid: stringAt(asRecord(exp.wifi), "ssid"), wifiPassword: stringAt(asRecord(exp.wifi), "password"),
+    categoryOrder: Array.isArray(exp.categoryOrder) ? exp.categoryOrder.filter((name): name is string => typeof name === "string") : fallback.categoryOrder,
+    sortMode: (["featured", "popular", "price-low", "price-high"].includes(stringAt(exp, "sortMode")) ? stringAt(exp, "sortMode") : fallback.sortMode) as SectorSettings["sortMode"],
+    tableOrderingEnabled: asRecord(exp.tableOrdering).enabled === true, tableNumberFrom: typeof asRecord(exp.tableOrdering).from === "number" ? String(asRecord(exp.tableOrdering).from) : "", tableNumberTo: typeof asRecord(exp.tableOrdering).to === "number" ? String(asRecord(exp.tableOrdering).to) : "",
+    pickupEnabled: asRecord(exp.service).pickup !== false, takeawayEnabled: asRecord(exp.service).takeaway !== false, callBaristaEnabled: asRecord(exp.service).callBarista !== false,
+    sharedTableEnabled: exp.sharedTableEnabled === true,
+    baristaStatusEnabled: asRecord(exp.barista).enabled === true, baristaStatus: stringAt(asRecord(exp.barista), "status") || fallback.baristaStatus, baristaNote: stringAt(asRecord(exp.barista), "note"),
+    paymentRegion: (['GLOBAL','ETHIOPIA','CUSTOM'].includes(stringAt(exp, 'paymentRegion')) ? stringAt(exp, 'paymentRegion') : fallback.paymentRegion) as SectorSettings['paymentRegion'],
+    paymentMethods: payments.length ? payments.map((value) => { const method = asRecord(value); return { id: stringAt(method, 'id'), name: stringAt(method, 'name'), enabled: method.enabled === true, link: stringAt(method, 'link'), note: stringAt(method, 'note') }; }) : fallback.paymentMethods,
+    telegramNotifications: asRecord(exp.notifications).telegram === true, dashboardSoundNotifications: asRecord(exp.notifications).dashboardSound !== false, smsNotifications: asRecord(exp.notifications).sms === true,
+    brandPrimaryColor: stringAt(exp, 'brandPrimaryColor') || fallback.brandPrimaryColor, brandAccentColor: stringAt(exp, 'brandAccentColor') || fallback.brandAccentColor, brandSurfaceColor: stringAt(exp, 'brandSurfaceColor') || fallback.brandSurfaceColor, brandTextColor: stringAt(exp, 'brandTextColor') || fallback.brandTextColor,
+    promoBanners: Array.isArray(exp.promoBanners) ? exp.promoBanners.flatMap((value) => { const banner = asRecord(value); const title = stringAt(banner, 'title'); const text = stringAt(banner, 'text'); const imageUrl = stringAt(banner, 'imageUrl'); const link = stringAt(banner, 'link'); return title || text || imageUrl ? [{ title, text, imageUrl, link }] : []; }) : [],
+    communityCards: Array.isArray(exp.communityCards) ? exp.communityCards.flatMap((value) => { const card = asRecord(value); return stringAt(card, "title") || stringAt(card, "text") ? [{ title: stringAt(card, "title"), text: stringAt(card, "text"), link: stringAt(card, "link") }] : []; }) : [],
+    centerLogo: exp.centerLogo !== false, badgeTemplate: stringAt(exp, 'badgeTemplate') || fallback.badgeTemplate,
+    ...extras,
+  };
+}
+
+const remainingSectorExperienceKeys: Record<RemainingSectorId, string> = {
+  "beauty-salon-spa": "beautySalonSpaExperience",
+  "barbershop-grooming": "barbershopGroomingExperience",
+  "gym-fitness-center": "gymFitnessCenterExperience",
+  "yoga-pilates-studio": "yogaPilatesStudioExperience",
+  "dental-clinic-care": "dentalClinicCareExperience",
+  "medical-clinic-specialist": "medicalClinicSpecialistExperience",
+  "pharmacy-medical-supplies": "pharmacyMedicalSuppliesExperience",
+  "optical-eyewear-shop": "opticalEyewearShopExperience",
+  "boutique-clothing-store": "boutiqueClothingStoreExperience",
+  "footwear-accessories": "footwearAccessoriesExperience",
+  "electronics-mobile-shop": "electronicsMobileShopExperience",
+  "supermarket-grocery": "supermarketGroceryExperience",
+  "cosmetics-perfume-skincare": "cosmeticsPerfumeSkincareExperience",
+  "furniture-home-decor": "furnitureHomeDecorExperience",
+  "hardware-construction": "hardwareConstructionExperience",
+  "bookstore-stationery-gifts": "bookstoreStationeryGiftsExperience",
+  "jewelry-watch-shop": "jewelryWatchShopExperience",
+  "hotel-resort": "hotelResortExperience",
+  "guesthouse-bnb": "guesthouseBnbExperience",
+  "tour-travel-agency": "tourTravelAgencyExperience",
+  "car-rental-shuttle": "carRentalShuttleExperience",
+  "auto-service-garage": "autoServiceGarageExperience",
+  "car-wash-detailing": "carWashDetailingExperience",
+  "phone-laptop-repair": "phoneLaptopRepairExperience",
+  "home-maintenance": "homeMaintenanceExperience",
+  "cleaning-housekeeping": "cleaningHousekeepingExperience",
+  "printing-design-copy": "printingDesignCopyExperience",
+  "event-planner-decoration": "eventPlannerDecorationExperience",
+  "photography-videography": "photographyVideographyExperience",
+  "training-academy-tutoring": "trainingAcademyTutoringExperience",
+  "laundry-dry-cleaning": "laundryDryCleaningExperience",
+  "pet-care-veterinary": "petCareVeterinaryExperience",
+  "custom-business-other": "customBusinessOtherExperience",
+};
+
+const remainingSectorSettingsKeys: Record<RemainingSectorId, string> = {
+  "beauty-salon-spa": "beauty",
+  "barbershop-grooming": "barber",
+  "gym-fitness-center": "gym",
+  "yoga-pilates-studio": "yoga",
+  "dental-clinic-care": "dental",
+  "medical-clinic-specialist": "medical",
+  "pharmacy-medical-supplies": "pharmacy",
+  "optical-eyewear-shop": "optical",
+  "boutique-clothing-store": "boutique",
+  "footwear-accessories": "footwear",
+  "electronics-mobile-shop": "electronics",
+  "supermarket-grocery": "supermarket",
+  "cosmetics-perfume-skincare": "cosmetics",
+  "furniture-home-decor": "furniture",
+  "hardware-construction": "hardware",
+  "bookstore-stationery-gifts": "bookstore",
+  "jewelry-watch-shop": "jewelry",
+  "hotel-resort": "hotel",
+  "guesthouse-bnb": "guesthouse",
+  "tour-travel-agency": "travel",
+  "car-rental-shuttle": "carRental",
+  "auto-service-garage": "autoService",
+  "car-wash-detailing": "carWash",
+  "phone-laptop-repair": "deviceRepair",
+  "home-maintenance": "homeMaintenance",
+  "cleaning-housekeeping": "cleaning",
+  "printing-design-copy": "printing",
+  "event-planner-decoration": "events",
+  "photography-videography": "photo",
+  "training-academy-tutoring": "academy",
+  "laundry-dry-cleaning": "laundry",
+  "pet-care-veterinary": "petCare",
+  "custom-business-other": "custom",
+};
 
 export function formFromRecord(destinationType: string, payloadValue: unknown, title: string, description: string | null): WizardForm {
   const form = emptyWizardForm();
@@ -718,6 +895,13 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
         equipmentRentalEnabled: asRecord(cateringExperience.rental).enabled === true, rentalNote: stringAt(asRecord(cateringExperience.rental), "note"),
         serviceAreaNote: stringAt(cateringExperience, "serviceAreaNote")
       };
+    }
+    for (const sectorId of Object.keys(remainingSectorExperienceKeys) as RemainingSectorId[]) {
+      const exp = asRecord(valueAt(payload, remainingSectorExperienceKeys[sectorId]));
+      if (!Object.keys(exp).length) continue;
+      const key = remainingSectorSettingsKeys[sectorId];
+      const fallback = (form as unknown as Record<string, SectorSettings>)[key] ?? emptySectorSettings(sectorId);
+      (form as unknown as Record<string, SectorSettings>)[key] = sectorSettingsFromExperience(exp, fallback, sectorId);
     }
     const fastFoodExperience = asRecord(valueAt(payload, "fastFoodExperience"));
     if (Object.keys(fastFoodExperience).length) {
@@ -1298,6 +1482,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       });
       grouped.set(categoryName, category);
     }
+    const sectorCategoryOrder: string[] = form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys ? (((form as unknown as Record<string, SectorSettings>)[remainingSectorSettingsKeys[form.menuSectorId as RemainingSectorId]]?.categoryOrder) ?? []) : [];
     const categoryNames = form.menuSectorId === "restaurant-dining"
       ? [...form.restaurant.categoryOrder.filter((name, index, rows) => grouped.has(name) && rows.indexOf(name) === index), ...[...grouped.keys()].filter((name) => !form.restaurant.categoryOrder.includes(name))]
       : form.menuSectorId === "cafe-coffee-shop"
@@ -1312,7 +1497,9 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
                 ? [...form.lounge.categoryOrder.filter((name, index, rows) => grouped.has(name) && rows.indexOf(name) === index), ...[...grouped.keys()].filter((name) => !form.lounge.categoryOrder.includes(name))]
                 : form.menuSectorId === "catering-event-food"
                   ? [...form.catering.categoryOrder.filter((name, index, rows) => grouped.has(name) && rows.indexOf(name) === index), ...[...grouped.keys()].filter((name) => !form.catering.categoryOrder.includes(name))]
-                  : [...grouped.keys()];
+                  : form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys
+                    ? [...sectorCategoryOrder.filter((name, index, rows) => grouped.has(name) && rows.indexOf(name) === index), ...[...grouped.keys()].filter((name) => !sectorCategoryOrder.includes(name))]
+                    : [...grouped.keys()];
     const categories = categoryNames.map((name) => grouped.get(name)).filter((category): category is NonNullable<typeof category> => Boolean(category));
     const metadata = pairsToRecord(form.telebirr.metadata);
     const checkout = form.telebirr.checkoutUrl.trim() || form.telebirr.merchantCode.trim() || form.telebirr.merchantName.trim() || metadata
@@ -1323,11 +1510,11 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
           metadata,
         }
       : undefined;
-    const cafeSettingsForPayload = form.menuSectorId === "bakery-pastry" ? form.bakery : form.menuSectorId === "fast-food-takeaway" ? form.fastfood : form.menuSectorId === "juice-bar-smoothie" ? form.juice : form.menuSectorId === "lounge-bar-wine" ? form.lounge : form.menuSectorId === "catering-event-food" ? form.catering : form.cafe;
-    const cafe = (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food") ? {
+    const cafeSettingsForPayload: CafeSettings = form.menuSectorId === "bakery-pastry" ? form.bakery : form.menuSectorId === "fast-food-takeaway" ? form.fastfood : form.menuSectorId === "juice-bar-smoothie" ? form.juice : form.menuSectorId === "lounge-bar-wine" ? form.lounge : form.menuSectorId === "catering-event-food" ? form.catering : form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys ? ((form as unknown as Record<string, SectorSettings>)[remainingSectorSettingsKeys[form.menuSectorId as RemainingSectorId]] ?? form.cafe) : form.cafe;
+    const cafe = (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || (form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys)) ? {
       tagline: optional(cafeSettingsForPayload.tagline), heroImageUrl: optionalWebUrl(cafeSettingsForPayload.heroImageUrl), vibeTags: cafeSettingsForPayload.vibeTags.map((tag) => tag.trim()).filter(Boolean), hours: optional(cafeSettingsForPayload.hours), isOpen: cafeSettingsForPayload.isOpen,
-      tableCount: cafeSettingsForPayload.tableCount.trim() ? Number(form.cafe.tableCount) : undefined, address: optional(cafeSettingsForPayload.address), contact: { phone: optional(cafeSettingsForPayload.contactPhone), email: optional(cafeSettingsForPayload.contactEmail), socialLinks: [...(cafeSettingsForPayload.customSocialLinks ?? []), ...cafeSettingsForPayload.socialLinks].filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })), socialProfiles: cafeSettingsForPayload.socialProfiles, socialMainPage: cafeSettingsForPayload.socialMainPage, customSocialLinks: cafeSettingsForPayload.customSocialLinks ?? [] },
-      wifi: { enabled: cafeSettingsForPayload.wifiEnabled, ssid: optional(cafeSettingsForPayload.wifiSsid), password: optional(cafeSettingsForPayload.wifiPassword) }, categoryOrder: categoryNames, sortMode: form.cafe.sortMode,
+      tableCount: cafeSettingsForPayload.tableCount.trim() ? Number(cafeSettingsForPayload.tableCount) : undefined, address: optional(cafeSettingsForPayload.address), contact: { phone: optional(cafeSettingsForPayload.contactPhone), email: optional(cafeSettingsForPayload.contactEmail), socialLinks: [...(cafeSettingsForPayload.customSocialLinks ?? []), ...cafeSettingsForPayload.socialLinks].filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })), socialProfiles: cafeSettingsForPayload.socialProfiles, socialMainPage: cafeSettingsForPayload.socialMainPage, customSocialLinks: cafeSettingsForPayload.customSocialLinks ?? [] },
+      wifi: { enabled: cafeSettingsForPayload.wifiEnabled, ssid: optional(cafeSettingsForPayload.wifiSsid), password: optional(cafeSettingsForPayload.wifiPassword) }, categoryOrder: categoryNames, sortMode: cafeSettingsForPayload.sortMode,
       tableOrdering: { enabled: cafeSettingsForPayload.tableOrderingEnabled, from: cafeSettingsForPayload.tableNumberFrom.trim() ? Number(cafeSettingsForPayload.tableNumberFrom) : undefined, to: cafeSettingsForPayload.tableNumberTo.trim() ? Number(cafeSettingsForPayload.tableNumberTo) : undefined },
       countryRegion: optional(cafeSettingsForPayload.countryRegion), currency: cafeSettingsForPayload.currency.trim().toUpperCase() || "ETB", moodFilter: optional(cafeSettingsForPayload.moodFilter), moodFilters: cafeSettingsForPayload.moodFilters.filter((value): value is "High Energy" | "Cozy" | "Iced" | "Low Caffeine" => ["High Energy", "Cozy", "Iced", "Low Caffeine"].includes(value)),
       service: { pickup: cafeSettingsForPayload.pickupEnabled, takeaway: cafeSettingsForPayload.takeawayEnabled, callBarista: cafeSettingsForPayload.callBaristaEnabled }, sharedTableEnabled: cafeSettingsForPayload.sharedTableEnabled, barista: { enabled: cafeSettingsForPayload.baristaStatusEnabled, status: optional(cafeSettingsForPayload.baristaStatus), note: optional(cafeSettingsForPayload.baristaNote) }, paymentRegion: cafeSettingsForPayload.paymentRegion,
@@ -1340,6 +1527,13 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
     const juiceExperience = form.menuSectorId === "juice-bar-smoothie" && cafe ? { ...(cafe as object), freshSqueezeNote: optional(form.juice.freshSqueezeNote), subscription: { enabled: form.juice.subscriptionEnabled, note: optional(form.juice.subscriptionNote) }, detox: { enabled: form.juice.detoxProgramEnabled, note: optional(form.juice.detoxNote) }, delivery: { enabled: form.juice.deliveryEnabled, note: optional(form.juice.deliveryNote) } } : undefined;
     const loungeExperience = form.menuSectorId === "lounge-bar-wine" && cafe ? { ...(cafe as object), happyHour: { enabled: form.lounge.happyHourEnabled, note: optional(form.lounge.happyHourNote) }, liveMusicNote: optional(form.lounge.liveMusicNote), bottleService: { enabled: form.lounge.bottleServiceEnabled, note: optional(form.lounge.bottleServiceNote) }, ageNote: optional(form.lounge.ageNote) } : undefined;
     const cateringExperience = form.menuSectorId === "catering-event-food" && cafe ? { ...(cafe as object), bookingNote: optional(form.catering.bookingNote), bookingPhone: optional(form.catering.bookingPhone), minGuests: optional(form.catering.minGuests), maxGuests: optional(form.catering.maxGuests), tasting: { enabled: form.catering.tastingEnabled, note: optional(form.catering.tastingNote) }, rental: { enabled: form.catering.equipmentRentalEnabled, note: optional(form.catering.rentalNote) }, serviceAreaNote: optional(form.catering.serviceAreaNote) } : undefined;
+    const sectorExperiences: Record<string, Record<string, unknown> | undefined> = {};
+    if (cafe && form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys) {
+      const sectorId = form.menuSectorId as RemainingSectorId;
+      const sectorSettings = ((form as unknown as Record<string, SectorSettings>)[remainingSectorSettingsKeys[sectorId]] ?? cafeSettingsForPayload) as SectorSettings;
+      const extras = Object.fromEntries(remainingSectorConfigs[sectorId].extras.map((extra) => extra.kind === "toggleNote" ? [extra.key, (sectorSettings as unknown as Record<string, unknown>)[extra.key] === true] : [extra.key, optional(String((sectorSettings as unknown as Record<string, unknown>)[extra.key] ?? ""))]));
+      sectorExperiences[remainingSectorExperienceKeys[sectorId]] = { ...(cafe as object), ...extras };
+    }
     const restaurant = form.menuSectorId === "restaurant-dining" ? {
       tagline: optional(form.restaurant.tagline),
       heroImageUrl: optionalWebUrl(form.restaurant.heroImageUrl),
@@ -1411,6 +1605,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       juiceExperience,
       loungeExperience,
       cateringExperience,
+      ...sectorExperiences,
       ...(restaurant || cafe ? {
         qrPageBackground: form.profile.qrPageBackground,
         qrEyeColor: form.profile.qrEyeColor,

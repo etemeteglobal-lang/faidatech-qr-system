@@ -517,6 +517,174 @@ const cateringExperienceSchema = cafeExperienceSchema.extend({
   serviceAreaNote: optionalText(300),
 }).strict();
 
+/* Remaining sectors: each extends the cafe experience (shared shell fields) with
+   sector-specific extras only. Schemas stay distinct per sector. */
+const beautySalonSpaExperienceSchema = cafeExperienceSchema.extend({
+  appointmentNote: optionalText(400),
+  walkInEnabled: z.boolean().optional(),
+  specialistNote: optionalText(400),
+}).strict();
+const barbershopGroomingExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  walkInEnabled: z.boolean().optional(),
+  barberNote: optionalText(400),
+}).strict();
+const gymFitnessCenterExperienceSchema = cafeExperienceSchema.extend({
+  trialNote: optionalText(400),
+  membershipNote: optionalText(400),
+  trainerNote: optionalText(400),
+}).strict();
+const yogaPilatesStudioExperienceSchema = cafeExperienceSchema.extend({
+  classScheduleNote: optionalText(400),
+  trialClassEnabled: z.boolean().optional(),
+  matRentalNote: optionalText(400),
+}).strict();
+const dentalClinicCareExperienceSchema = cafeExperienceSchema.extend({
+  appointmentNote: optionalText(400),
+  emergencyNote: optionalText(400),
+  insuranceNote: optionalText(400),
+}).strict();
+const medicalClinicSpecialistExperienceSchema = cafeExperienceSchema.extend({
+  appointmentNote: optionalText(400),
+  emergencyNote: optionalText(400),
+  insuranceNote: optionalText(400),
+}).strict();
+const pharmacyMedicalSuppliesExperienceSchema = cafeExperienceSchema.extend({
+  prescriptionNote: optionalText(400),
+  deliveryEnabled: z.boolean().optional(),
+  deliveryNote: optionalText(400),
+}).strict();
+const opticalEyewearShopExperienceSchema = cafeExperienceSchema.extend({
+  eyeExamNote: optionalText(400),
+  appointmentNote: optionalText(400),
+  repairNote: optionalText(400),
+}).strict();
+const boutiqueClothingStoreExperienceSchema = cafeExperienceSchema.extend({
+  newArrivalNote: optionalText(400),
+  stylingNote: optionalText(400),
+  tailoringNote: optionalText(400),
+}).strict();
+const footwearAccessoriesExperienceSchema = cafeExperienceSchema.extend({
+  sizeNote: optionalText(400),
+  repairNote: optionalText(400),
+  deliveryNote: optionalText(400),
+}).strict();
+const electronicsMobileShopExperienceSchema = cafeExperienceSchema.extend({
+  warrantyNote: optionalText(400),
+  tradeInNote: optionalText(400),
+  repairNote: optionalText(400),
+}).strict();
+const supermarketGroceryExperienceSchema = cafeExperienceSchema.extend({
+  deliveryEnabled: z.boolean().optional(),
+  dealsNote: optionalText(400),
+  bulkNote: optionalText(400),
+}).strict();
+const cosmeticsPerfumeSkincareExperienceSchema = cafeExperienceSchema.extend({
+  skinConsultNote: optionalText(400),
+  giftWrapNote: optionalText(400),
+  sampleNote: optionalText(400),
+}).strict();
+const furnitureHomeDecorExperienceSchema = cafeExperienceSchema.extend({
+  deliveryEnabled: z.boolean().optional(),
+  customOrderNote: optionalText(400),
+  showroomNote: optionalText(400),
+}).strict();
+const hardwareConstructionExperienceSchema = cafeExperienceSchema.extend({
+  bulkPricingNote: optionalText(400),
+  deliveryNote: optionalText(400),
+  expertAdviceNote: optionalText(400),
+}).strict();
+const bookstoreStationeryGiftsExperienceSchema = cafeExperienceSchema.extend({
+  giftWrapNote: optionalText(400),
+  orderNote: optionalText(400),
+  readingClubNote: optionalText(400),
+}).strict();
+const jewelryWatchShopExperienceSchema = cafeExperienceSchema.extend({
+  repairNote: optionalText(400),
+  customOrderNote: optionalText(400),
+  appraisalNote: optionalText(400),
+}).strict();
+const hotelResortExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  amenitiesNote: optionalText(400),
+  airportTransferEnabled: z.boolean().optional(),
+  transferNote: optionalText(400),
+}).strict();
+const guesthouseBnbExperienceSchema = cafeExperienceSchema.extend({
+  breakfastNote: optionalText(400),
+  checkInNote: optionalText(400),
+  tourNote: optionalText(400),
+}).strict();
+const tourTravelAgencyExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  itineraryNote: optionalText(400),
+  groupNote: optionalText(400),
+}).strict();
+const carRentalShuttleExperienceSchema = cafeExperienceSchema.extend({
+  pickupNote: optionalText(400),
+  driverNote: optionalText(400),
+  monthlyNote: optionalText(400),
+}).strict();
+const autoServiceGarageExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  partsNote: optionalText(400),
+  estimateNote: optionalText(400),
+}).strict();
+const carWashDetailingExperienceSchema = cafeExperienceSchema.extend({
+  packageNote: optionalText(400),
+  bookingNote: optionalText(400),
+  membershipNote: optionalText(400),
+}).strict();
+const phoneLaptopRepairExperienceSchema = cafeExperienceSchema.extend({
+  diagnosticNote: optionalText(400),
+  repairTimeNote: optionalText(400),
+  dataNote: optionalText(400),
+}).strict();
+const homeMaintenanceExperienceSchema = cafeExperienceSchema.extend({
+  calloutNote: optionalText(400),
+  emergencyEnabled: z.boolean().optional(),
+  quoteNote: optionalText(400),
+}).strict();
+const cleaningHousekeepingExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  suppliesNote: optionalText(400),
+  regularPlanNote: optionalText(400),
+}).strict();
+const printingDesignCopyExperienceSchema = cafeExperienceSchema.extend({
+  turnaroundNote: optionalText(400),
+  designNote: optionalText(400),
+  bulkNote: optionalText(400),
+}).strict();
+const eventPlannerDecorationExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  rentalNote: optionalText(400),
+  consultationNote: optionalText(400),
+}).strict();
+const photographyVideographyExperienceSchema = cafeExperienceSchema.extend({
+  bookingNote: optionalText(400),
+  packageNote: optionalText(400),
+  deliveryNote: optionalText(400),
+}).strict();
+const trainingAcademyTutoringExperienceSchema = cafeExperienceSchema.extend({
+  enrollmentNote: optionalText(400),
+  scheduleNote: optionalText(400),
+  trialNote: optionalText(400),
+}).strict();
+const laundryDryCleaningExperienceSchema = cafeExperienceSchema.extend({
+  turnaroundNote: optionalText(400),
+  pickupEnabled: z.boolean().optional(),
+  pricingNote: optionalText(400),
+}).strict();
+const petCareVeterinaryExperienceSchema = cafeExperienceSchema.extend({
+  appointmentNote: optionalText(400),
+  vaccinationNote: optionalText(400),
+  groomingNote: optionalText(400),
+}).strict();
+const customBusinessOtherExperienceSchema = cafeExperienceSchema.extend({
+  offerNote: optionalText(400),
+  bookingNote: optionalText(400),
+  serviceAreaNote: optionalText(400),
+}).strict();
 const telebirrCheckoutSchema = z
   .object({
     merchantName: z.string().trim().min(1).max(120),
@@ -540,6 +708,39 @@ export const menuPayloadSchema = z
     juiceExperience: juiceExperienceSchema.optional(),
     loungeExperience: loungeExperienceSchema.optional(),
     cateringExperience: cateringExperienceSchema.optional(),
+    beautySalonSpaExperience: beautySalonSpaExperienceSchema.optional(),
+    barbershopGroomingExperience: barbershopGroomingExperienceSchema.optional(),
+    gymFitnessCenterExperience: gymFitnessCenterExperienceSchema.optional(),
+    yogaPilatesStudioExperience: yogaPilatesStudioExperienceSchema.optional(),
+    dentalClinicCareExperience: dentalClinicCareExperienceSchema.optional(),
+    medicalClinicSpecialistExperience: medicalClinicSpecialistExperienceSchema.optional(),
+    pharmacyMedicalSuppliesExperience: pharmacyMedicalSuppliesExperienceSchema.optional(),
+    opticalEyewearShopExperience: opticalEyewearShopExperienceSchema.optional(),
+    boutiqueClothingStoreExperience: boutiqueClothingStoreExperienceSchema.optional(),
+    footwearAccessoriesExperience: footwearAccessoriesExperienceSchema.optional(),
+    electronicsMobileShopExperience: electronicsMobileShopExperienceSchema.optional(),
+    supermarketGroceryExperience: supermarketGroceryExperienceSchema.optional(),
+    cosmeticsPerfumeSkincareExperience: cosmeticsPerfumeSkincareExperienceSchema.optional(),
+    furnitureHomeDecorExperience: furnitureHomeDecorExperienceSchema.optional(),
+    hardwareConstructionExperience: hardwareConstructionExperienceSchema.optional(),
+    bookstoreStationeryGiftsExperience: bookstoreStationeryGiftsExperienceSchema.optional(),
+    jewelryWatchShopExperience: jewelryWatchShopExperienceSchema.optional(),
+    hotelResortExperience: hotelResortExperienceSchema.optional(),
+    guesthouseBnbExperience: guesthouseBnbExperienceSchema.optional(),
+    tourTravelAgencyExperience: tourTravelAgencyExperienceSchema.optional(),
+    carRentalShuttleExperience: carRentalShuttleExperienceSchema.optional(),
+    autoServiceGarageExperience: autoServiceGarageExperienceSchema.optional(),
+    carWashDetailingExperience: carWashDetailingExperienceSchema.optional(),
+    phoneLaptopRepairExperience: phoneLaptopRepairExperienceSchema.optional(),
+    homeMaintenanceExperience: homeMaintenanceExperienceSchema.optional(),
+    cleaningHousekeepingExperience: cleaningHousekeepingExperienceSchema.optional(),
+    printingDesignCopyExperience: printingDesignCopyExperienceSchema.optional(),
+    eventPlannerDecorationExperience: eventPlannerDecorationExperienceSchema.optional(),
+    photographyVideographyExperience: photographyVideographyExperienceSchema.optional(),
+    trainingAcademyTutoringExperience: trainingAcademyTutoringExperienceSchema.optional(),
+    laundryDryCleaningExperience: laundryDryCleaningExperienceSchema.optional(),
+    petCareVeterinaryExperience: petCareVeterinaryExperienceSchema.optional(),
+    customBusinessOtherExperience: customBusinessOtherExperienceSchema.optional(),
     qrPageBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
     qrEyeColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).refine(isQrForegroundContrastSafe, "QR eye color must have at least 4.5:1 contrast against white.").optional(),
     qrFrame: z.enum(["square", "rounded", "badge", "none", "circle", "brand"]).optional(),
