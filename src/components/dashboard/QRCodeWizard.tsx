@@ -467,7 +467,7 @@ export default function QRCodeWizard() {
 
   function chooseMenuSector(sector: BusinessSector) {
     setForm((current) => {
-      const keepExistingMenu = current.purpose === "MENU" && Boolean(current.title.trim() || current.menuItems.some((item) => item.name.trim()));
+      const keepExistingMenu = current.purpose === "MENU" && Boolean(current.title.trim() || (Array.isArray(current.menuItems) && current.menuItems.some((item) => item.name.trim())));
       return {
         ...current,
         purpose: "MENU",

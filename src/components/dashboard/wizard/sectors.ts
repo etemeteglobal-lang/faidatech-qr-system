@@ -499,7 +499,7 @@ export const remainingSectorIds = Object.keys(remainingSectorConfigs) as Remaini
 export function emptySectorSettings(sectorId: RemainingSectorId): SectorSettings {
   const config = remainingSectorConfigs[sectorId];
   const base = emptyCafeSettings();
-  const extras = Object.fromEntries(config.extras.map((extra) => [extra.key, extra.kind === "toggleNote" ? false : ""])) as unknown as SectorSettingsExtras;
+  const extras = Object.fromEntries((Array.isArray(config.extras) ? config.extras : []).map((extra) => [extra.key, extra.kind === "toggleNote" ? false : ""])) as unknown as SectorSettingsExtras;
   return {
     ...base,
     tagline: "", heroImageUrl: "", vibeTags: [],
@@ -512,7 +512,7 @@ export function emptySectorSettings(sectorId: RemainingSectorId): SectorSettings
     brandPrimaryColor: config.brandPrimaryColor, brandAccentColor: config.brandAccentColor,
     brandSurfaceColor: config.brandSurfaceColor, brandTextColor: config.brandTextColor,
     badgeTemplate: config.badgeTemplate,
-    categoryOrder: [...config.categorySuggestions],
+    categoryOrder: Array.isArray(config.categorySuggestions) ? config.categorySuggestions.filter((category): category is string => typeof category === "string") : [],
     ...extras,
     pickupEnabled: typeof extras.pickupEnabled === "boolean" ? extras.pickupEnabled : true,
   };

@@ -126,7 +126,8 @@ function normalizePreviewItems(value: unknown): CafeItem[] {
 }
 
 function normalizePreviewCafe(cafe: CafeSettings): CafeSettings {
-  return { ...cafe, styleTags: safeStringArray(cafe.styleTags), vibeTags: safeStringArray(cafe.vibeTags), moodFilters: safeStringArray(cafe.moodFilters), categoryOrder: safeStringArray(cafe.categoryOrder), socialLinks: Array.isArray(cafe.socialLinks) ? cafe.socialLinks : [], customSocialLinks: Array.isArray(cafe.customSocialLinks) ? cafe.customSocialLinks : [], paymentMethods: Array.isArray(cafe.paymentMethods) ? cafe.paymentMethods : [], promoBanners: Array.isArray(cafe.promoBanners) ? cafe.promoBanners : [], communityCards: Array.isArray(cafe.communityCards) ? cafe.communityCards : [] };
+  const source = cafe && typeof cafe === "object" ? cafe : ({} as CafeSettings);
+  return { ...source, styleTags: safeStringArray(source.styleTags), vibeTags: safeStringArray(source.vibeTags), moodFilters: safeStringArray(source.moodFilters), categoryOrder: safeStringArray(source.categoryOrder), socialLinks: Array.isArray(source.socialLinks) ? source.socialLinks : [], customSocialLinks: Array.isArray(source.customSocialLinks) ? source.customSocialLinks : [], paymentMethods: Array.isArray(source.paymentMethods) ? source.paymentMethods : [], promoBanners: Array.isArray(source.promoBanners) ? source.promoBanners : [], communityCards: Array.isArray(source.communityCards) ? source.communityCards : [] };
 }
 
 function DishPhotoGallery({ name, urls, compact = false, showControls = true, itemLabel = "Dish" }: { name: string; urls: string[]; compact?: boolean; showControls?: boolean; itemLabel?: string }) {
