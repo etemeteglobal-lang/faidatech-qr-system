@@ -46,6 +46,7 @@ type Props = {
   items: CafeItem[];
   preview?: boolean;
   publicHeroTall?: boolean;
+  onBeautyDurationChange?: (itemIndex: number, value: string) => void;
   /** Sector labels for the shared shell. Defaults preserve the cafe wording exactly. */
   shellLabels?: {
     menuLabel?: string;
@@ -215,7 +216,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
   </>;
 }
 
-function BeautyCardPhoto({ name, urls, onOpen }: { name: string; urls: string[]; onOpen: () => void }) {
+function BeautyCardPhoto({ name, urls, onOpen, listView = false }: { name: string; urls: string[]; onOpen: () => void; listView?: boolean }) {
   const [activePhoto, setActivePhoto] = useState(0);
   useEffect(() => {
     setActivePhoto((current) => urls.length ? current % urls.length : 0);
@@ -223,13 +224,13 @@ function BeautyCardPhoto({ name, urls, onOpen }: { name: string; urls: string[];
     const timer = window.setInterval(() => setActivePhoto((current) => (current + 1) % urls.length), 3600);
     return () => window.clearInterval(timer);
   }, [urls.length]);
-  return <button type="button" onClick={onOpen} className="relative block aspect-[4/3] w-full overflow-hidden bg-stone-100" aria-label={`View ${name} details`}>
+  return <button type="button" onClick={onOpen} className={`relative block overflow-hidden bg-stone-100 ${listView ? "min-h-28 h-full w-28 shrink-0" : "aspect-[4/3] w-full"}`} aria-label={`View ${name} details`}>
     {urls.length ? urls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={index === activePhoto ? `${name} photo ${index + 1} of ${urls.length}` : ""} aria-hidden={index !== activePhoto} className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${index === activePhoto ? "opacity-100" : "opacity-0"}`} />) : <span className="grid h-full place-items-center text-[10px] font-semibold text-rose-400">Service</span>}
-    {urls.length > 1 ? <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[9px] font-semibold text-white">{activePhoto + 1} / {urls.length}</span> : null}
+    {listView && urls.length > 1 ? <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[9px] font-semibold text-white">{activePhoto + 1} / {urls.length}</span> : null}
   </button>;
 }
 
-function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, actionLabel, layout }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; actionLabel: string; layout: "grid" | "list" }) {
+function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, actionLabel, layout, onDurationChange }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; actionLabel: string; layout: "grid" | "list"; onDurationChange?: (itemIndex: number, value: string) => void }) {
   const items = normalizePreviewItems(rawItems);
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<CafeItem | null>(null);
@@ -251,11 +252,11 @@ function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, ef
   const movePhoto = (delta: number) => { if (!selected) return; const photos = details(selected).photos; if (photos.length) setActivePhoto((current) => (current + delta + photos.length) % photos.length); };
   return <>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3">
-      <div className="flex flex-wrap gap-1.5"><span className="mr-1 self-center text-[10px] font-bold uppercase tracking-wide text-rose-900">Find a service</span>{filters.map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter((current) => current === option ? "" : option)} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-semibold ${filter === option ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>{option}</button>)}</div>
+      <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto whitespace-nowrap pb-1"><span className="mr-1 shrink-0 self-center text-[10px] font-bold uppercase tracking-wide text-rose-900">Find a service</span>{filters.map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter((current) => current === option ? "" : option)} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-semibold ${filter === option ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>{option}</button>)}</div>
     </div>
-    <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{filtered.map((item) => { const detail = details(item); const firstPhoto = detail.photos[0]; return <article key={dishLikeKey(item)} className={`overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`}>
-      {layout === "grid" ? <BeautyCardPhoto name={item.name || "Service"} urls={detail.photos} onOpen={() => openDetails(item)} /> : <button type="button" onClick={() => openDetails(item)} className="relative block min-h-28 w-28 shrink-0 overflow-hidden bg-stone-100" aria-label={`View ${item.name} details`}>{firstPhoto ? <img src={firstPhoto} alt={item.name} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center bg-rose-50 text-[10px] font-semibold text-rose-400">Service</span>}</button>}
-      <div className="min-w-0 flex-1 p-3"><button type="button" onClick={() => openDetails(item)} className="block w-full text-left"><h3 className="text-sm font-semibold text-stone-900">{item.name || "Service"}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-600">{item.description || "Select for full service details."}</p></button><div className="mt-2 flex flex-wrap gap-1.5 text-[9px] font-semibold text-stone-500"><span className="rounded-full bg-stone-100 px-2 py-1">{detail.duration}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-rose-800">{currencyPrice(item)}</span></div><button type="button" onClick={() => openDetails(item)} className="mt-3 min-h-9 w-full rounded-xl px-3 text-[10px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{actionLabel}</button></div>
+    <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{filtered.map((item) => { const detail = details(item); const itemIndex = items.findIndex((entry) => entry === item); return <article key={dishLikeKey(item)} className={`overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`}>
+      <BeautyCardPhoto name={item.name || "Service"} urls={detail.photos} onOpen={() => openDetails(item)} listView={layout === "list"} />
+      <div className="min-w-0 flex-1 p-3"><button type="button" onClick={() => openDetails(item)} className="block w-full text-left"><h3 className="text-sm font-semibold text-stone-900">{item.name || "Service"}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-600">{item.description || "Select for full service details."}</p></button><div className="mt-2 flex flex-wrap gap-1.5 text-[9px] font-semibold text-stone-500"><span className="rounded-full bg-stone-100 px-2 py-1">{detail.duration}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-rose-800">{currencyPrice(item)}</span></div>{onDurationChange ? <label className="mt-2 block text-[9px] font-semibold text-stone-600">Duration (minutes)<input type="number" min="1" step="1" inputMode="numeric" value={item.dynamicAttributes?.slots?.durationMinutes?.[0] ?? ""} onChange={(event) => onDurationChange(itemIndex, event.target.value)} placeholder="e.g. 45" className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs" /></label> : null}<button type="button" onClick={() => openDetails(item)} className="mt-3 min-h-9 w-full rounded-xl px-3 text-[10px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{actionLabel}</button></div>
     </article>; })}</div>
     {!filtered.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-500">No services match this filter.</div> : null}
     {selected ? (() => { const detail = details(selected); const photo = detail.photos.length ? detail.photos[activePhoto % detail.photos.length] : ""; return <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/55 sm:items-center sm:p-4" role="presentation" onClick={() => setSelected(null)}><section role="dialog" aria-modal="true" aria-label={`${selected.name} service details`} onClick={(event) => event.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]">
@@ -314,7 +315,7 @@ function ServicesGrid({ items: rawItems, currencyPrice, effectiveAccent, effecti
   </>;
 }
 
-export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, shellLabels }: Props) {
+export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, onBeautyDurationChange, shellLabels }: Props) {
   const cafe = normalizePreviewCafe(rawCafe);
   const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
@@ -393,7 +394,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const shellTableLabel = shellLabels?.tableLabel ?? "Table number";
   const shellSharedLabel = shellLabels?.sharedLabel ?? "Shared table / split order";
   const shellSharedNote = shellLabels?.sharedNote ?? "Let the cafe know this order should be shared with your table.";
-  const shellCartEmpty = shellLabels?.cartEmpty ?? "Choose a dish and add it to your table order.";
+  const shellCartEmpty = shellLabels?.cartEmpty ?? (shellLabels?.beauty ? "Choose a service to request an appointment." : "Choose a dish and add it to your table order.");
   const shellPaymentLabel = shellLabels?.paymentLabel ?? "Choose payment method";
   const shellConfirmLabel = shellLabels?.confirmLabel ?? "Confirm order";
   const shellPayLabel = shellLabels?.payLabel ?? "Pay now";
@@ -671,7 +672,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : isBeauty ? <BeautyServiceGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} actionLabel={shellLabels?.beautyActionLabel ?? "Book Appointment"} layout={layout} /> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} cafe={cafe} /> : isServices ? <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
+            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : isBeauty ? <BeautyServiceGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} actionLabel={shellLabels?.beautyActionLabel ?? "Book Appointment"} layout={layout} onDurationChange={preview ? (itemIndex, value) => onBeautyDurationChange?.(itemIndex, value) : undefined} /> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} cafe={cafe} /> : isServices ? <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
             {(cafe.moodFilters?.length || cafe.moodFilter) ? <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span className="mr-1">{shellFilterLabel}</span>{[...(cafe.moodFilters ?? []), ...(cafe.moodFilter && !(cafe.moodFilters ?? []).includes(cafe.moodFilter) ? [cafe.moodFilter] : [])].map((filter) => <button type="button" key={filter} aria-pressed={activeMoodFilter === filter} onClick={() => setActiveMoodFilter((current) => current === filter ? "" : filter)} className={`rounded-full border px-2 py-1 text-[9px] ${activeMoodFilter === filter ? "border-amber-800 bg-amber-800 text-white" : "border-amber-300 bg-white text-amber-900"}`}>{filter}</button>)}</div> : null}
             <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
