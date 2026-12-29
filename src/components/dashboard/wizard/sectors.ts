@@ -561,6 +561,7 @@ export function sectorSettingsKey(sectorId: string): string | null {
 export function sectorShellLabels(sectorId: RemainingSectorId, businessName: string) {
   const c = remainingSectorConfigs[sectorId];
   const b = c.builder;
+  const serviceDomains = ["fitness", "medical-care", "professional-services", "auto-home-services", "events-creative", "education", "custom"];
   const inquiry = c.domain !== "retail";
   const noun = b.itemEyebrow.toLowerCase();
   return {
@@ -589,6 +590,7 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
     retail: c.domain === "retail",
     beauty: c.domain === "beauty-wellness" || sectorId === "yoga-pilates-studio",
     hospitality: sectorId === "hotel-resort" || sectorId === "guesthouse-bnb",
+    services: serviceDomains.includes(c.domain),
     inquiryNote: `Send this enquiry to ${businessName} and we will confirm availability.`,
     inquiryConfirmLabel: c.orderLabel,
   };
