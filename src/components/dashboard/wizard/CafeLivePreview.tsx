@@ -112,6 +112,23 @@ function dishLikeKey(item: CafeItem): string {
   return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item).map(dishLikeKeyHash)]);
 }
 
+const safeStringArray = (value: unknown): string[] => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+const safeStringArrayRecord = (value: unknown): Record<string, string[]> => value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, safeStringArray(entry)])) : {};
+
+function normalizePreviewItems(value: unknown): CafeItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry) => {
+    const item = entry && typeof entry === "object" ? entry as Partial<CafeItem> : {};
+    const dynamic = item.dynamicAttributes && typeof item.dynamicAttributes === "object" ? item.dynamicAttributes : {};
+    const modifiers = Array.isArray(item.modifiers) ? item.modifiers.map((modifier) => ({ ...modifier, group: typeof modifier.group === "string" ? modifier.group : "", options: safeStringArray(modifier.options) })) : [];
+    return { ...item, name: typeof item.name === "string" ? item.name : "", category: typeof item.category === "string" ? item.category : "", priceETB: typeof item.priceETB === "string" || typeof item.priceETB === "number" ? item.priceETB : "", description: typeof item.description === "string" ? item.description : "", imageUrls: safeStringArray(item.imageUrls), dietaryTags: safeStringArray(item.dietaryTags), originTags: safeStringArray(item.originTags), moodTags: safeStringArray(item.moodTags), modifiers, dynamicAttributes: { ...dynamic, filters: safeStringArray(dynamic.filters), variants: safeStringArrayRecord(dynamic.variants), slots: safeStringArrayRecord(dynamic.slots), checklists: dynamic.checklists && typeof dynamic.checklists === "object" ? Object.fromEntries(Object.entries(dynamic.checklists).map(([key, checked]) => [key, checked === true])) : {} } };
+  });
+}
+
+function normalizePreviewCafe(cafe: CafeSettings): CafeSettings {
+  return { ...cafe, styleTags: safeStringArray(cafe.styleTags), vibeTags: safeStringArray(cafe.vibeTags), moodFilters: safeStringArray(cafe.moodFilters), categoryOrder: safeStringArray(cafe.categoryOrder), socialLinks: Array.isArray(cafe.socialLinks) ? cafe.socialLinks : [], customSocialLinks: Array.isArray(cafe.customSocialLinks) ? cafe.customSocialLinks : [], paymentMethods: Array.isArray(cafe.paymentMethods) ? cafe.paymentMethods : [], promoBanners: Array.isArray(cafe.promoBanners) ? cafe.promoBanners : [], communityCards: Array.isArray(cafe.communityCards) ? cafe.communityCards : [] };
+}
+
 function DishPhotoGallery({ name, urls, compact = false, showControls = true, itemLabel = "Dish" }: { name: string; urls: string[]; compact?: boolean; showControls?: boolean; itemLabel?: string }) {
   const [activePhoto, setActivePhoto] = useState(0);
   useEffect(() => {
@@ -139,12 +156,13 @@ function safeInk(preferred: string, background: string): string {
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
-function RetailProductGrid({ items, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, onAdd }: {
+function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, onAdd }: {
   items: CafeItem[]; preview: boolean; currencyPrice: (item: CafeItem) => string;
   likedItems: Record<string, boolean>; likeCounts: Record<string, number>; likesLoaded: boolean;
   toggleLike: (key: string) => void; effectiveAccent: string; effectivePrimary: string; primaryInk: string;
   onAdd: (item: CafeItem, quantity: number) => void;
 }) {
+  const items = normalizePreviewItems(rawItems);
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
   const [selectedItem, setSelectedItem] = useState<CafeItem | null>(null);
   const [selectedColor, setSelectedColor] = useState("");
@@ -190,7 +208,8 @@ function RetailProductGrid({ items, preview, currencyPrice, likedItems, likeCoun
   </>;
 }
 
-function BeautyServiceGrid({ items, currencyPrice, effectiveAccent, effectivePrimary }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string }) {
+function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string }) {
+  const items = normalizePreviewItems(rawItems);
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [requestSent, setRequestSent] = useState(false);
@@ -212,7 +231,9 @@ function BeautyServiceGrid({ items, currencyPrice, effectiveAccent, effectivePri
   </>;
 }
 
-function HospitalityRoomGrid({ items, currencyPrice, effectiveAccent, effectivePrimary, cafe }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; cafe: CafeSettings }) {
+function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, cafe: rawCafe }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; cafe: CafeSettings }) {
+  const items = normalizePreviewItems(rawItems);
+  const cafe = normalizePreviewCafe(rawCafe);
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [requestSent, setRequestSent] = useState(false);
   const [guests, setGuests] = useState("2");
@@ -226,7 +247,8 @@ function HospitalityRoomGrid({ items, currencyPrice, effectiveAccent, effectiveP
   </>;
 }
 
-function ServicesGrid({ items, currencyPrice, effectiveAccent, effectivePrimary }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string }) {
+function ServicesGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string }) {
+  const items = normalizePreviewItems(rawItems);
   const [activeNeed, setActiveNeed] = useState("");
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [requestSent, setRequestSent] = useState(false);
@@ -258,7 +280,9 @@ function ServicesGrid({ items, currencyPrice, effectiveAccent, effectivePrimary 
   </>;
 }
 
-export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe, items, preview = false, publicHeroTall = false, shellLabels }: Props) {
+export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, shellLabels }: Props) {
+  const cafe = normalizePreviewCafe(rawCafe);
+  const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
   const categories = useMemo(() => [...new Set(items.map((item) => item.category.trim()).filter(Boolean))], [items]);
   const [activeCategory, setActiveCategory] = useState("");

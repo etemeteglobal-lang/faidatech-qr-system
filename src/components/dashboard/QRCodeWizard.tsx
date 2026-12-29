@@ -23,6 +23,7 @@ import {
   destinationForPurpose,
   emptyWizardForm,
   formFromRecord,
+  normalizeWizardForm,
   normalizeVCardSocialUrl,
   vCardSocialLabels,
   vCardSocialPresets,
@@ -335,7 +336,7 @@ export default function QRCodeWizard() {
         const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown } };
         if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
         if (active) {
-          const nextForm = formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description);
+          const nextForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
           if (!nextForm || typeof nextForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
           setForm(nextForm);
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};

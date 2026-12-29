@@ -350,6 +350,19 @@ export function emptyWizardForm(): WizardForm {
   };
 }
 
+function normalizeWithDefaults<T>(value: unknown, defaults: T): T {
+  if (Array.isArray(defaults)) return (Array.isArray(value) ? value : defaults) as T;
+  if (defaults && typeof defaults === "object") {
+    const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
+    return Object.fromEntries(Object.entries(defaults as Record<string, unknown>).map(([key, fallback]) => [key, normalizeWithDefaults(source[key], fallback)])) as T;
+  }
+  return (value === undefined || value === null ? defaults : value) as T;
+}
+
+export function normalizeWizardForm(value: unknown): WizardForm {
+  return normalizeWithDefaults(value, emptyWizardForm());
+}
+
 export function destinationForPurpose(purpose: WizardPurpose): "SECTOR_PROFILE" | "LANDING_PAGE" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "URL" {
   if (purpose === "SECTOR_PROFILE") return "SECTOR_PROFILE";
   return purpose === "LOCAL_PAYMENTS" ? "URL" : purpose;
@@ -634,7 +647,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
       qrDots: (stringAt(profile, "qrDots") || "square") as WizardForm["profile"]["qrDots"],
       qrLogoPlacement: (stringAt(profile, "qrLogoPlacement") || "center") as WizardForm["profile"]["qrLogoPlacement"],
     };
-    return form;
+    return normalizeWizardForm(form);
   }
 
   if (destinationType === "LANDING_PAGE") {
@@ -1113,7 +1126,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
     };
   }
 
-  return form;
+  return normalizeWizardForm(form);
 }
 
 function optional(value: string): string | undefined {
