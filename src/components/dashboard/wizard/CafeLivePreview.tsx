@@ -226,20 +226,26 @@ function BeautyCardPhoto({ name, urls, onOpen, listView = false }: { name: strin
   }, [urls.length]);
   return <button type="button" onClick={onOpen} className={`relative block overflow-hidden bg-stone-100 ${listView ? "min-h-28 h-full w-28 shrink-0" : "aspect-[4/3] w-full"}`} aria-label={`View ${name} details`}>
     {urls.length ? urls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={index === activePhoto ? `${name} photo ${index + 1} of ${urls.length}` : ""} aria-hidden={index !== activePhoto} className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${index === activePhoto ? "opacity-100" : "opacity-0"}`} />) : <span className="grid h-full place-items-center text-[10px] font-semibold text-rose-400">Service</span>}
-    {listView && urls.length > 1 ? <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[9px] font-semibold text-white">{activePhoto + 1} / {urls.length}</span> : null}
   </button>;
 }
 
 function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, actionLabel, layout, onDurationChange }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; actionLabel: string; layout: "grid" | "list"; onDurationChange?: (itemIndex: number, value: string) => void }) {
   const items = normalizePreviewItems(rawItems);
-  const [filter, setFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeServiceCategory, setActiveServiceCategory] = useState("");
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
+  const detailPhotoPauseUntil = useRef(0);
   const [requestSent, setRequestSent] = useState(false);
   const [selectedStylist, setSelectedStylist] = useState("");
   const tokens = (item: CafeItem) => [...(item.dynamicAttributes?.filters ?? []), ...(item.moodTags ?? []), ...(item.originTags ?? [])].filter(Boolean);
-  const filters = [...new Set(items.flatMap(tokens).filter((token) => /hair|skin|nail|bridal|trim|quick|spa|beauty|groom|class|yoga|pilates|dental|exam|consult/i.test(token)))].slice(0, 10);
-  const filtered = items.filter((item) => !filter || tokens(item).some((token) => token.toLowerCase() === filter.toLowerCase()));
+  const serviceCategories = [...new Set(items.map((item) => item.category.trim()).filter(Boolean))];
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const filtered = items.filter((item) => {
+    const inCategory = !activeServiceCategory || item.category.trim() === activeServiceCategory;
+    const searchable = [item.name, item.category, item.description, ...tokens(item)].join(" ").toLocaleLowerCase();
+    return inCategory && (!normalizedSearch || searchable.includes(normalizedSearch));
+  });
   const details = (item: CafeItem) => {
     const variants = item.dynamicAttributes?.variants ?? {};
     const slots = item.dynamicAttributes?.slots ?? {};
@@ -249,10 +255,21 @@ function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, ef
     return { duration, specialists, included, photos: dishPhotos(item) };
   };
   const openDetails = (item: CafeItem) => { setSelected(item); setActivePhoto(0); setRequestSent(false); setSelectedStylist(""); };
-  const movePhoto = (delta: number) => { if (!selected) return; const photos = details(selected).photos; if (photos.length) setActivePhoto((current) => (current + delta + photos.length) % photos.length); };
+  const movePhoto = (delta: number) => { if (!selected) return; const photos = details(selected).photos; if (photos.length) { detailPhotoPauseUntil.current = Date.now() + 5000; setActivePhoto((current) => (current + delta + photos.length) % photos.length); } };
+  useEffect(() => {
+    if (!selected) return;
+    const photos = dishPhotos(selected);
+    if (photos.length < 2) return;
+    const timer = window.setInterval(() => {
+      if (Date.now() < detailPhotoPauseUntil.current) return;
+      setActivePhoto((current) => (current + 1) % photos.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [selected]);
   return <>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3">
-      <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto whitespace-nowrap pb-1"><span className="mr-1 shrink-0 self-center text-[10px] font-bold uppercase tracking-wide text-rose-900">Find a service</span>{filters.map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter((current) => current === option ? "" : option)} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-semibold ${filter === option ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>{option}</button>)}</div>
+    <div className="mb-3 space-y-2 rounded-2xl border border-rose-100 bg-rose-50 p-3">
+      <label className="block text-[10px] font-bold uppercase tracking-wide text-rose-900">Search services<input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search services…" className="mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-stone-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label>
+      <div className="flex gap-1.5 overflow-x-auto whitespace-nowrap pb-1" role="group" aria-label="Service categories"><button type="button" aria-pressed={!activeServiceCategory} onClick={() => setActiveServiceCategory("")} className={`shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-semibold ${!activeServiceCategory ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>All services</button>{serviceCategories.map((category) => <button key={category} type="button" aria-pressed={activeServiceCategory === category} onClick={() => setActiveServiceCategory((current) => current === category ? "" : category)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-semibold ${activeServiceCategory === category ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>{category}</button>)}</div>
     </div>
     <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{filtered.map((item) => { const detail = details(item); const itemIndex = items.findIndex((entry) => entry === item); return <article key={dishLikeKey(item)} className={`overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`}>
       <BeautyCardPhoto name={item.name || "Service"} urls={detail.photos} onOpen={() => openDetails(item)} listView={layout === "list"} />
@@ -420,6 +437,9 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     const url = builtUrl || legacyLink?.url || "";
     return url ? [{ preset, label: cafeSocialLabels[preset], url }] : [];
   });
+  const displayedMainPageSocialLinks = shellLabels?.beauty && !mainPageSocialLinks.length
+    ? visibleSocialLinks.map((link) => ({ preset: socialIconForPlatform(link.platform), label: link.label.trim() || link.platform.trim() || "Link", url: link.url.trim() }))
+    : mainPageSocialLinks;
   const callHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "";
   const supportPhone = process.env.NEXT_PUBLIC_FAIDATECH_PHONE?.trim() || "+251975498916";
   const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
@@ -640,8 +660,8 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
           <div className="relative z-10 -mt-11 flex justify-center">
             {logoUrl ? <img src={logoUrl} alt={`${brandName} logo`} className="h-[5.5rem] w-[5.5rem] rounded-2xl border-2 bg-white object-contain p-1 shadow-md" style={{ borderColor: visibleSurface }} /> : <span className="grid h-[5.5rem] w-[5.5rem] place-items-center rounded-2xl border-2 text-3xl font-bold shadow-md" style={{ backgroundColor: effectivePrimary, color: primaryInk, borderColor: visibleSurface }}>{brandName.slice(0, 1) || "R"}</span>}
           </div>
-          {mainPageSocialLinks.length ? <div role="group" aria-label={shellSocialLabel} className="mx-auto mt-3 flex max-w-full items-center justify-center gap-2 overflow-x-auto px-1">
-            {mainPageSocialLinks.map(({ preset, label, url }) => <a key={preset} href={url} target="_blank" rel="noreferrer" aria-label={label} title={label} className="grid h-9 w-9 shrink-0 place-items-center rounded-full shadow-sm transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: effectiveAccent, color: accentInk, outlineColor: effectivePrimary }}><VCardIcon name={preset} size={18} /></a>)}
+          {displayedMainPageSocialLinks.length ? <div role="group" aria-label={shellSocialLabel} className="mx-auto mt-3 flex max-w-full items-center justify-center gap-2 overflow-x-auto px-1">
+            {displayedMainPageSocialLinks.map(({ preset, label, url }) => <a key={preset} href={url} target="_blank" rel="noreferrer" aria-label={label} title={label} className="grid h-9 w-9 shrink-0 place-items-center rounded-full shadow-sm transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ backgroundColor: effectiveAccent, color: accentInk, outlineColor: effectivePrimary }}><VCardIcon name={preset} size={18} /></a>)}
           </div> : null}
           <div className="pt-3 text-center">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{cafe.cuisineTags.slice(0, 3).join(" · ") || brandName}</p>
