@@ -27,6 +27,13 @@ type CafeItem = {
   originTags?: string[];
   moodTags?: string[];
   modifiers?: { group: string; options: string[] }[];
+  dynamicAttributes?: {
+    filters?: string[];
+    variants?: Record<string, string[]>;
+    slots?: Record<string, string[]>;
+    checklists?: Record<string, boolean>;
+    depositIntent?: boolean;
+  };
 };
 
 type Props = {
@@ -78,6 +85,7 @@ type Props = {
     modeLabel?: string;
     filterLabel?: string;
     actionMode?: "order" | "inquiry";
+    retail?: boolean;
     inquiryNote?: string;
     inquiryConfirmLabel?: string;
   };
@@ -126,6 +134,57 @@ function safeInk(preferred: string, background: string): string {
   const suggested = getReadableTextColor(background);
   if (colorContrastRatio(suggested, background) >= 4.5) return suggested;
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
+}
+
+function RetailProductGrid({ items, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, onAdd }: {
+  items: CafeItem[]; preview: boolean; currencyPrice: (item: CafeItem) => string;
+  likedItems: Record<string, boolean>; likeCounts: Record<string, number>; likesLoaded: boolean;
+  toggleLike: (key: string) => void; effectiveAccent: string; effectivePrimary: string; primaryInk: string;
+  onAdd: (item: CafeItem, quantity: number) => void;
+}) {
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
+  const [selectedItem, setSelectedItem] = useState<CafeItem | null>(null);
+  const [selectedColor, setSelectedColor] = useState("");
+  const [selectedSize, setSelectedSize] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [fitMessage, setFitMessage] = useState("");
+  const allTokens = useMemo(() => items.flatMap((item) => [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? [])]).map((token) => token.trim()).filter(Boolean), [items]);
+  const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  const tokenMatches = (item: CafeItem, value: string) => [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? [])].some((token) => token.toLowerCase() === value.toLowerCase());
+  const audience = unique(allTokens.filter((token) => /women|men|unisex|kids|adult|teen|gender|female|male/i.test(token)));
+  const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
+  const colors = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
+  const badges = unique(allTokens.filter((token) => /new|best.?seller/i.test(token)));
+  const filteredItems = items.filter((item) => Object.values(activeFilters).every((value) => !value || tokenMatches(item, value) || Object.values(item.dynamicAttributes?.variants ?? {}).flat().some((option) => option.toLowerCase() === value.toLowerCase())));
+  const openVariants = (item: CafeItem) => {
+    const itemColors = item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? [];
+    const itemSizes = item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? [];
+    setSelectedItem(item); setSelectedColor(itemColors[0] ?? ""); setSelectedSize(itemSizes[0] ?? ""); setQuantity(1); setFitMessage("");
+  };
+  const shareItem = async (item: CafeItem) => {
+    const text = `${item.name} — ${currencyPrice(item)}`;
+    if (navigator.share) await navigator.share({ title: item.name, text }).catch(() => undefined);
+    else if (navigator.clipboard) await navigator.clipboard.writeText(text).catch(() => undefined);
+  };
+  const colorDot = (color: string) => /^#[\da-f]{6}$/i.test(color) ? color : ({ black: "#111827", white: "#F8FAFC", red: "#DC2626", blue: "#2563EB", green: "#16A34A", brown: "#92400E", beige: "#D6C3A5", gold: "#D4A72C" }[color.toLowerCase()] ?? effectiveAccent);
+  return <>
+    <div className="mb-3 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Shop filters</p><span className="text-[10px] text-stone-500">{filteredItems.length} items</span></div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {([...[audience.length ? ["Audience", audience] : []], ...[sizes.length ? [["Size", sizes]] : []], ...[badges.length ? [["Edit", badges]] : []]] as [string, string[]][]).map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[9px] font-semibold text-stone-600"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-24 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
+        {colors.map((color) => <button key={color} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className={`h-7 w-7 rounded-full border-2 p-0.5 ${activeFilters.Color === color ? "border-stone-900" : "border-stone-200"}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}
+        {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-stone-500 underline">Clear</button> : null}
+      </div>
+    </div>
+    <div className="grid grid-cols-2 gap-2.5">
+      {filteredItems.map((item) => {
+        const likeKey = dishLikeKey(item); const photos = dishPhotos(item); const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])]; const isNew = tokens.some((token) => /^new/i.test(token)); const isBest = tokens.some((token) => /best.?seller/i.test(token)); const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
+        return <article key={likeKey} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><button type="button" onClick={() => openVariants(item)} className="block w-full text-left"><div className="relative aspect-[4/5] overflow-hidden bg-stone-100">{photos.length ? <DishPhotoGallery name={item.name} urls={photos} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center text-[10px] font-semibold text-stone-400">Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-white/90 px-2 py-1 text-[8px] font-bold text-emerald-800">NEW</span> : null}{isBest ? <span className="rounded-full bg-stone-900/85 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div><div className="p-2.5"><h3 className="line-clamp-2 min-h-9 text-xs font-semibold text-stone-900">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full bg-stone-100 px-2 py-1 text-[8px] font-semibold text-stone-500">Unavailable</span> : null}</div></button><div className="flex items-center justify-between gap-1 border-t border-stone-100 px-2.5 py-2"><button type="button" aria-pressed={Boolean(likedItems[likeKey])} disabled={!likesLoaded || likeCounts[likeKey] === undefined} onClick={() => toggleLike(likeKey)} className={`rounded-full border px-2 py-1 text-[9px] font-bold ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 text-stone-500"}`}>{likedItems[likeKey] ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => shareItem(item)} className="rounded-full border border-stone-200 px-2 py-1 text-[9px] font-bold text-stone-500">Share</button></div></article>;
+      })}
+    </div>
+    {!filteredItems.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-500">No products match these filters.</div> : null}
+    {selectedItem ? <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" role="presentation" onClick={() => setSelectedItem(null)}><section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} options`} onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]"><div className="mx-auto mb-3 h-1 w-12 rounded-full bg-stone-300 sm:hidden" /><div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500">Select options</p><h2 className="mt-1 text-xl font-semibold text-stone-900">{selectedItem.name}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={() => setSelectedItem(null)} aria-label="Close product options" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 text-lg">×</button></div>{colors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-stone-500">Color</legend><div className="mt-2 flex flex-wrap gap-2">{(selectedItem.dynamicAttributes?.variants?.color ?? selectedItem.dynamicAttributes?.variants?.Color ?? colors).map((color) => <button key={color} type="button" aria-pressed={selectedColor === color} onClick={() => setSelectedColor(color)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold ${selectedColor === color ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-700"}`}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}{sizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-stone-500">Size</legend><div className="mt-2 flex flex-wrap gap-2">{(selectedItem.dynamicAttributes?.variants?.size ?? selectedItem.dynamicAttributes?.variants?.Size ?? sizes).map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className={`rounded-lg border px-3 py-2 text-[10px] font-bold ${selectedSize === size ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-700"}`}>{size}</button>)}</div></fieldset> : null}<div className="mt-4 flex items-center justify-between rounded-xl border border-stone-200 p-2.5"><span className="text-xs font-semibold text-stone-700">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} className="grid h-8 w-8 place-items-center rounded-full border">−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} className="grid h-8 w-8 place-items-center rounded-full border">+</button></div></div><div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); setSelectedItem(null); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Fitting room request noted — the shop will confirm availability.")} className="min-h-11 rounded-xl border border-stone-300 px-3 text-[10px] font-bold text-stone-700">Fitting Room Request</button></div>{fitMessage ? <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-semibold text-emerald-800">{fitMessage}</p> : null}</section></div> : null}
+  </>;
 }
 
 export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe, items, preview = false, publicHeroTall = false, shellLabels }: Props) {
@@ -219,6 +278,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const shellFilterLabel = shellLabels?.filterLabel ?? "Mood & caffeine";
   const shellActionMode = shellLabels?.actionMode ?? "order";
   const isInquiry = shellActionMode === "inquiry";
+  const isRetail = shellLabels?.retail === true;
   const mainPageSocialLinks = cafeSocialPresets.flatMap((preset) => {
     if (cafe.socialMainPage?.[preset] !== true) return [];
     const rawProfile = cafe.socialProfiles?.[preset] ?? "";
@@ -479,6 +539,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
+            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : <>
             {(cafe.moodFilters?.length || cafe.moodFilter) ? <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span className="mr-1">{shellFilterLabel}</span>{[...(cafe.moodFilters ?? []), ...(cafe.moodFilter && !(cafe.moodFilters ?? []).includes(cafe.moodFilter) ? [cafe.moodFilter] : [])].map((filter) => <button type="button" key={filter} aria-pressed={activeMoodFilter === filter} onClick={() => setActiveMoodFilter((current) => current === filter ? "" : filter)} className={`rounded-full border px-2 py-1 text-[9px] ${activeMoodFilter === filter ? "border-amber-800 bg-amber-800 text-white" : "border-amber-300 bg-white text-amber-900"}`}>{filter}</button>)}</div> : null}
             <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
               {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
@@ -510,6 +571,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                 })}
               </div>
             </div>
+            </>}
           </section>
 
           {promoSlides.length && promoSlides[activePromoIndex % promoSlides.length] ? (() => {

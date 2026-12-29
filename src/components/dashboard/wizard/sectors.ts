@@ -586,6 +586,7 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
     eventFallback: "Update", brandFallback: businessName || c.label,
     modeLabel: c.menuEyebrow, filterLabel: "Highlights",
     actionMode: (inquiry ? "inquiry" : "order") as "inquiry" | "order",
+    retail: c.domain === "retail",
     inquiryNote: `Send this enquiry to ${businessName} and we will confirm availability.`,
     inquiryConfirmLabel: c.orderLabel,
   };
