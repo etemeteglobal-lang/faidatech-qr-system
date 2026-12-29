@@ -307,7 +307,7 @@ export default function QRCodeWizard() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const requestedEdit = params.get("edit");
+    const requestedEdit = params.get("edit")?.trim() || null;
     const qrDefaults = readDashboardPreferences().qr;
     setEditId(requestedEdit);
     setPreferredExportFormat(qrDefaults.exportFormat);
@@ -333,9 +333,11 @@ export default function QRCodeWizard() {
     fetch(`/api/qrcodes/${encodeURIComponent(editId)}`, { cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown } };
-        if (!response.ok || !body.data) throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+        if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
         if (active) {
-          setForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
+          const nextForm = formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description);
+          if (!nextForm || typeof nextForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+          setForm(nextForm);
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
           if (body.data.destinationType === "MENU" && loadedPayload.sectorId === "restaurant-dining") setShowPublicPreview(true);
           setStep(1);
@@ -344,7 +346,7 @@ export default function QRCodeWizard() {
       .catch(() => { if (active) setError(t("error.couldNotLoadQrForEdit")); })
       .finally(() => { if (active) setLoadingRecord(false); });
     return () => { active = false; };
-  }, [editId, t]);
+  }, [editId]);
 
   const selectedPurpose = purposeCards.find((card) => card.id === form.purpose);
 
