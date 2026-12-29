@@ -563,6 +563,16 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
   const b = c.builder;
   const serviceDomains = ["fitness", "medical-care", "professional-services", "auto-home-services", "events-creative", "education", "custom"];
   const inquiry = c.domain !== "retail";
+  const beautyActionLabels: Partial<Record<RemainingSectorId, string>> = {
+    "beauty-salon-spa": "Book Now",
+    "barbershop-grooming": "Book Now",
+    "dental-clinic-care": "Book Appointment",
+    "medical-clinic-specialist": "Book Appointment",
+    "gym-fitness-center": "Join Class",
+    "yoga-pilates-studio": "Select Plan",
+    "pharmacy-medical-supplies": "Add to Bag",
+    "optical-eyewear-shop": "Inquire / Order",
+  };
   const noun = b.itemEyebrow.toLowerCase();
   return {
     menuLabel: c.label, ctaLabel: c.ctaLabel, orderLabel: c.orderLabel, pickupLabel: c.pickupLabel,
@@ -588,6 +598,7 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
     modeLabel: c.menuEyebrow, filterLabel: "Highlights",
     actionMode: (inquiry ? "inquiry" : "order") as "inquiry" | "order",
     retail: c.domain === "retail",
+    beautyActionLabel: beautyActionLabels[sectorId],
     beauty: c.domain === "beauty-wellness" || sectorId === "yoga-pilates-studio",
     hospitality: sectorId === "hotel-resort" || sectorId === "guesthouse-bnb",
     services: serviceDomains.includes(c.domain),
