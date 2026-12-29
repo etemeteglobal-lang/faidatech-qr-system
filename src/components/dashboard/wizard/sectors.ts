@@ -587,6 +587,8 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
     modeLabel: c.menuEyebrow, filterLabel: "Highlights",
     actionMode: (inquiry ? "inquiry" : "order") as "inquiry" | "order",
     retail: c.domain === "retail",
+    beauty: c.domain === "beauty-wellness" || sectorId === "yoga-pilates-studio",
+    hospitality: sectorId === "hotel-resort" || sectorId === "guesthouse-bnb",
     inquiryNote: `Send this enquiry to ${businessName} and we will confirm availability.`,
     inquiryConfirmLabel: c.orderLabel,
   };
