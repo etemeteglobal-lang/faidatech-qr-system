@@ -367,7 +367,8 @@ export default function QRCodeWizard() {
           const nextForm = preserveBeautyProfileHydration(normalizedForm, body.data.payload);
           setForm(nextForm);
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
-          const loadedBeauty = typeof loadedPayload.sectorId === "string" && loadedPayload.sectorId in remainingSectorConfigs && sectorShellLabels(loadedPayload.sectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
+          const loadedSectorId = typeof loadedPayload.sectorId === "string" ? loadedPayload.sectorId : nextForm.menuSectorId;
+          const loadedBeauty = typeof loadedSectorId === "string" && loadedSectorId in remainingSectorConfigs && sectorShellLabels(loadedSectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
           if (body.data.destinationType === "MENU" && (loadedPayload.sectorId === "restaurant-dining" || loadedBeauty)) setShowPublicPreview(true);
           setStep(1);
         }
