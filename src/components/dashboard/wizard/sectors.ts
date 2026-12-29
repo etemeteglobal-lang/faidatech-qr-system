@@ -1,10 +1,18 @@
 import { emptyCafeSettings, type CafeSettings } from "./cafe";
 import { restaurantBrandPresets, restaurantPaymentPresets } from "./restaurant";
 
+export type DynamicAttributes = {
+  filters?: string[];
+  variants?: Record<string, string[]>;
+  slots?: Record<string, string[]>;
+  checklists?: Record<string, boolean>;
+  depositIntent?: boolean;
+};
+
 /** Shared-shell settings for the 33 remaining sectors. Each sector extends CafeSettings
  * with its own fields (kept distinct in payload schemas) while reusing the Cafe 4-step
  * builder skeleton and CafeLivePreview public chrome. Food sectors keep their own files. */
-export type SectorSettingsExtras = { [key: string]: string | boolean | string[] | { title: string; text: string; imageUrl: string; link: string }[] | { title: string; text: string; link: string }[] | Record<string, boolean> | Record<string, string> | { id: string; name: string; enabled: boolean; link: string; note: string }[] | { platform: string; label: string; url: string }[] };
+export type SectorSettingsExtras = { [key: string]: string | boolean | string[] | DynamicAttributes | { title: string; text: string; imageUrl: string; link: string }[] | { title: string; text: string; link: string }[] | Record<string, boolean> | Record<string, string> | { id: string; name: string; enabled: boolean; link: string; note: string }[] | { platform: string; label: string; url: string }[] };
 
 export type SectorSettings = CafeSettings & SectorSettingsExtras;
 

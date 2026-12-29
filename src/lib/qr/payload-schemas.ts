@@ -344,6 +344,14 @@ export const vCardPayloadSchema = z
     }
   });
 
+const dynamicAttributesSchema = z.object({
+  filters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+  variants: z.record(z.string().trim().min(1).max(80), z.array(z.string().trim().min(1).max(120)).max(50)).optional(),
+  slots: z.record(z.string().trim().min(1).max(80), z.array(z.string().trim().min(1).max(120)).max(50)).optional(),
+  checklists: z.record(z.string().trim().min(1).max(80), z.boolean()).optional(),
+  depositIntent: z.boolean().optional(),
+}).strict();
+
 const menuItemSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
@@ -357,6 +365,7 @@ const menuItemSchema = z
     modifiers: z.array(z.object({ group: z.string().trim().min(1).max(80), options: z.array(z.string().trim().min(1).max(80)).max(20), required: z.boolean().optional() }).strict()).max(20).optional(),
     originTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
     moodTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+    dynamicAttributes: dynamicAttributesSchema.optional(),
   })
   .strict();
 
@@ -477,6 +486,7 @@ const cafeExperienceSchema = z.object({
   centerLogo: z.boolean(),
   badgeTemplate: z.string().trim().min(1).max(60),
   communityCards: z.array(z.object({ title: optionalText(120), text: optionalText(400), link: webUrl.optional() }).strict()).max(10).optional(),
+  dynamicAttributes: dynamicAttributesSchema.optional(),
 }).strict();
 
 const bakeryExperienceSchema = cafeExperienceSchema.extend({

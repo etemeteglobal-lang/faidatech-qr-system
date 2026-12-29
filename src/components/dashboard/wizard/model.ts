@@ -12,7 +12,7 @@ import { emptyFastFoodSettings, type FastFoodSettings } from "@/components/dashb
 import { emptyJuiceSettings, type JuiceSettings } from "@/components/dashboard/wizard/juice";
 import { emptyLoungeSettings, type LoungeSettings } from "@/components/dashboard/wizard/lounge";
 import { emptyCateringSettings, type CateringSettings } from "@/components/dashboard/wizard/catering";
-import { emptySectorSettings, remainingSectorConfigs, type RemainingSectorId, type SectorSettings } from "@/components/dashboard/wizard/sectors";
+import { emptySectorSettings, remainingSectorConfigs, type DynamicAttributes, type RemainingSectorId, type SectorSettings } from "@/components/dashboard/wizard/sectors";
 
 export type WizardPurpose = "SECTOR_PROFILE" | "LANDING_PAGE" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "LOCAL_PAYMENTS";
 type MediaKind = "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
@@ -143,7 +143,7 @@ export type WizardForm = {
   vcard: { fullName: string; firstName: string; lastName: string; phone: string; email: string; organization: string; jobTitle: string; shortBio: string; workingHours: string; website: string; address: string; location: string; locationMapUrl: string; bannerImageUrl: string; verificationImages: { imageUrl: string; caption: string }[]; portfolioItems: { imageUrl: string; caption: string }[]; socialProfiles: Record<VCardSocialPreset, string>; pageBackground: string; cardBackground: string; surfaceBackground: string; textColor: string; mutedTextColor: string; profileImagePlacement: "center" | "top" | "left" | "right" | "bannerOverlap"; profileImageShape: "circle" | "squircle" | "arch" | "roundedSquare" | "hexagon" | "octagon" | "pill" | "diamond" | "doubleCircle" | "square" | "rounded" | "heart" | "flower" | "badge" };
   socialLinks: { platform: string; label: string; url: string }[];
   menuSectorId: BusinessSectorId | "";
-  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; imageUrls: string[]; isAvailable: boolean; dietaryTags: string[]; modifiers?: { group: string; options: string[]; required?: boolean }[]; originTags?: string[]; moodTags?: string[] }[];
+  menuItems: { name: string; category: string; categoryDescription: string; priceETB: string; currency: string; description: string; imageUrl: string; imageUrls: string[]; isAvailable: boolean; dietaryTags: string[]; modifiers?: { group: string; options: string[]; required?: boolean }[]; originTags?: string[]; moodTags?: string[]; dynamicAttributes?: DynamicAttributes }[];
   restaurant: RestaurantSettings;
   cafe: CafeSettings;
   bakery: BakerySettings;
@@ -368,6 +368,34 @@ function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
+function dynamicAttributesFrom(value: unknown): DynamicAttributes | undefined {
+  const source = asRecord(value);
+  const filters = Array.isArray(source.filters) ? source.filters.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).map((item) => item.trim()) : undefined;
+  const stringMap = (candidate: unknown): Record<string, string[]> | undefined => {
+    const record = asRecord(candidate);
+    const entries = Object.entries(record).flatMap(([key, items]) => Array.isArray(items) ? [[key, items.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).map((item) => item.trim())]] as const : []);
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
+  const booleanMap = (candidate: unknown): Record<string, boolean> | undefined => {
+    const record = asRecord(candidate);
+    const entries = Object.entries(record).filter(([, item]) => typeof item === "boolean") as [string, boolean][];
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  };
+  const attributes: DynamicAttributes = {
+    ...(filters?.length ? { filters } : {}),
+    ...(stringMap(source.variants) ? { variants: stringMap(source.variants) } : {}),
+    ...(stringMap(source.slots) ? { slots: stringMap(source.slots) } : {}),
+    ...(booleanMap(source.checklists) ? { checklists: booleanMap(source.checklists) } : {}),
+    ...(typeof source.depositIntent === "boolean" ? { depositIntent: source.depositIntent } : {}),
+  };
+  return Object.keys(attributes).length ? attributes : undefined;
+}
+
+function dynamicAttributesForPayload(value: DynamicAttributes | undefined): DynamicAttributes | undefined {
+  const attributes = dynamicAttributesFrom(value);
+  return attributes ? attributes : undefined;
+}
+
 function recordToPairs(value: unknown): KeyValue[] {
   const record = asRecord(value);
   return Object.entries(record).flatMap(([key, item]) => typeof item === "string" ? [{ key, value: item }] : []);
@@ -455,6 +483,7 @@ function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: Se
     promoBanners: Array.isArray(exp.promoBanners) ? exp.promoBanners.flatMap((value) => { const banner = asRecord(value); const title = stringAt(banner, 'title'); const text = stringAt(banner, 'text'); const imageUrl = stringAt(banner, 'imageUrl'); const link = stringAt(banner, 'link'); return title || text || imageUrl ? [{ title, text, imageUrl, link }] : []; }) : [],
     communityCards: Array.isArray(exp.communityCards) ? exp.communityCards.flatMap((value) => { const card = asRecord(value); return stringAt(card, "title") || stringAt(card, "text") ? [{ title: stringAt(card, "title"), text: stringAt(card, "text"), link: stringAt(card, "link") }] : []; }) : [],
     centerLogo: exp.centerLogo !== false, badgeTemplate: stringAt(exp, 'badgeTemplate') || fallback.badgeTemplate,
+    dynamicAttributes: dynamicAttributesFrom(exp.dynamicAttributes) ?? fallback.dynamicAttributes,
     ...extras,
   };
 }
@@ -720,6 +749,7 @@ export function formFromRecord(destinationType: string, payloadValue: unknown, t
           modifiers: Array.isArray(item.modifiers) ? item.modifiers.flatMap((modifier) => { const row = asRecord(modifier); const group = stringAt(row, "group"); const options = Array.isArray(row.options) ? row.options.filter((option): option is string => typeof option === "string") : []; return group && options.length ? [{ group, options, required: row.required === true }] : []; }) : [],
           originTags: Array.isArray(item.originTags) ? item.originTags.filter((tag): tag is string => typeof tag === "string") : [],
           moodTags: Array.isArray(item.moodTags) ? item.moodTags.filter((tag): tag is string => typeof tag === "string") : [],
+          dynamicAttributes: dynamicAttributesFrom(item.dynamicAttributes),
         };
       });
     });
@@ -1461,7 +1491,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
   }
 
   if (form.purpose === "MENU") {
-    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; imageUrls?: string[]; isAvailable: boolean; dietaryTags: string[]; originTags?: string[]; moodTags?: string[] }[] }>();
+    const grouped = new Map<string, { name: string; description?: string; items: { name: string; description?: string; priceETB: number; currency: string; imageUrl?: string; imageUrls?: string[]; isAvailable: boolean; dietaryTags: string[]; originTags?: string[]; moodTags?: string[]; dynamicAttributes?: DynamicAttributes }[] }>();
     for (const item of form.menuItems.filter((row) => row.name.trim())) {
       const categoryName = item.category.trim() || "Main menu";
       const category = grouped.get(categoryName) ?? { name: categoryName, description: optional(item.categoryDescription), items: [] };
@@ -1479,6 +1509,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
         ...((form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food") && item.originTags?.length ? { originTags: item.originTags.map((tag) => tag.trim()).filter(Boolean) } : {}),
         ...((form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food") && item.moodTags?.length ? { moodTags: item.moodTags.map((tag) => tag.trim()).filter(Boolean) } : {}),
         ...(item.modifiers?.length ? { modifiers: item.modifiers.filter((modifier) => modifier.group.trim() && modifier.options.length).map((modifier) => ({ group: modifier.group.trim(), options: modifier.options.map((option) => option.trim()).filter(Boolean), required: modifier.required === true })) } : {}),
+        ...(dynamicAttributesForPayload(item.dynamicAttributes) ? { dynamicAttributes: dynamicAttributesForPayload(item.dynamicAttributes) } : {}),
       });
       grouped.set(categoryName, category);
     }
@@ -1519,7 +1550,7 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       countryRegion: optional(cafeSettingsForPayload.countryRegion), currency: cafeSettingsForPayload.currency.trim().toUpperCase() || "ETB", moodFilter: optional(cafeSettingsForPayload.moodFilter), moodFilters: cafeSettingsForPayload.moodFilters.filter((value): value is "High Energy" | "Cozy" | "Iced" | "Low Caffeine" => ["High Energy", "Cozy", "Iced", "Low Caffeine"].includes(value)),
       service: { pickup: cafeSettingsForPayload.pickupEnabled, takeaway: cafeSettingsForPayload.takeawayEnabled, callBarista: cafeSettingsForPayload.callBaristaEnabled }, sharedTableEnabled: cafeSettingsForPayload.sharedTableEnabled, barista: { enabled: cafeSettingsForPayload.baristaStatusEnabled, status: optional(cafeSettingsForPayload.baristaStatus), note: optional(cafeSettingsForPayload.baristaNote) }, paymentRegion: cafeSettingsForPayload.paymentRegion,
       paymentMethods: cafeSettingsForPayload.paymentMethods.map((method) => ({ id: method.id.trim(), name: method.name.trim(), enabled: method.enabled, link: optionalWebUrl(method.link), note: optional(method.note) })).filter((method) => method.id && method.name),
-      notifications: { telegram: cafeSettingsForPayload.telegramNotifications, dashboardSound: cafeSettingsForPayload.dashboardSoundNotifications, sms: cafeSettingsForPayload.smsNotifications }, brandPrimaryColor: hexOrUndefined(cafeSettingsForPayload.brandPrimaryColor), brandAccentColor: hexOrUndefined(cafeSettingsForPayload.brandAccentColor), brandSurfaceColor: hexOrUndefined(cafeSettingsForPayload.brandSurfaceColor), brandTextColor: hexOrUndefined(cafeSettingsForPayload.brandTextColor),
+      notifications: { telegram: cafeSettingsForPayload.telegramNotifications, dashboardSound: cafeSettingsForPayload.dashboardSoundNotifications, sms: cafeSettingsForPayload.smsNotifications }, brandPrimaryColor: hexOrUndefined(cafeSettingsForPayload.brandPrimaryColor), brandAccentColor: hexOrUndefined(cafeSettingsForPayload.brandAccentColor), brandSurfaceColor: hexOrUndefined(cafeSettingsForPayload.brandSurfaceColor), brandTextColor: hexOrUndefined(cafeSettingsForPayload.brandTextColor), dynamicAttributes: dynamicAttributesForPayload((cafeSettingsForPayload as SectorSettings).dynamicAttributes as DynamicAttributes | undefined),
       promoBanners: cafeSettingsForPayload.promoBanners.filter((banner) => banner.title.trim() || banner.text.trim() || banner.imageUrl.trim()).slice(0, 10).map((banner) => ({ title: optional(banner.title), text: optional(banner.text), imageUrl: optionalWebUrl(banner.imageUrl), link: optionalWebUrl(banner.link) })), communityCards: cafeSettingsForPayload.communityCards.filter((card) => card.title.trim() || card.text.trim()).slice(0, 10).map((card) => ({ title: optional(card.title), text: optional(card.text), link: optionalWebUrl(card.link) })), centerLogo: cafeSettingsForPayload.centerLogo, badgeTemplate: cafeSettingsForPayload.badgeTemplate,
     } : undefined;
     const bakeryExperience = form.menuSectorId === "bakery-pastry" && cafe ? { ...(cafe as object), freshBatchNote: optional(form.bakery.freshBatchNote), preorder: { enabled: form.bakery.preorderEnabled, leadHours: optional(form.bakery.preorderLeadHours), phone: optional(form.bakery.preorderPhone) }, customCake: { enabled: form.bakery.customCakeEnabled, note: optional(form.bakery.cakeOrderNote) }, delivery: { enabled: form.bakery.deliveryEnabled, note: optional(form.bakery.deliveryNote) } } : undefined;
