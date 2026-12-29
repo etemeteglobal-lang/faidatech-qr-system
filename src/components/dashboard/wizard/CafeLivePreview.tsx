@@ -177,6 +177,11 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
   const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
   const colors = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
   const badges = unique(allTokens.filter((token) => /new|best.?seller/i.test(token)));
+  const filterGroups: [string, string[]][] = [
+    ...(audience.length ? [["Audience", audience] as [string, string[]]] : []),
+    ...(sizes.length ? [["Size", sizes] as [string, string[]]] : []),
+    ...(badges.length ? [["Edit", badges] as [string, string[]]] : []),
+  ];
   const filteredItems = items.filter((item) => Object.values(activeFilters).every((value) => !value || tokenMatches(item, value) || Object.values(item.dynamicAttributes?.variants ?? {}).flat().some((option) => option.toLowerCase() === value.toLowerCase())));
   const openVariants = (item: CafeItem) => {
     const itemColors = item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? [];
@@ -193,7 +198,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
     <div className="mb-3 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm">
       <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Shop filters</p><span className="text-[10px] text-stone-500">{filteredItems.length} items</span></div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {([...[audience.length ? ["Audience", audience] : []], ...[sizes.length ? [["Size", sizes]] : []], ...[badges.length ? [["Edit", badges]] : []]] as [string, string[]][]).map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[9px] font-semibold text-stone-600"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-24 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
+        {filterGroups.map(([label, rawOptions]) => { const options = Array.isArray(rawOptions) ? rawOptions : []; return <label key={label} className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[9px] font-semibold text-stone-600"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-24 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>; })}
         {colors.map((color) => <button key={color} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className={`h-7 w-7 rounded-full border-2 p-0.5 ${activeFilters.Color === color ? "border-stone-900" : "border-stone-200"}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}
         {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-stone-500 underline">Clear</button> : null}
       </div>
