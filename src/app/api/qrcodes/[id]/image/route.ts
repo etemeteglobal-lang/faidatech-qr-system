@@ -10,6 +10,8 @@ const idSchema = z.string().cuid();
 const formatSchema = z.enum(["png", "svg"]);
 
 export const runtime = "nodejs";
+// 4K PNG rasterization needs headroom beyond the default route timeout.
+export const maxDuration = 60;
 
 type RouteContext = {
   params: Promise<{ id: string }>;

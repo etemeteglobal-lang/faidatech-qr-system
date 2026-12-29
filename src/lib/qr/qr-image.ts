@@ -80,7 +80,7 @@ function renderModule(x: number, y: number, scale: number, dots: DotStyle, color
   return `<rect x="${px}" y="${py}" width="${scale}" height="${scale}" rx="${radius}" fill="${color}"/>`;
 }
 
-async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
+async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false, outputWidth?: number): Promise<string> {
   const { foreground, eyes, page } = optionsFor(qrForeground, qrBackground, qrEyeColor, allowCustomContrast);
   const dots = validDotStyle(dotStyle);
   const frame = validFrameStyle(frameStyle);
@@ -122,18 +122,42 @@ async function makeQrSvg(shortCode: string, qrForeground?: string, qrBackground?
       logoMarkup = `<image href="${uri}" x="${(viewWidth - logoSize) / 2}" y="${logoY}" width="${logoSize}" height="${logoSize}" preserveAspectRatio="xMidYMid meet"/>`;
     }
   }
-  const outputWidth = 360;
-  const outputHeight = Math.round(outputWidth * viewHeight / viewWidth);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${viewWidth} ${viewHeight}" width="${outputWidth}" height="${outputHeight}" role="img" aria-label="Scannable QR code"><title>Scannable QR code</title>${background}${frameMarkup}${quietZone}${cells.join("")}${logoMarkup}</svg>`;
+  // Vector export carries only a clean viewBox (scales crisply at any print size);
+  // raster exports pass an explicit pixel width so sharp renders at full resolution.
+  const sizeAttrs = outputWidth ? ` width="${outputWidth}" height="${Math.round(outputWidth * viewHeight / viewWidth)}"` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${viewWidth} ${viewHeight}"${sizeAttrs} role="img" aria-label="Scannable QR code"><title>Scannable QR code</title>${background}${frameMarkup}${quietZone}${cells.join("")}${logoMarkup}</svg>`;
+}
+
+const QR_PNG_EXPORT_SIZE = 4096;
+const QR_PNG_FALLBACK_SIZE = 1024;
+const QR_PREVIEW_SIZE = 720;
+const QR_RASTER_TIMEOUT_SECONDS = 20;
+
+async function rasterizeQrPng(svg: string, width: number): Promise<Buffer> {
+  return sharp(Buffer.from(svg), { limitInputPixels: Math.max(width * width * 4, 1) })
+    .timeout({ seconds: QR_RASTER_TIMEOUT_SECONDS })
+    .png({ compressionLevel: 6, adaptiveFiltering: true })
+    .toBuffer();
 }
 
 export async function generateQrImageDataUrl(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
-  const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast);
-  const png = await sharp(Buffer.from(svg)).png().toBuffer();
+  // Saved-screen preview stays compact; print resolution is reserved for PNG export.
+  const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast, QR_PREVIEW_SIZE);
+  const png = await rasterizeQrPng(svg, QR_PREVIEW_SIZE);
   return `data:image/png;base64,${png.toString("base64")}`;
 }
 export async function generateQrPng(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<Buffer> {
-  return sharp(Buffer.from(await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast))).png().toBuffer();
+  // Print-grade 4K PNG rendered directly from the styled vector artwork (dot/eye
+  // shapes, frame, colors, quiet zone, embedded logo, H error correction intact).
+  // Bounded rasterization: on timeout/memory pressure fall back to 1024px rather
+  // than failing the download.
+  try {
+    const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast, QR_PNG_EXPORT_SIZE);
+    return await rasterizeQrPng(svg, QR_PNG_EXPORT_SIZE);
+  } catch {
+    const svg = await makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast, QR_PNG_FALLBACK_SIZE);
+    return rasterizeQrPng(svg, QR_PNG_FALLBACK_SIZE);
+  }
 }
 export async function generateQrSvg(shortCode: string, qrForeground?: string, qrBackground?: string, logoUrl?: string, placement: LogoPlacement = "none", dotStyle?: string, frameStyle?: string, qrEyeColor?: string, allowCustomContrast = false): Promise<string> {
   return makeQrSvg(shortCode, qrForeground, qrBackground, logoUrl, placement, dotStyle, frameStyle, qrEyeColor, allowCustomContrast);
