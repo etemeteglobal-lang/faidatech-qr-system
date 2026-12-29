@@ -83,6 +83,32 @@ type SaveResponse = ApiErrorEnvelope & {
   qrImageDataUrl?: string;
 };
 
+const beautyProfileFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"] as const;
+
+function preserveBeautyProfileHydration(form: WizardForm, payload: unknown): WizardForm {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return form;
+  const raw = payload as Record<string, unknown>;
+  const sectorId = typeof raw.sectorId === "string" ? raw.sectorId : form.menuSectorId;
+  if (!sectorId || !(sectorId in remainingSectorConfigs) || !sectorShellLabels(sectorId as RemainingSectorId, form.branding.brandName || form.title).beauty) return form;
+  const settingsKey = sectorSettingsKey(sectorId as RemainingSectorId) ?? "cafe";
+  let persisted: Record<string, unknown> | null = null;
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || Array.isArray(value) || depth > 6) return;
+    const record = value as Record<string, unknown>;
+    if (beautyProfileFields.some((field) => Object.prototype.hasOwnProperty.call(record, field))) persisted = record;
+    for (const [key, child] of Object.entries(record)) {
+      if (key === settingsKey && child && typeof child === "object" && !Array.isArray(child)) visit(child, depth + 1);
+      else if (child && typeof child === "object") visit(child, depth + 1);
+    }
+  };
+  visit(raw, 0);
+  if (!persisted) return form;
+  const profilePatch: Record<string, unknown> = {};
+  for (const field of beautyProfileFields) if (Object.prototype.hasOwnProperty.call(persisted, field)) profilePatch[field] = persisted[field];
+  const currentSettings = (form as unknown as Record<string, unknown>)[settingsKey];
+  return { ...form, [settingsKey]: { ...(currentSettings && typeof currentSettings === "object" ? currentSettings : {}), ...profilePatch } } as WizardForm;
+}
+
 function SectorVisitorPreview({ form, title, description, brandName }: { form: WizardForm; title: string; description: string; brandName: string }) {
   const localizedEntries = Object.entries(form.localizedContent).flatMap(([code, content]) => {
     if (!content) return [];
@@ -119,7 +145,7 @@ function SectorVisitorPreview({ form, title, description, brandName }: { form: W
   </div>;
 }
 
-function MobilePreview({ form }: { form: WizardForm }) {
+function MobilePreview({ form, onBeautyDurationChange }: { form: WizardForm; onBeautyDurationChange: (itemIndex: number, value: string) => void }) {
   const { locale, t } = useI18n();
   const purpose = form.purpose;
   const isRestaurantPreview = purpose === "MENU" && form.menuSectorId === "restaurant-dining";
@@ -172,7 +198,7 @@ function MobilePreview({ form }: { form: WizardForm }) {
     <aside className={`flex min-h-0 flex-col overflow-hidden ${isCleanMenuPreview ? "border-0 bg-transparent p-0 shadow-none lg:h-full lg:max-h-full" : "rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
       <div className={isCleanMenuPreview ? "hidden" : "flex items-center justify-between"}><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
       <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isCleanMenuPreview ? `mt-0 flex items-center justify-center overflow-hidden${isCafeLikePreview ? " py-2" : ""}` : "mt-4 overflow-y-auto"}`}>
-      {purpose === "MENU" && remainingSectorPreviewId ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={(form as unknown as Record<string, import("@/components/dashboard/wizard/sectors").SectorSettings>)[sectorSettingsKey(remainingSectorPreviewId) ?? "cafe"] ?? form.cafe} items={form.menuItems} preview shellLabels={sectorShellLabels(remainingSectorPreviewId, form.branding.brandName || form.title)} /> : purpose === "MENU" && form.menuSectorId === "juice-bar-smoothie" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.juice} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "lounge-bar-wine" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.lounge} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "catering-event-food" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.catering} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "bakery-pastry" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.bakery} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "fast-food-takeaway" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.fastfood} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.cafe} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
+      {purpose === "MENU" && remainingSectorPreviewId ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={(form as unknown as Record<string, import("@/components/dashboard/wizard/sectors").SectorSettings>)[sectorSettingsKey(remainingSectorPreviewId) ?? "cafe"] ?? form.cafe} items={form.menuItems} preview onBeautyDurationChange={onBeautyDurationChange} shellLabels={sectorShellLabels(remainingSectorPreviewId, form.branding.brandName || form.title)} /> : purpose === "MENU" && form.menuSectorId === "juice-bar-smoothie" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.juice} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "lounge-bar-wine" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.lounge} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "catering-event-food" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.catering} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "bakery-pastry" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.bakery} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "fast-food-takeaway" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.fastfood} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.cafe} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
         <div className="dashboard-preview-visitor-canvas overflow-hidden rounded-[25px] bg-[#f7faf9]">
           <div className="flex h-8 items-center justify-center bg-white"><span className="h-1.5 w-14 rounded-full bg-slate-200" /></div>
           <div className="min-h-[410px] px-4 pb-5 pt-4">
@@ -336,11 +362,13 @@ export default function QRCodeWizard() {
         const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown } };
         if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
         if (active) {
-          const nextForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
-          if (!nextForm || typeof nextForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+          const normalizedForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
+          if (!normalizedForm || typeof normalizedForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+          const nextForm = preserveBeautyProfileHydration(normalizedForm, body.data.payload);
           setForm(nextForm);
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
-          if (body.data.destinationType === "MENU" && loadedPayload.sectorId === "restaurant-dining") setShowPublicPreview(true);
+          const loadedBeauty = typeof loadedPayload.sectorId === "string" && loadedPayload.sectorId in remainingSectorConfigs && sectorShellLabels(loadedPayload.sectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
+          if (body.data.destinationType === "MENU" && (loadedPayload.sectorId === "restaurant-dining" || loadedBeauty)) setShowPublicPreview(true);
           setStep(1);
         }
       })
@@ -353,7 +381,6 @@ export default function QRCodeWizard() {
 
   const isRestaurantDining = form.purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const isCafe = form.purpose === "MENU" && (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs));
-  const isBeautyMenu = form.purpose === "MENU" && Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).beauty);
 
   function continueStep() {
     setError("");
@@ -545,7 +572,6 @@ export default function QRCodeWizard() {
           {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3 ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} /> : null}
-          {!loadingRecord && isBeautyMenu && step < 3 && form.menuItems.length ? <section aria-label="Service durations" className="mt-4 rounded-2xl border border-rose-100 bg-rose-50/60 p-4"><h3 className="text-sm font-bold text-rose-950">Duration (minutes)</h3><p className="mt-1 text-xs text-rose-900/75">Set each service duration directly from its item card.</p><div className="mt-3 space-y-2">{form.menuItems.map((item, itemIndex) => <article key={`${item.name}-${itemIndex}`} className="flex items-center gap-3 rounded-xl border border-rose-100 bg-white p-3"><div className="h-14 w-16 shrink-0 overflow-hidden rounded-lg bg-rose-50">{item.imageUrl ? <img src={item.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[9px] font-semibold text-rose-400">Photo</span>}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{item.name || "Service"}</p><p className="mt-0.5 text-xs font-bold text-rose-800">{item.currency || "ETB"} {item.priceETB || "—"}</p></div><label className="w-28 shrink-0 text-[9px] font-bold text-slate-600">Minutes<input type="number" min="1" step="1" inputMode="numeric" value={item.dynamicAttributes?.slots?.durationMinutes?.[0] ?? ""} onChange={(event) => { const value = event.target.value; setForm((current) => ({ ...current, menuItems: current.menuItems.map((currentItem, index) => index === itemIndex ? { ...currentItem, dynamicAttributes: { ...currentItem.dynamicAttributes, slots: { ...currentItem.dynamicAttributes?.slots, durationMinutes: value ? [value] : [] } } } : currentItem) })); }} placeholder="e.g. 45" className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-2 text-xs" /></label></article>)}</div></section> : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
@@ -682,7 +708,7 @@ export default function QRCodeWizard() {
         </section>
 
         <div id="public-visitor-preview" hidden={!showPublicPreview || step < 1} className={`min-w-0 ${isRestaurantDining || isCafe ? "lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:self-start" : "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start"}`}>
-          <MobilePreview form={form} />
+          <MobilePreview form={form} onBeautyDurationChange={(itemIndex, value) => setForm((current) => ({ ...current, menuItems: current.menuItems.map((item, index) => index === itemIndex ? { ...item, dynamicAttributes: { ...item.dynamicAttributes, slots: { ...item.dynamicAttributes?.slots, durationMinutes: value ? [value] : [] } } } : item) }))} />
         </div>
       </div>
     </div>
