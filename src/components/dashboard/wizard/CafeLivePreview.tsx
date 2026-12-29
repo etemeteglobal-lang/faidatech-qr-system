@@ -46,7 +46,6 @@ type Props = {
   items: CafeItem[];
   preview?: boolean;
   publicHeroTall?: boolean;
-  onBeautyDurationChange?: (itemIndex: number, value: string) => void;
   /** Sector labels for the shared shell. Defaults preserve the cafe wording exactly. */
   shellLabels?: {
     menuLabel?: string;
@@ -229,20 +228,18 @@ function BeautyCardPhoto({ name, urls, onOpen, listView = false }: { name: strin
   </button>;
 }
 
-function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, actionLabel, layout, onDurationChange }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; actionLabel: string; layout: "grid" | "list"; onDurationChange?: (itemIndex: number, value: string) => void }) {
+function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, actionLabel, layout, activeCategory }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; actionLabel: string; layout: "grid" | "list"; activeCategory: string }) {
   const items = normalizePreviewItems(rawItems);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeServiceCategory, setActiveServiceCategory] = useState("");
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const detailPhotoPauseUntil = useRef(0);
   const [requestSent, setRequestSent] = useState(false);
   const [selectedStylist, setSelectedStylist] = useState("");
   const tokens = (item: CafeItem) => [...(item.dynamicAttributes?.filters ?? []), ...(item.moodTags ?? []), ...(item.originTags ?? [])].filter(Boolean);
-  const serviceCategories = [...new Set(items.map((item) => item.category.trim()).filter(Boolean))];
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const filtered = items.filter((item) => {
-    const inCategory = !activeServiceCategory || item.category.trim() === activeServiceCategory;
+    const inCategory = !activeCategory || item.category.trim() === activeCategory;
     const searchable = [item.name, item.category, item.description, ...tokens(item)].join(" ").toLocaleLowerCase();
     return inCategory && (!normalizedSearch || searchable.includes(normalizedSearch));
   });
@@ -269,11 +266,10 @@ function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, ef
   return <>
     <div className="mb-3 space-y-2 rounded-2xl border border-rose-100 bg-rose-50 p-3">
       <label className="block text-[10px] font-bold uppercase tracking-wide text-rose-900">Search services<input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search services…" className="mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-stone-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label>
-      <div className="flex gap-1.5 overflow-x-auto whitespace-nowrap pb-1" role="group" aria-label="Service categories"><button type="button" aria-pressed={!activeServiceCategory} onClick={() => setActiveServiceCategory("")} className={`shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-semibold ${!activeServiceCategory ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>All services</button>{serviceCategories.map((category) => <button key={category} type="button" aria-pressed={activeServiceCategory === category} onClick={() => setActiveServiceCategory((current) => current === category ? "" : category)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-semibold ${activeServiceCategory === category ? "border-rose-900 bg-rose-900 text-white" : "border-rose-200 bg-white text-rose-900"}`}>{category}</button>)}</div>
     </div>
     <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{filtered.map((item) => { const detail = details(item); const itemIndex = items.findIndex((entry) => entry === item); return <article key={dishLikeKey(item)} className={`overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`}>
       <BeautyCardPhoto name={item.name || "Service"} urls={detail.photos} onOpen={() => openDetails(item)} listView={layout === "list"} />
-      <div className="min-w-0 flex-1 p-3"><button type="button" onClick={() => openDetails(item)} className="block w-full text-left"><h3 className="text-sm font-semibold text-stone-900">{item.name || "Service"}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-600">{item.description || "Select for full service details."}</p></button><div className="mt-2 flex flex-wrap gap-1.5 text-[9px] font-semibold text-stone-500"><span className="rounded-full bg-stone-100 px-2 py-1">{detail.duration}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-rose-800">{currencyPrice(item)}</span></div>{onDurationChange ? <label className="mt-2 block text-[9px] font-semibold text-stone-600">Duration (minutes)<input type="number" min="1" step="1" inputMode="numeric" value={item.dynamicAttributes?.slots?.durationMinutes?.[0] ?? ""} onChange={(event) => onDurationChange(itemIndex, event.target.value)} placeholder="e.g. 45" className="mt-1 w-full rounded-lg border border-stone-200 px-2 py-1.5 text-xs" /></label> : null}<button type="button" onClick={() => openDetails(item)} className="mt-3 min-h-9 w-full rounded-xl px-3 text-[10px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{actionLabel}</button></div>
+      <div className="min-w-0 flex-1 p-3"><button type="button" onClick={() => openDetails(item)} className="block w-full text-left"><h3 className="text-sm font-semibold text-stone-900">{item.name || "Service"}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-600">{item.description || "Select for full service details."}</p></button><div className="mt-2 flex flex-wrap gap-1.5 text-[9px] font-semibold text-stone-500"><span className="rounded-full bg-stone-100 px-2 py-1">{detail.duration}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-rose-800">{currencyPrice(item)}</span></div><button type="button" onClick={() => openDetails(item)} className="mt-3 min-h-9 w-full rounded-xl px-3 text-[10px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{actionLabel}</button></div>
     </article>; })}</div>
     {!filtered.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-500">No services match this filter.</div> : null}
     {selected ? (() => { const detail = details(selected); const photo = detail.photos.length ? detail.photos[activePhoto % detail.photos.length] : ""; return <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/55 sm:items-center sm:p-4" role="presentation" onClick={() => setSelected(null)}><section role="dialog" aria-modal="true" aria-label={`${selected.name} service details`} onClick={(event) => event.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]">
@@ -332,7 +328,7 @@ function ServicesGrid({ items: rawItems, currencyPrice, effectiveAccent, effecti
   </>;
 }
 
-export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, onBeautyDurationChange, shellLabels }: Props) {
+export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, shellLabels }: Props) {
   const cafe = normalizePreviewCafe(rawCafe);
   const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
@@ -427,6 +423,8 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const isInquiry = shellActionMode === "inquiry";
   const isRetail = shellLabels?.retail === true;
   const isBeauty = shellLabels?.beauty === true;
+  const isBeautySalonControls = isBeauty && /salon|barber/i.test([shellLabels?.callLabel, shellLabels?.statusLabel].filter(Boolean).join(" "));
+  const showSalonAvailability = !isBeauty || isBeautySalonControls;
   const isHospitality = shellLabels?.hospitality === true;
   const isServices = shellLabels?.services === true;
   const mainPageSocialLinks = cafeSocialPresets.flatMap((preset) => {
@@ -584,6 +582,10 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     setCategoryDragOffset(0);
     setCategoryDragging(false);
   };
+  const categoryStrip = <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
+    {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
+    {!categories.length ? <span className="text-xs text-stone-400">{shellCategoriesEmpty}</span> : null}
+  </div>;
   const startContactSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     contactDragStart.current = { y: event.clientY, pointerId: event.pointerId };
@@ -668,8 +670,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
             <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl" style={{ color: surfaceInk }}>{title || shellBrandFallback}</h1>
             {cafe.tagline || description ? <p className="mx-auto mt-2 max-w-xl text-sm leading-5" style={{ color: surfaceInk }}>{cafe.tagline || description}</p> : null}
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[10px] font-semibold">
-              <span className={`rounded-full px-3 py-1 ${cafe.isOpen ? "bg-emerald-100 text-emerald-900" : "bg-stone-200 text-stone-700"}`}>{cafe.isOpen ? "OPEN NOW" : "CLOSED"}</span>
-              {cafe.hours ? <span className="rounded-full border border-stone-200 bg-white px-3 py-1" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{cafe.hours}</span> : null}
+              {showSalonAvailability ? <><span className={`rounded-full px-3 py-1 ${cafe.isOpen ? "bg-emerald-100 text-emerald-900" : "bg-stone-200 text-stone-700"}`}>{cafe.isOpen ? "OPEN NOW" : "CLOSED"}</span>{cafe.hours ? <span className="rounded-full border border-stone-200 bg-white px-3 py-1" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{cafe.hours}</span> : null}</> : null}
             </div>
           </div>
 
@@ -683,21 +684,18 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
               services/booking, so keep at most one compact secondary action (call) instead of the
               redundant order/pickup/call chip row. Food sectors keep the full row unchanged. */}
           {shellLabels ? (
-            cafe.callBaristaEnabled ? <div className="mt-3 flex justify-center"><button type="button" onClick={openReservation} className="min-h-9 rounded-full border px-4 py-1.5 text-[11px] font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{shellCallLabel}</button></div> : null
+            cafe.callBaristaEnabled && (!isBeauty || isBeautySalonControls) ? <div className="mt-3 flex justify-center"><button type="button" onClick={openReservation} className="min-h-9 rounded-full border px-4 py-1.5 text-[11px] font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{shellCallLabel}</button></div> : null
           ) : (
             <div className="mt-4 grid gap-2 sm:grid-cols-3">{cafe.tableOrderingEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl px-3 py-2.5 text-xs font-bold shadow-sm" style={{ backgroundColor: effectiveAccent, color: accentInk }}>{shellOrderLabel}</a> : null}{cafe.pickupEnabled || cafe.takeawayEnabled ? <a href="#cafe-menu" className="grid min-h-11 place-items-center rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{shellPickupLabel}</a> : null}{cafe.callBaristaEnabled ? <button type="button" onClick={openReservation} className="min-h-11 rounded-xl border px-3 py-2.5 text-xs font-bold" style={{ backgroundColor: whiteCardSurface, color: whiteCardInk }}>{shellCallLabel}</button> : null}</div>
           )}
-          {cafe.baristaStatusEnabled ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-800">{shellStatusLabel}</p><p className="mt-1 text-sm font-semibold text-emerald-950">{cafe.baristaStatus || (shellLabels ? "Available now" : "Preparing orders")}</p>{cafe.baristaNote ? <p className="mt-1 text-[11px] leading-4 text-emerald-900">{cafe.baristaNote}</p> : null}</section> : null}
+          {cafe.baristaStatusEnabled && (!isBeauty || isBeautySalonControls) ? <section className="mx-auto mt-4 max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-800">{shellStatusLabel}</p><p className="mt-1 text-sm font-semibold text-emerald-950">{cafe.baristaStatus || (shellLabels ? "Available now" : "Preparing orders")}</p>{cafe.baristaNote ? <p className="mt-1 text-[11px] leading-4 text-emerald-900">{cafe.baristaNote}</p> : null}</section> : null}
           {cafe.communityCards.length ? <section className="mt-5"><p className="mb-2 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellCommunityLabel}</p><div className="grid gap-2 sm:grid-cols-2">{cafe.communityCards.map((card, index) => <article key={`${card.title}-${index}`} className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><h3 className="text-sm font-semibold text-stone-900">{card.title || shellEventFallback}</h3>{card.text ? <p className="mt-1 text-[11px] leading-5 text-stone-600">{card.text}</p> : null}{card.link ? <a href={card.link} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-bold text-emerald-800 underline">View details</a> : null}</article>)}</div></section> : null}
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : isBeauty ? <BeautyServiceGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} actionLabel={shellLabels?.beautyActionLabel ?? "Book Appointment"} layout={layout} onDurationChange={preview ? (itemIndex, value) => onBeautyDurationChange?.(itemIndex, value) : undefined} /> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} cafe={cafe} /> : isServices ? <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
+            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : isBeauty ? <>{categoryStrip}<BeautyServiceGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} actionLabel={shellLabels?.beautyActionLabel ?? "Book Appointment"} layout={layout} activeCategory={active} /></> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} cafe={cafe} /> : isServices ? <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
             {(cafe.moodFilters?.length || cafe.moodFilter) ? <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span className="mr-1">{shellFilterLabel}</span>{[...(cafe.moodFilters ?? []), ...(cafe.moodFilter && !(cafe.moodFilters ?? []).includes(cafe.moodFilter) ? [cafe.moodFilter] : [])].map((filter) => <button type="button" key={filter} aria-pressed={activeMoodFilter === filter} onClick={() => setActiveMoodFilter((current) => current === filter ? "" : filter)} className={`rounded-full border px-2 py-1 text-[9px] ${activeMoodFilter === filter ? "border-amber-800 bg-amber-800 text-white" : "border-amber-300 bg-white text-amber-900"}`}>{filter}</button>)}</div> : null}
-            <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
-              {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
-              {!categories.length ? <span className="text-xs text-stone-400">{shellCategoriesEmpty}</span> : null}
-            </div>
+            {categoryStrip}
             <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
               <div className="flex" style={{ width: `${categorySlides.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
                 {categorySlides.map((category, categoryIndex) => {
