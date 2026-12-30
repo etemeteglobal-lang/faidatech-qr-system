@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import LanguageSelector from "@/i18n/LanguageSelector";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { localeMetadata } from "@/i18n/registry";
@@ -165,11 +165,15 @@ function safeInk(preferred: string, background: string): string {
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
-function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveAccent, effectivePrimary, primaryInk, surface, cardSurface, surfaceInk, cardInk, theme, layout, shareUrl, pageTitle, activeCategory, onAdd }: {
+function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveAccent, effectivePrimary, primaryInk, surface, cardSurface, surfaceInk, cardInk, theme, layout, shareUrl, pageTitle, activeCategory, categories, activeCategoryIndex, categorySlideWidth, categoryDragOffset, categoryDragging, suppressSlideClick, onSwipeStart, onSwipeMove, onSwipeFinish, onSwipeCancel, onAdd }: {
   items: CafeItem[]; preview: boolean; currencyPrice: (item: CafeItem) => string;
   effectiveAccent: string; effectivePrimary: string; primaryInk: string; surface: string; cardSurface: string;
   surfaceInk: string; cardInk: string; theme: VisitorTheme; layout: "grid" | "list"; shareUrl?: string; pageTitle: string;
-  activeCategory: string; onAdd: (item: CafeItem, quantity: number) => void;
+  activeCategory: string; categories: string[]; activeCategoryIndex: number; categorySlideWidth: number; categoryDragOffset: number; categoryDragging: boolean;
+  suppressSlideClick: MutableRefObject<boolean>;
+  onSwipeStart: (event: ReactPointerEvent<HTMLDivElement>) => void; onSwipeMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onSwipeFinish: (event: ReactPointerEvent<HTMLDivElement>) => void; onSwipeCancel: () => void;
+  onAdd: (item: CafeItem, quantity: number) => void;
 }) {
   const items = normalizePreviewItems(rawItems);
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
@@ -205,7 +209,12 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
   const tokenMatches = (item: CafeItem, value: string) => itemTokens(item).some((token) => token.toLowerCase() === value.toLowerCase());
   const audience = unique(allTokens.filter((token) => /women|men|unisex|kids|adult|teen|gender|female|male/i.test(token)));
   const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
-  const colors = uniqueColors(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
+  const colors = uniqueColors(items.flatMap((item) => [
+    ...(item.dynamicAttributes?.variants?.color ?? []),
+    ...(item.dynamicAttributes?.variants?.Color ?? []),
+    ...(item.dynamicAttributes?.variants?.colour ?? []),
+    ...(item.dynamicAttributes?.variants?.Colour ?? []),
+  ]));
   const materials = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.material ?? item.dynamicAttributes?.variants?.Material ?? []));
   const packSizes = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.packSize ?? []));
   const editions = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.edition ?? []));
@@ -220,10 +229,18 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     ...(conditions.length ? [["Condition", conditions] as [string, string[]]] : []),
     ...(badges.length ? [["Highlights", badges] as [string, string[]]] : []),
   ];
-  const filteredItems = items.filter((item) =>
-    (savedOnly ? savedItemKeys.has(retailItemKey(item)) : !activeCategory || item.category.trim() === activeCategory) &&
-    Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? (item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
+  const itemColors = (item: CafeItem) => [
+    ...(item.dynamicAttributes?.variants?.color ?? []),
+    ...(item.dynamicAttributes?.variants?.Color ?? []),
+    ...(item.dynamicAttributes?.variants?.colour ?? []),
+    ...(item.dynamicAttributes?.variants?.Colour ?? []),
+  ];
+  const filteredForCategory = (category: string) => items.filter((item) =>
+    (!category || item.category.trim() === category) &&
+    (!savedOnly || savedItemKeys.has(retailItemKey(item))) &&
+    Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? itemColors(item).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
   );
+  const filteredItems = filteredForCategory(activeCategory);
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(savedStorageKey) || "[]") as unknown;
@@ -249,7 +266,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     const variants = item.dynamicAttributes?.variants ?? {};
     setSelectedItem(item);
     setSelectedPhotoIndex(0);
-    setSelectedColor((variants.color ?? variants.Color ?? [])[0] ?? "");
+    setSelectedColor(itemColors(item)[0] ?? "");
     setSelectedSize((variants.size ?? variants.Size ?? [])[0] ?? "");
     setQuantity(1);
     setFitMessage("");
@@ -300,13 +317,28 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
       try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* browser sharing and clipboard are both unavailable */ }
     }
   };
-  const colorDot = (color: string) => /^#[\da-f]{6}$/i.test(color) ? color : ({ black: "#111827", white: "#F8FAFC", red: "#DC2626", blue: "#2563EB", green: "#16A34A", brown: "#92400E", beige: "#D6C3A5", gold: "#D4A72C" }[color.toLowerCase()] ?? effectiveAccent);
+  const colorDot = (color: string) => {
+    const value = color.trim();
+    if (/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value)) return value;
+    const key = value.toLowerCase().replace(/[^a-z]/g, "");
+    const swatches: Record<string, string> = {
+      black: "#111827", charcoal: "#36454F", charcoalgrey: "#36454F", charcoalgray: "#36454F",
+      white: "#F8FAFC", ivory: "#FFFFF0", cream: "#FFFDD0", red: "#DC2626", burgundy: "#800020",
+      blue: "#2563EB", navy: "#1E3A8A", navyblue: "#1E3A8A", skyblue: "#38BDF8", green: "#16A34A",
+      emerald: "#047857", emeraldgreen: "#047857", olive: "#667C00", brown: "#92400E", tan: "#D2B48C",
+      beige: "#D6C3A5", champagne: "#F7E7CE", gold: "#D4A72C", silver: "#C0C0C0", gray: "#6B7280",
+      grey: "#6B7280", pink: "#EC4899", purple: "#7C3AED", orange: "#EA580C", yellow: "#EAB308",
+    };
+    return swatches[key] ?? "#A8A29E";
+  };
   const selectedVariants = selectedItem?.dynamicAttributes?.variants ?? {};
-  const selectedColors = uniqueColors(selectedVariants.color ?? selectedVariants.Color ?? []);
+  const selectedColors = uniqueColors([
+    ...(selectedVariants.color ?? []), ...(selectedVariants.Color ?? []),
+    ...(selectedVariants.colour ?? []), ...(selectedVariants.Colour ?? []),
+  ]);
   const selectedSizes = selectedVariants.size ?? selectedVariants.Size ?? [];
   const selectedPhotos = selectedItem ? dishPhotos(selectedItem) : [];
   const retailLine = theme === "dark" ? "#454740" : `${effectiveAccent}55`;
-  const itemColors = (item: CafeItem) => uniqueColors(item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []);
   const detailAttributes = selectedItem ? [
     ...Object.entries(selectedVariants), ...Object.entries(selectedItem.dynamicAttributes?.slots ?? {}),
   ].flatMap(([key, values]) => values.length ? [{ label: key.replace(/([A-Z])/g, " $1").replace(/[_-]/g, " ").replace(/^./, (letter) => letter.toUpperCase()), value: values.join(" · ") }] : []) : [];
@@ -317,29 +349,39 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
       <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Retail collection view"><button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={!savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>All products</button><button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Saved · {savedItemKeys.size}</button></div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {filterGroups.map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-28 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
-        {colors.length ? <span className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Color {colors.map((color) => <button key={color.toLowerCase()} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className="h-5 w-5 rounded-full border-2 p-0.5" style={{ borderColor: activeFilters.Color === color ? effectivePrimary : retailLine }}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
+        {colors.length ? <span className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Color {colors.map((color) => <button key={color.toLowerCase()} type="button" aria-label={`Filter color ${color}`} aria-pressed={(activeFilters.Color ?? "").toLowerCase() === color.toLowerCase()} onClick={() => setActiveFilters((current) => ({ ...current, Color: (current.Color ?? "").toLowerCase() === color.toLowerCase() ? "" : color }))} className="h-5 w-5 rounded-full border-2 p-0.5" style={{ borderColor: (activeFilters.Color ?? "").toLowerCase() === color.toLowerCase() ? effectivePrimary : retailLine }}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
         {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-[#6c5840] underline">Clear filters</button> : null}
       </div>
     </div>
-    <div className={`min-w-0 ${layout === "list" ? "space-y-2.5" : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:gap-3 lg:grid-cols-3"}`}>
-      {filteredItems.map((item) => {
-        const likeKey = dishLikeKey(item);
-        const photos = dishPhotos(item);
-        const swatches = itemColors(item);
-        const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])];
-        const isNew = tokens.some((token) => /^new/i.test(token));
-        const isBest = tokens.some((token) => /best.?seller/i.test(token));
-        const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
-        return <article key={likeKey} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
-          <button type="button" onClick={() => openDetails(item)} className={`min-w-0 text-left ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`}>
-            <div className={`relative overflow-hidden ${layout === "list" ? "h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-28" : "aspect-[4/5] w-full"}`} style={{ backgroundColor: surface }}>{photos.length ? <DishPhotoGallery name={item.name} urls={photos} compact={layout === "list"} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center px-1 text-center text-[10px] font-semibold" style={{ color: surfaceInk }}>Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-bold text-emerald-900">NEW</span> : null}{isBest ? <span className="rounded-full bg-slate-900/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
-            <div className={`min-w-0 ${layout === "list" ? "flex-1 p-2.5" : "p-2.5"}`}><p className="text-[8px] font-bold uppercase tracking-[0.15em] opacity-75">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 break-words text-xs font-semibold">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{swatches.length ? <div className="mt-2 flex items-center gap-1" aria-label={`${swatches.length} color options`}>{swatches.slice(0, 4).map((color) => <span key={color.toLowerCase()} title={color} className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: colorDot(color) }} />)}{swatches.length > 4 ? <span className="text-[8px] opacity-75">+{swatches.length - 4}</span> : null}</div> : null}{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: surface, color: surfaceInk }}>Unavailable</span> : null}</div>
-          </button>
-          <div className={`flex items-center justify-between gap-1 border-t px-2.5 py-2 ${layout === "list" ? "flex-col border-l border-t-0 sm:flex-row" : ""}`} style={{ borderColor: retailLine }}><button type="button" aria-pressed={savedItemKeys.has(retailItemKey(item))} disabled={!savedLoaded} onClick={() => toggleSaved(retailItemKey(item))} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>{savedItemKeys.has(retailItemKey(item)) ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => void shareItem(item)} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>Share</button></div>
-        </article>;
-      })}
+    <div className="mt-2 min-w-0 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${activeCategory || "Collection"} products`} onPointerDown={onSwipeStart} onPointerMove={onSwipeMove} onPointerUp={onSwipeFinish} onPointerCancel={onSwipeCancel} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
+      <div className="flex" style={{ width: `${categories.length * 100}%`, transform: `translate3d(calc(-${activeCategoryIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
+        {categories.map((category, categoryIndex) => {
+          const categoryItems = filteredForCategory(category);
+          const isActiveSlide = categoryIndex === activeCategoryIndex;
+          return <div key={category || "uncategorized-retail"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="min-w-0 shrink-0" style={{ width: `${categorySlideWidth}%` }}>
+            <div className={`min-w-0 ${layout === "list" ? "space-y-2.5" : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:gap-3 lg:grid-cols-3"}`}>
+              {categoryItems.map((item) => {
+                const likeKey = dishLikeKey(item);
+                const photos = dishPhotos(item);
+                const swatches = uniqueColors(itemColors(item));
+                const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])];
+                const isNew = tokens.some((token) => /^new/i.test(token));
+                const isBest = tokens.some((token) => /best.?seller/i.test(token));
+                const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
+                return <article key={likeKey} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
+                  <button type="button" onClick={() => openDetails(item)} className={`min-w-0 text-left ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`}>
+                    <div className={`relative overflow-hidden ${layout === "list" ? "h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-28" : "aspect-[4/5] w-full"}`} style={{ backgroundColor: surface }}>{photos.length ? <DishPhotoGallery name={item.name} urls={photos} compact={layout === "list"} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center px-1 text-center text-[10px] font-semibold" style={{ color: surfaceInk }}>Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-bold text-emerald-900">NEW</span> : null}{isBest ? <span className="rounded-full bg-slate-900/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
+                    <div className={`min-w-0 ${layout === "list" ? "flex-1 p-2.5" : "p-2.5"}`}><p className="text-[8px] font-bold uppercase tracking-[0.15em] opacity-75">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 break-words text-xs font-semibold">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{swatches.length ? <div className="mt-2 flex items-center gap-1" aria-label={`${swatches.length} color options`}>{swatches.slice(0, 4).map((color) => <span key={color.toLowerCase()} title={color} className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: colorDot(color) }} />)}{swatches.length > 4 ? <span className="text-[8px] opacity-75">+{swatches.length - 4}</span> : null}</div> : null}{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: surface, color: surfaceInk }}>Unavailable</span> : null}</div>
+                  </button>
+                  <div className={`flex items-center justify-between gap-1 border-t px-2.5 py-2 ${layout === "list" ? "flex-col border-l border-t-0 sm:flex-row" : ""}`} style={{ borderColor: retailLine }}><button type="button" aria-pressed={savedItemKeys.has(retailItemKey(item))} disabled={!savedLoaded} onClick={() => toggleSaved(retailItemKey(item))} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>{savedItemKeys.has(retailItemKey(item)) ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => void shareItem(item)} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>Share</button></div>
+                </article>;
+              })}
+            </div>
+            {!categoryItems.length && isActiveSlide ? <div className="rounded-xl border border-dashed p-5 text-center text-xs" style={{ borderColor: retailLine, color: surfaceInk }}>No products match these filters.</div> : null}
+          </div>;
+        })}
+      </div>
     </div>
-    {!filteredItems.length ? <div className="rounded-xl border border-dashed p-5 text-center text-xs" style={{ borderColor: retailLine, color: surfaceInk }}>No products match these filters.</div> : null}
     {selectedItem && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onClick={closeDetails}>
       <section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} product details`} onClick={(event) => event.stopPropagation()} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border p-5 shadow-2xl sm:rounded-[28px]" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
         <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] opacity-70">Product details</p><h2 className="mt-1 text-xl font-semibold">{selectedItem.name || "Product"}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={closeDetails} aria-label="Close product details" className="grid h-9 w-9 place-items-center rounded-full border text-lg" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>×</button></div>
@@ -483,12 +525,13 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
   const isBeauty = shellLabels?.beauty === true;
+  const isRetail = shellLabels?.retail === true;
   const itemCategories = useMemo(() => [...new Set(items.map((item) => item.category.trim()).filter(Boolean))], [items]);
   const categories = useMemo(() => {
-    if (!isBeauty) return itemCategories;
+    if (!isBeauty && !isRetail) return itemCategories;
     const savedOrder = cafe.categoryOrder.filter((category, index, order) => itemCategories.includes(category) && order.indexOf(category) === index);
     return [...savedOrder, ...itemCategories.filter((category) => !savedOrder.includes(category))];
-  }, [cafe.categoryOrder, isBeauty, itemCategories]);
+  }, [cafe.categoryOrder, isBeauty, isRetail, itemCategories]);
   const [activeCategory, setActiveCategory] = useState("");
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -519,6 +562,11 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const activeCategoryIndex = Math.max(0, categories.indexOf(active));
   const categorySlides = categories.length ? categories : [""];
   const categorySlideWidth = 100 / categorySlides.length;
+  const categoryStripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isRetail) return;
+    categoryStripRef.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [activeCategory, activeCategoryIndex, isRetail]);
   const cartItems = items.filter((item) => (quantities[item.name] ?? 0) > 0);
   const enabledPaymentMethods = cafe.paymentMethods.filter((method) => method.enabled);
   const selectedPaymentMethod = enabledPaymentMethods.find((method) => method.id === selectedPaymentMethodId) ?? enabledPaymentMethods[0];
@@ -578,7 +626,6 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const shellFilterLabel = shellLabels?.filterLabel ?? "Mood & caffeine";
   const shellActionMode = shellLabels?.actionMode ?? "order";
   const isInquiry = shellActionMode === "inquiry";
-  const isRetail = shellLabels?.retail === true;
   const isBeautySalonControls = isBeauty && /salon|barber/i.test([shellLabels?.callLabel, shellLabels?.statusLabel].filter(Boolean).join(" "));
   const showSalonAvailability = !isBeauty || isBeautySalonControls;
   const isHospitality = shellLabels?.hospitality === true;
@@ -739,7 +786,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     setCategoryDragOffset(0);
     setCategoryDragging(false);
   };
-  const categoryStrip = <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 min-w-0 touch-pan-x flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth px-4 py-1.5 shadow-sm [-webkit-overflow-scrolling:touch] sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
+  const categoryStrip = <div ref={categoryStripRef} className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 min-w-0 touch-pan-x flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth px-4 py-1.5 shadow-sm [-webkit-overflow-scrolling:touch] sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
     {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={(event) => { setActiveCategory(category); event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); scrollMenuToTop(); }} className="shrink-0 snap-center whitespace-nowrap rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: whiteCardSurface, borderColor: effectiveAccent, color: whiteCardInk }}>{category}</button>)}
     {!categories.length ? <span className="text-xs text-stone-400">{shellCategoriesEmpty}</span> : null}
   </div>;
@@ -852,7 +899,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {isRetail ? <>{categoryStrip}<RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} surface={visibleSurface} cardSurface={whiteCardSurface} surfaceInk={surfaceInk} cardInk={whiteCardInk} theme={theme} layout={layout} shareUrl={shareUrl} pageTitle={title} activeCategory={active} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /></> : isBeauty ? <>
+            {isRetail ? <>{categoryStrip}<RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} surface={visibleSurface} cardSurface={whiteCardSurface} surfaceInk={surfaceInk} cardInk={whiteCardInk} theme={theme} layout={layout} shareUrl={shareUrl} pageTitle={title} activeCategory={active} categories={categorySlides} activeCategoryIndex={activeCategoryIndex} categorySlideWidth={categorySlideWidth} categoryDragOffset={categoryDragOffset} categoryDragging={categoryDragging} suppressSlideClick={suppressSlideClick} onSwipeStart={startCategorySwipe} onSwipeMove={moveCategorySwipe} onSwipeFinish={finishCategorySwipe} onSwipeCancel={cancelCategorySwipe} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /></> : isBeauty ? <>
               <div className="mb-3 space-y-2 rounded-2xl border border-rose-100 bg-rose-50 p-3"><label className="block text-[10px] font-bold uppercase tracking-wide text-rose-900">Search services<input type="search" value={beautySearchQuery} onChange={(event) => setBeautySearchQuery(event.target.value)} placeholder="Search services…" className="mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-stone-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label></div>
               {categoryStrip}
               <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Beauty"} services`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>

@@ -138,6 +138,7 @@ export default function CafeMenuBuilder({ form, setFormAction, onPublish, publis
     const currentValues = item.dynamicAttributes?.[field.section] ?? {};
     return { ...item, dynamicAttributes: { ...item.dynamicAttributes, [field.section]: { ...currentValues, [field.key]: parseTags(value) } } };
   }) }));
+  const isRetailMenu = Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).retail);
   const isBeautyMenu = Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).beauty);
   const updateItemDuration = (index: number, value: string) => setFormAction((current) => ({ ...current, menuItems: current.menuItems.map((item, itemIndex) => itemIndex === index ? { ...item, dynamicAttributes: { ...item.dynamicAttributes, slots: { ...item.dynamicAttributes?.slots, durationMinutes: value ? [value] : [] } } } : item) }));
 
@@ -355,7 +356,7 @@ export default function CafeMenuBuilder({ form, setFormAction, onPublish, publis
 
   const customSocialLinks = settings.customSocialLinks ?? settings.socialLinks;
   function updateCustomSocialLinks(rows: { platform: string; label: string; url: string }[]) {
-    updateCafe({ customSocialLinks: rows, socialLinks: [] });
+    updateCafe({ customSocialLinks: rows, socialLinks: isRetailMenu ? rows : [] });
   }
 
   async function copyPublicUrl() {

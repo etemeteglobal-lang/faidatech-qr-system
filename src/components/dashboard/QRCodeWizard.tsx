@@ -109,6 +109,48 @@ function preserveBeautyProfileHydration(form: WizardForm, payload: unknown): Wiz
   return { ...form, [settingsKey]: { ...(currentSettings && typeof currentSettings === "object" ? currentSettings : {}), ...profilePatch } } as WizardForm;
 }
 
+function preserveRetailLinkHydration(form: WizardForm, payload: unknown): WizardForm {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return form;
+  const raw = payload as Record<string, unknown>;
+  const sectorId = typeof raw.sectorId === "string" ? raw.sectorId : form.menuSectorId;
+  if (!sectorId || !(sectorId in remainingSectorConfigs) || !sectorShellLabels(sectorId as RemainingSectorId, form.branding.brandName || form.title).retail) return form;
+  const settingsKey = sectorSettingsKey(sectorId as RemainingSectorId) ?? "cafe";
+  const linkFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks"] as const;
+  let persisted: Record<string, unknown> | null = null;
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || Array.isArray(value) || depth > 6) return;
+    const record = value as Record<string, unknown>;
+    if (linkFields.some((field) => Object.prototype.hasOwnProperty.call(record, field))) persisted = record;
+    for (const [key, child] of Object.entries(record)) {
+      if (key === settingsKey && child && typeof child === "object" && !Array.isArray(child)) visit(child, depth + 1);
+      else if (child && typeof child === "object") visit(child, depth + 1);
+    }
+  };
+  visit(raw, 0);
+  if (!persisted) return form;
+
+  const currentSettings = (form as unknown as Record<string, unknown>)[settingsKey];
+  const hydratedSettings = { ...(currentSettings && typeof currentSettings === "object" ? currentSettings : {}) } as Record<string, unknown>;
+  for (const field of linkFields) {
+    if (!Object.prototype.hasOwnProperty.call(persisted, field)) continue;
+    const saved = persisted[field];
+    const current = hydratedSettings[field];
+    if (field === "socialProfiles" || field === "socialMainPage") {
+      const savedMap = saved && typeof saved === "object" && !Array.isArray(saved) ? saved as Record<string, unknown> : {};
+      const currentMap = current && typeof current === "object" && !Array.isArray(current) ? current as Record<string, unknown> : {};
+      const merged = { ...savedMap, ...currentMap };
+      for (const [key, value] of Object.entries(savedMap)) {
+        if (currentMap[key] === undefined || (field === "socialProfiles" && currentMap[key] === "" && value) || (field === "socialMainPage" && currentMap[key] === false && value === true)) merged[key] = value;
+      }
+      if (Object.keys(merged).length) hydratedSettings[field] = merged;
+      continue;
+    }
+    const savedRows = Array.isArray(saved) ? saved : [];
+    if ((!Array.isArray(current) || current.length === 0) && savedRows.length) hydratedSettings[field] = savedRows;
+  }
+  return { ...form, [settingsKey]: hydratedSettings } as WizardForm;
+}
+
 function SectorVisitorPreview({ form, title, description, brandName }: { form: WizardForm; title: string; description: string; brandName: string }) {
   const localizedEntries = Object.entries(form.localizedContent).flatMap(([code, content]) => {
     if (!content) return [];
@@ -364,7 +406,7 @@ export default function QRCodeWizard() {
         if (active) {
           const normalizedForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
           if (!normalizedForm || typeof normalizedForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
-          const nextForm = preserveBeautyProfileHydration(normalizedForm, body.data.payload);
+          const nextForm = preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload);
           setForm(nextForm);
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
           const loadedSectorId = typeof loadedPayload.sectorId === "string" ? loadedPayload.sectorId : nextForm.menuSectorId;
