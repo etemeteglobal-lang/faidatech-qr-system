@@ -212,6 +212,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
   const [selectedItem, setSelectedItem] = useState<CafeItem | null>(null);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [selectedColor, setSelectedColor] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -278,12 +279,14 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     const variants = item.dynamicAttributes?.variants ?? {};
     setSelectedItem(item);
     setSelectedPhotoIndex(0);
+    setIsLightboxOpen(false);
     setSelectedColor(retailItemColors(item)[0] ?? "");
     setSelectedSize((variants.size ?? variants.Size ?? [])[0] ?? "");
     setQuantity(1);
     setFitMessage("");
   };
   const closeDetails = () => {
+    setIsLightboxOpen(false);
     setSelectedItem(null);
     if (!preview) {
       const url = new URL(window.location.href);
@@ -379,7 +382,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     {selectedItem && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onClick={closeDetails}>
       <section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} product details`} onClick={(event) => event.stopPropagation()} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border p-5 shadow-2xl sm:rounded-[28px]" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
         <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] opacity-70">Product details</p><h2 className="mt-1 text-xl font-semibold">{selectedItem.name || "Product"}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={closeDetails} aria-label="Close product details" className="grid h-9 w-9 place-items-center rounded-full border text-lg" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>×</button></div>
-        {selectedPhotos.length ? <div className="relative mt-4 h-48 overflow-hidden rounded-2xl sm:h-56" style={{ backgroundColor: surface }}><img src={selectedPhotos[selectedPhotoIndex % selectedPhotos.length]} alt={`${selectedItem.name} photo ${selectedPhotoIndex + 1} of ${selectedPhotos.length}`} className="h-full w-full object-cover" />{selectedPhotos.length > 1 ? <><button type="button" aria-label="Previous product photo" onClick={() => setSelectedPhotoIndex((current) => (current - 1 + selectedPhotos.length) % selectedPhotos.length)} className="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">‹</button><button type="button" aria-label="Next product photo" onClick={() => setSelectedPhotoIndex((current) => (current + 1) % selectedPhotos.length)} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">›</button><span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-1 text-[9px] font-bold text-white">{selectedPhotoIndex + 1} / {selectedPhotos.length}</span></> : null}</div> : null}
+        {selectedPhotos.length ? <div className="relative mt-4 h-56 overflow-hidden rounded-2xl border bg-slate-100 sm:h-72" style={{ borderColor: retailLine, backgroundColor: surface }}><button type="button" onClick={() => setIsLightboxOpen(true)} aria-label="Open product photo full screen" className="absolute inset-0 flex h-full w-full cursor-zoom-in items-center justify-center"><img src={selectedPhotos[selectedPhotoIndex % selectedPhotos.length]} alt={`${selectedItem.name} photo ${selectedPhotoIndex + 1} of ${selectedPhotos.length}`} className="h-full w-full object-contain object-center" /></button>{selectedPhotos.length > 1 ? <><button type="button" aria-label="Previous product photo" onClick={() => setSelectedPhotoIndex((current) => (current - 1 + selectedPhotos.length) % selectedPhotos.length)} className="absolute left-2 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">‹</button><button type="button" aria-label="Next product photo" onClick={() => setSelectedPhotoIndex((current) => (current + 1) % selectedPhotos.length)} className="absolute right-2 top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">›</button><span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/65 px-2.5 py-1 text-[9px] font-bold text-white">{selectedPhotoIndex + 1} / {selectedPhotos.length}</span></> : null}</div> : null}
         {selectedItem.category ? <span className="mt-4 inline-flex rounded-full border px-3 py-1 text-[9px] font-semibold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>{selectedItem.category}</span> : null}
         {selectedItem.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 opacity-85">{selectedItem.description}</p> : null}
         {detailAttributes.length ? <dl className="mt-4 grid grid-cols-2 gap-2">{detailAttributes.map((attribute) => <div key={attribute.label} className="rounded-xl border p-3" style={{ backgroundColor: surface, borderColor: retailLine }}><dt className="text-[9px] font-bold uppercase tracking-wide opacity-70">{attribute.label}</dt><dd className="mt-1 break-words text-xs font-semibold">{attribute.value}</dd></div>)}</dl> : null}
@@ -389,6 +392,11 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
         <div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); closeDetails(); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Your product question is noted — the shop will follow up.")} className="min-h-11 rounded-xl border px-3 text-[10px] font-bold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>Ask about this product</button></div>
         {fitMessage ? <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-semibold text-emerald-800">{fitMessage}</p> : null}
       </section>
+    </div>, document.body) : null}
+    {selectedItem && isLightboxOpen && selectedPhotos.length && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/95 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`${selectedItem.name} full-screen photo`} onClick={() => setIsLightboxOpen(false)}>
+      <button type="button" onClick={() => setIsLightboxOpen(false)} aria-label="Close full-screen photo" className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-3xl text-white shadow-lg backdrop-blur">×</button>
+      <img src={selectedPhotos[selectedPhotoIndex % selectedPhotos.length]} alt={`${selectedItem.name} photo ${selectedPhotoIndex + 1} of ${selectedPhotos.length}`} onClick={(event) => event.stopPropagation()} className="max-h-full max-w-full object-contain object-center" />
+      {selectedPhotos.length > 1 ? <><button type="button" aria-label="Previous product photo" onClick={(event) => { event.stopPropagation(); setSelectedPhotoIndex((current) => (current - 1 + selectedPhotos.length) % selectedPhotos.length); }} className="absolute left-3 top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-3xl text-white shadow-lg backdrop-blur sm:left-6">‹</button><button type="button" aria-label="Next product photo" onClick={(event) => { event.stopPropagation(); setSelectedPhotoIndex((current) => (current + 1) % selectedPhotos.length); }} className="absolute right-3 top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-3xl text-white shadow-lg backdrop-blur sm:right-6">›</button><span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-bold text-white">{selectedPhotoIndex + 1} / {selectedPhotos.length}</span></> : null}
     </div>, document.body) : null}
   </>;
 }
