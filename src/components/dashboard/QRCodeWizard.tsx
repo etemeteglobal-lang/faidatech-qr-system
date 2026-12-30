@@ -382,12 +382,6 @@ export default function QRCodeWizard() {
 
   const isRestaurantDining = form.purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const isCafe = form.purpose === "MENU" && (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs));
-  const isBeautyMenu = Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).beauty);
-
-  function updateBeautyItemDuration(itemIndex: number, value: string) {
-    setForm((current) => ({ ...current, menuItems: current.menuItems.map((item, index) => index === itemIndex ? { ...item, dynamicAttributes: { ...item.dynamicAttributes, slots: { ...item.dynamicAttributes?.slots, durationMinutes: value ? [value] : [] } } } : item) }));
-  }
-
   function continueStep() {
     setError("");
     if (step === 0) {
@@ -578,16 +572,6 @@ export default function QRCodeWizard() {
           {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3 ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} /> : null}
-          {!loadingRecord && isCafe && isBeautyMenu && step < 3 ? <section aria-label="Beauty service durations" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
-            <div className="mb-3"><h2 className="text-sm font-bold text-rose-950">Beauty service items</h2><p className="mt-1 text-xs text-rose-800">Set each service duration in minutes.</p></div>
-            <div className="space-y-2.5">{form.menuItems.map((item, index) => <article key={`beauty-duration-${index}`} className="rounded-xl border border-rose-100 bg-white p-3">
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-stone-900">{item.name || `Service ${index + 1}`}</h3><p className="mt-1 text-[10px] text-stone-500">{item.category || "Service"}</p></div>
-                <p className="text-xs font-semibold text-rose-900">Price &amp; Currency: {item.priceETB || "—"} {item.currency || "ETB"}</p>
-                <label className="min-w-[10rem] flex-1 text-xs font-semibold text-stone-700">Duration (minutes)<input type="number" min="1" step="1" inputMode="numeric" value={item.dynamicAttributes?.slots?.durationMinutes?.[0] ?? ""} onChange={(event) => updateBeautyItemDuration(index, event.target.value)} aria-label={`Duration in minutes for ${item.name || `service ${index + 1}`}`} className="mt-1.5 block w-full rounded-lg border border-rose-200 bg-white px-3 py-2.5 text-sm font-normal text-stone-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label>
-              </div>
-            </article>)}</div>
-          </section> : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
