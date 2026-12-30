@@ -274,7 +274,7 @@ function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, ef
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [lightboxOpen, selected]);
   return <>
-    <div className={layout === "grid" ? "grid grid-cols-1 gap-2.5" : "space-y-2.5"} role="list" aria-label={`${activeCategory || "Beauty"} services`}>{filtered.map((item) => { const detail = details(item); return <article key={dishLikeKey(item)} role="listitem" className={`${layout === "list" ? "flex items-stretch" : ""} overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm`}>
+    <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"} role="list" aria-label={`${activeCategory || "Beauty"} services`}>{filtered.map((item) => { const detail = details(item); return <article key={dishLikeKey(item)} role="listitem" className={`${layout === "list" ? "flex items-stretch" : ""} overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm`}>
       <BeautyCardPhoto name={item.name || "Service"} urls={detail.photos} onOpen={() => openDetails(item)} listView={layout === "list"} />
       <div className="min-w-0 flex-1 p-3"><button type="button" onClick={() => openDetails(item)} className="block w-full text-left"><h3 className="text-sm font-semibold text-stone-900">{item.name || "Service"}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-4 text-stone-600">{item.description || "Select for full service details."}</p></button><div className="mt-2 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold text-stone-500"><span className="rounded-full bg-stone-100 px-2 py-1">{detail.duration}</span><span className="rounded-full bg-rose-50 px-2 py-1 text-rose-800">{currencyPrice(item)}</span></div><button type="button" onClick={() => openDetails(item)} className="mt-3 min-h-9 w-full rounded-xl px-3 text-[10px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{actionLabel}</button></div>
     </article>; })}</div>
@@ -340,7 +340,13 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const cafe = normalizePreviewCafe(rawCafe);
   const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
-  const categories = useMemo(() => [...new Set(items.map((item) => item.category.trim()).filter(Boolean))], [items]);
+  const isBeauty = shellLabels?.beauty === true;
+  const itemCategories = useMemo(() => [...new Set(items.map((item) => item.category.trim()).filter(Boolean))], [items]);
+  const categories = useMemo(() => {
+    if (!isBeauty) return itemCategories;
+    const savedOrder = cafe.categoryOrder.filter((category, index, order) => itemCategories.includes(category) && order.indexOf(category) === index);
+    return [...savedOrder, ...itemCategories.filter((category) => !savedOrder.includes(category))];
+  }, [cafe.categoryOrder, isBeauty, itemCategories]);
   const [activeCategory, setActiveCategory] = useState("");
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -431,7 +437,6 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const shellActionMode = shellLabels?.actionMode ?? "order";
   const isInquiry = shellActionMode === "inquiry";
   const isRetail = shellLabels?.retail === true;
-  const isBeauty = shellLabels?.beauty === true;
   const isBeautySalonControls = isBeauty && /salon|barber/i.test([shellLabels?.callLabel, shellLabels?.statusLabel].filter(Boolean).join(" "));
   const showSalonAvailability = !isBeauty || isBeautySalonControls;
   const isHospitality = shellLabels?.hospitality === true;
