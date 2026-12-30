@@ -120,6 +120,35 @@ function retailItemKey(item: CafeItem): string {
   return dishLikeKeyHash(dishLikeKey(item));
 }
 
+const retailColorSwatches: Record<string, string> = {
+  black: "#111827", charcoal: "#36454F", charcoalgrey: "#36454F", charcoalgray: "#36454F", graphite: "#383838", gunmetal: "#2A3439",
+  white: "#F8FAFC", ivory: "#FFFFF0", cream: "#FFFDD0", offwhite: "#FAF9F6", red: "#DC2626", burgundy: "#800020",
+  blue: "#2563EB", navy: "#1E3A8A", navyblue: "#1E3A8A", midnightblue: "#191970", royalblue: "#4169E1", skyblue: "#38BDF8", lightblue: "#ADD8E6", green: "#16A34A", emerald: "#047857",
+  emeraldgreen: "#047857", forestgreen: "#228B22", olive: "#667C00", sage: "#9CAF88", sagegreen: "#9CAF88", mint: "#98FF98", brown: "#92400E", tan: "#D2B48C", beige: "#D6C3A5", nude: "#E3BC9A", natural: "#D6C3A5", champagne: "#F7E7CE",
+  gold: "#D4A72C", rosegold: "#B76E79", copper: "#B87333", bronze: "#CD7F32", silver: "#C0C0C0", gray: "#6B7280", grey: "#6B7280", slate: "#64748B", taupe: "#483C32", mocha: "#6F4E37",
+  pink: "#EC4899", blush: "#DE8C9D", coral: "#FF7F50", purple: "#7C3AED", lavender: "#E6E6FA", lilac: "#C8A2C8", plum: "#8E4585", mauve: "#E0B0FF", magenta: "#D946EF", orange: "#EA580C", rust: "#B7410E", yellow: "#EAB308", mustard: "#C9A227", khaki: "#C3B091",
+  teal: "#0F766E", turquoise: "#14B8A6", maroon: "#800000", cyan: "#06B6D4", creamwhite: "#FFFDD0", multicolor: "#7C3AED",
+};
+
+function retailColorSwatch(color: string): string {
+  const value = color.trim();
+  if (/^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)) return value;
+  if (/^(?:rgb|hsl)a?\([\d.%\s,/+-]+\)$/i.test(value)) return value;
+  return retailColorSwatches[value.toLowerCase().replace(/[^a-z]/g, "")] ?? "#A8A29E";
+}
+
+function retailItemColors(item: CafeItem): string[] {
+  const variants = item.dynamicAttributes?.variants ?? {};
+  const values = [variants.color, variants.Color, variants.colour, variants.Colour].flatMap((list) => list ?? []);
+  const seen = new Set<string>();
+  return values.flatMap((entry) => entry.split(",").map((color) => color.trim()).filter((color) => {
+    const key = color.toLocaleLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }));
+}
+
 const safeStringArray = (value: unknown): string[] => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
 const safeStringArrayRecord = (value: unknown): Record<string, string[]> => value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, safeStringArray(entry)])) : {};
 
@@ -195,12 +224,12 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
   const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const uniqueColors = (values: string[]) => {
     const seen = new Set<string>();
-    return values.map((value) => value.trim()).filter((value) => {
+    return values.flatMap((entry) => entry.split(",").map((value) => value.trim()).filter((value) => {
       const key = value.toLocaleLowerCase();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
-    }).slice(0, 8);
+    }));
   };
   const itemTokens = (item: CafeItem) => [
     ...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? []),
@@ -209,12 +238,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
   const tokenMatches = (item: CafeItem, value: string) => itemTokens(item).some((token) => token.toLowerCase() === value.toLowerCase());
   const audience = unique(allTokens.filter((token) => /women|men|unisex|kids|adult|teen|gender|female|male/i.test(token)));
   const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
-  const colors = uniqueColors(items.flatMap((item) => [
-    ...(item.dynamicAttributes?.variants?.color ?? []),
-    ...(item.dynamicAttributes?.variants?.Color ?? []),
-    ...(item.dynamicAttributes?.variants?.colour ?? []),
-    ...(item.dynamicAttributes?.variants?.Colour ?? []),
-  ]));
+  const colors = uniqueColors(items.flatMap(retailItemColors));
   const materials = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.material ?? item.dynamicAttributes?.variants?.Material ?? []));
   const packSizes = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.packSize ?? []));
   const editions = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.edition ?? []));
@@ -229,16 +253,10 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     ...(conditions.length ? [["Condition", conditions] as [string, string[]]] : []),
     ...(badges.length ? [["Highlights", badges] as [string, string[]]] : []),
   ];
-  const itemColors = (item: CafeItem) => [
-    ...(item.dynamicAttributes?.variants?.color ?? []),
-    ...(item.dynamicAttributes?.variants?.Color ?? []),
-    ...(item.dynamicAttributes?.variants?.colour ?? []),
-    ...(item.dynamicAttributes?.variants?.Colour ?? []),
-  ];
   const filteredForCategory = (category: string) => items.filter((item) =>
     (!category || item.category.trim() === category) &&
     (!savedOnly || savedItemKeys.has(retailItemKey(item))) &&
-    Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? itemColors(item).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
+    Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? retailItemColors(item).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
   );
   const filteredItems = filteredForCategory(activeCategory);
   useEffect(() => {
@@ -266,7 +284,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
     const variants = item.dynamicAttributes?.variants ?? {};
     setSelectedItem(item);
     setSelectedPhotoIndex(0);
-    setSelectedColor(itemColors(item)[0] ?? "");
+    setSelectedColor(retailItemColors(item)[0] ?? "");
     setSelectedSize((variants.size ?? variants.Size ?? [])[0] ?? "");
     setQuantity(1);
     setFitMessage("");
@@ -317,25 +335,8 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
       try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* browser sharing and clipboard are both unavailable */ }
     }
   };
-  const colorDot = (color: string) => {
-    const value = color.trim();
-    if (/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value)) return value;
-    const key = value.toLowerCase().replace(/[^a-z]/g, "");
-    const swatches: Record<string, string> = {
-      black: "#111827", charcoal: "#36454F", charcoalgrey: "#36454F", charcoalgray: "#36454F",
-      white: "#F8FAFC", ivory: "#FFFFF0", cream: "#FFFDD0", red: "#DC2626", burgundy: "#800020",
-      blue: "#2563EB", navy: "#1E3A8A", navyblue: "#1E3A8A", skyblue: "#38BDF8", green: "#16A34A",
-      emerald: "#047857", emeraldgreen: "#047857", olive: "#667C00", brown: "#92400E", tan: "#D2B48C",
-      beige: "#D6C3A5", champagne: "#F7E7CE", gold: "#D4A72C", silver: "#C0C0C0", gray: "#6B7280",
-      grey: "#6B7280", pink: "#EC4899", purple: "#7C3AED", orange: "#EA580C", yellow: "#EAB308",
-    };
-    return swatches[key] ?? "#A8A29E";
-  };
   const selectedVariants = selectedItem?.dynamicAttributes?.variants ?? {};
-  const selectedColors = uniqueColors([
-    ...(selectedVariants.color ?? []), ...(selectedVariants.Color ?? []),
-    ...(selectedVariants.colour ?? []), ...(selectedVariants.Colour ?? []),
-  ]);
+  const selectedColors = selectedItem ? retailItemColors(selectedItem) : [];
   const selectedSizes = selectedVariants.size ?? selectedVariants.Size ?? [];
   const selectedPhotos = selectedItem ? dishPhotos(selectedItem) : [];
   const retailLine = theme === "dark" ? "#454740" : `${effectiveAccent}55`;
@@ -349,7 +350,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
       <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Retail collection view"><button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={!savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>All products</button><button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Saved · {savedItemKeys.size}</button></div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {filterGroups.map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-28 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
-        {colors.length ? <span className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Color {colors.map((color) => <button key={color.toLowerCase()} type="button" aria-label={`Filter color ${color}`} aria-pressed={(activeFilters.Color ?? "").toLowerCase() === color.toLowerCase()} onClick={() => setActiveFilters((current) => ({ ...current, Color: (current.Color ?? "").toLowerCase() === color.toLowerCase() ? "" : color }))} className="h-5 w-5 rounded-full border-2 p-0.5" style={{ borderColor: (activeFilters.Color ?? "").toLowerCase() === color.toLowerCase() ? effectivePrimary : retailLine }}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
+        {colors.length ? <span className="inline-flex min-w-0 max-w-[10rem] items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}><span className="shrink-0">Color</span><span className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain">{colors.map((color) => <button key={color.toLowerCase()} type="button" title={color} aria-label={`Filter color ${color}`} aria-pressed={(activeFilters.Color ?? "").toLowerCase() === color.toLowerCase()} onClick={() => setActiveFilters((current) => ({ ...current, Color: (current.Color ?? "").toLowerCase() === color.toLowerCase() ? "" : color }))} className="h-5 w-5 shrink-0 rounded-full border-2 p-0.5" style={{ borderColor: (activeFilters.Color ?? "").toLowerCase() === color.toLowerCase() ? "#111827" : retailLine }}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: retailColorSwatch(color) }} /></button>)}</span></span> : null}
         {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-[#6c5840] underline">Clear filters</button> : null}
       </div>
     </div>
@@ -359,19 +360,19 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
           const categoryItems = filteredForCategory(category);
           const isActiveSlide = categoryIndex === activeCategoryIndex;
           return <div key={category || "uncategorized-retail"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="min-w-0 shrink-0" style={{ width: `${categorySlideWidth}%` }}>
-            <div className={`min-w-0 ${layout === "list" ? "space-y-2.5" : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:gap-3 lg:grid-cols-3"}`}>
+            <div className={`min-w-0 ${layout === "list" ? "space-y-2.5" : `grid ${preview ? "grid-cols-1" : "grid-cols-[repeat(2,minmax(0,1fr))]"} gap-3`}`}>
               {categoryItems.map((item) => {
                 const likeKey = dishLikeKey(item);
                 const photos = dishPhotos(item);
-                const swatches = uniqueColors(itemColors(item));
+                const swatches = retailItemColors(item);
                 const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])];
                 const isNew = tokens.some((token) => /^new/i.test(token));
                 const isBest = tokens.some((token) => /best.?seller/i.test(token));
                 const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
                 return <article key={likeKey} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
                   <button type="button" onClick={() => openDetails(item)} className={`min-w-0 text-left ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`}>
-                    <div className={`relative overflow-hidden ${layout === "list" ? "h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-28" : "aspect-[4/5] w-full"}`} style={{ backgroundColor: surface }}>{photos.length ? <DishPhotoGallery name={item.name} urls={photos} compact={layout === "list"} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center px-1 text-center text-[10px] font-semibold" style={{ color: surfaceInk }}>Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-bold text-emerald-900">NEW</span> : null}{isBest ? <span className="rounded-full bg-slate-900/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
-                    <div className={`min-w-0 ${layout === "list" ? "flex-1 p-2.5" : "p-2.5"}`}><p className="text-[8px] font-bold uppercase tracking-[0.15em] opacity-75">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 break-words text-xs font-semibold">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{swatches.length ? <div className="mt-2 flex items-center gap-1" aria-label={`${swatches.length} color options`}>{swatches.slice(0, 4).map((color) => <span key={color.toLowerCase()} title={color} className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: colorDot(color) }} />)}{swatches.length > 4 ? <span className="text-[8px] opacity-75">+{swatches.length - 4}</span> : null}</div> : null}{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: surface, color: surfaceInk }}>Unavailable</span> : null}</div>
+                    <div className={`relative overflow-hidden ${layout === "list" ? "h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-28" : preview ? "aspect-[4/3] w-full" : "aspect-[4/5] w-full"}`} style={{ backgroundColor: surface }}>{photos.length ? <DishPhotoGallery name={item.name} urls={photos} compact={layout === "list"} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center px-1 text-center text-[10px] font-semibold" style={{ color: surfaceInk }}>Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-bold text-emerald-900">NEW</span> : null}{isBest ? <span className="rounded-full bg-slate-900/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
+                    <div className={`min-w-0 ${layout === "list" ? "flex-1 p-2.5" : "p-2.5"}`}><p className="text-[8px] font-bold uppercase tracking-[0.15em] opacity-75">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 break-words text-xs font-semibold">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{swatches.length ? <div className="mt-2 flex items-center gap-1" aria-label={`${swatches.length} color options`}>{swatches.slice(0, 4).map((color) => <span key={color.toLowerCase()} title={color} className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: retailColorSwatch(color) }} />)}{swatches.length > 4 ? <span className="text-[8px] opacity-75">+{swatches.length - 4}</span> : null}</div> : null}{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: surface, color: surfaceInk }}>Unavailable</span> : null}</div>
                   </button>
                   <div className={`flex items-center justify-between gap-1 border-t px-2.5 py-2 ${layout === "list" ? "flex-col border-l border-t-0 sm:flex-row" : ""}`} style={{ borderColor: retailLine }}><button type="button" aria-pressed={savedItemKeys.has(retailItemKey(item))} disabled={!savedLoaded} onClick={() => toggleSaved(retailItemKey(item))} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>{savedItemKeys.has(retailItemKey(item)) ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => void shareItem(item)} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>Share</button></div>
                 </article>;
@@ -389,7 +390,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveA
         {selectedItem.category ? <span className="mt-4 inline-flex rounded-full border px-3 py-1 text-[9px] font-semibold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>{selectedItem.category}</span> : null}
         {selectedItem.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 opacity-85">{selectedItem.description}</p> : null}
         {detailAttributes.length ? <dl className="mt-4 grid grid-cols-2 gap-2">{detailAttributes.map((attribute) => <div key={attribute.label} className="rounded-xl border p-3" style={{ backgroundColor: surface, borderColor: retailLine }}><dt className="text-[9px] font-bold uppercase tracking-wide opacity-70">{attribute.label}</dt><dd className="mt-1 break-words text-xs font-semibold">{attribute.value}</dd></div>)}</dl> : null}
-        {selectedColors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide">Color</legend><div className="mt-2 flex flex-wrap gap-2">{selectedColors.map((color) => <button key={color.toLowerCase()} type="button" aria-pressed={selectedColor.toLowerCase() === color.toLowerCase()} onClick={() => setSelectedColor(color)} className="flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold" style={{ backgroundColor: selectedColor.toLowerCase() === color.toLowerCase() ? effectivePrimary : cardSurface, borderColor: retailLine, color: selectedColor.toLowerCase() === color.toLowerCase() ? primaryInk : cardInk }}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}
+        {selectedColors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide">Color</legend><div className="mt-2 flex flex-wrap gap-2">{selectedColors.map((color) => { const isSelected = selectedColor.toLowerCase() === color.toLowerCase(); return <button key={color.toLowerCase()} type="button" aria-pressed={isSelected} onClick={() => setSelectedColor(color)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold ${isSelected ? "ring-2 ring-slate-900 ring-offset-1" : ""}`} style={{ backgroundColor: cardSurface, borderColor: isSelected ? retailColorSwatch(color) : retailLine, color: cardInk }}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: retailColorSwatch(color) }} />{color}{isSelected ? <span aria-hidden="true" className="ml-0.5 text-[9px]">✓</span> : null}</button>; })}</div></fieldset> : null}
         {selectedSizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide">Size</legend><div className="mt-2 flex flex-wrap gap-2">{selectedSizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className="rounded-lg border px-3 py-2 text-[10px] font-bold" style={{ backgroundColor: selectedSize === size ? effectivePrimary : cardSurface, borderColor: retailLine, color: selectedSize === size ? primaryInk : cardInk }}>{size}</button>)}</div></fieldset> : null}
         <div className="mt-4 flex items-center justify-between rounded-xl border p-2.5" style={{ backgroundColor: surface, borderColor: retailLine }}><span className="text-xs font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center rounded-full border" style={{ backgroundColor: cardSurface, borderColor: retailLine }}>−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center rounded-full border" style={{ backgroundColor: cardSurface, borderColor: retailLine }}>+</button></div></div>
         <div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); closeDetails(); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Your product question is noted — the shop will follow up.")} className="min-h-11 rounded-xl border px-3 text-[10px] font-bold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>Ask about this product</button></div>
