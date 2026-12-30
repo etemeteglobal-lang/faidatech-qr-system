@@ -6,7 +6,7 @@ import PayloadEditor from "@/components/dashboard/wizard/PayloadEditor";
 import BrandingEditor from "@/components/dashboard/wizard/BrandingEditor";
 import RestaurantMenuBuilder from "@/components/dashboard/wizard/RestaurantMenuBuilder";
 import RestaurantLivePreview from "@/components/dashboard/wizard/RestaurantLivePreview";
-import CafeMenuBuilder from "@/components/dashboard/wizard/CafeMenuBuilder";
+import CafeMenuBuilder, { retailItemAttributeDefaults } from "@/components/dashboard/wizard/CafeMenuBuilder";
 import BakeryMenuBuilder from "@/components/dashboard/wizard/BakeryMenuBuilder";
 import FastFoodMenuBuilder from "@/components/dashboard/wizard/FastFoodMenuBuilder";
 import JuiceMenuBuilder from "@/components/dashboard/wizard/JuiceMenuBuilder";
@@ -494,6 +494,7 @@ export default function QRCodeWizard() {
   }
 
   function chooseMenuSector(sector: BusinessSector) {
+    const retailAttributes = retailItemAttributeDefaults(sector.id);
     setForm((current) => {
       const keepExistingMenu = current.purpose === "MENU" && Boolean(current.title.trim() || (Array.isArray(current.menuItems) && current.menuItems.some((item) => item.name.trim())));
       return {
@@ -502,7 +503,7 @@ export default function QRCodeWizard() {
         menuSectorId: sector.id,
         title: keepExistingMenu && current.title.trim() ? current.title : sector.presetTitle,
         description: keepExistingMenu && current.description.trim() ? current.description : sector.description,
-        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory, categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [] }],
+        menuItems: keepExistingMenu ? current.menuItems : [{ name: "", category: sector.presetCategory, categoryDescription: "", priceETB: "", currency: "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [], ...(retailAttributes ? { dynamicAttributes: retailAttributes } : {}) }],
       };
     });
     setError("");

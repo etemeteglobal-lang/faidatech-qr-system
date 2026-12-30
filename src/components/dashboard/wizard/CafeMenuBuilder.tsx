@@ -65,6 +65,48 @@ const cafeSocialPlaceholders: Record<CafeSocialPreset, string> = {
 type UploadTarget = "logo" | "hero" | { itemIndex: number; photoIndex: number } | { promoIndex: number };
 type UploadEnvelope = { data?: { url?: string; removed?: boolean }; error?: { message?: string } };
 
+type RetailAttributeGroup = "apparel" | "specifications" | "consumables";
+type RetailAttributeField = { section: "variants" | "slots"; key: string; label: string; placeholder: string };
+
+const retailAttributeFields: Record<RetailAttributeGroup, readonly RetailAttributeField[]> = {
+  apparel: [
+    { section: "variants", key: "size", label: "Sizes · comma separated", placeholder: "S, M, L, XL" },
+    { section: "variants", key: "color", label: "Colors · comma separated", placeholder: "Black, cream, navy" },
+    { section: "variants", key: "material", label: "Materials · comma separated", placeholder: "Cotton, leather, canvas" },
+  ],
+  specifications: [
+    { section: "slots", key: "sku", label: "SKU", placeholder: "SKU-001" },
+    { section: "slots", key: "specs", label: "Specifications · comma separated", placeholder: "128 GB, 6.1-inch display" },
+    { section: "slots", key: "warranty", label: "Warranty", placeholder: "12 months" },
+  ],
+  consumables: [
+    { section: "slots", key: "packSize", label: "Pack size", placeholder: "500 g · pack of 6" },
+    { section: "slots", key: "edition", label: "Edition", placeholder: "2026 edition" },
+    { section: "slots", key: "condition", label: "Condition", placeholder: "New · sealed" },
+  ],
+};
+
+const retailGroupBySector: Partial<Record<string, RetailAttributeGroup>> = {
+  "boutique-clothing-store": "apparel",
+  "footwear-accessories": "apparel",
+  "jewelry-watch-shop": "apparel",
+  "electronics-mobile-shop": "specifications",
+  "hardware-construction": "specifications",
+  "furniture-home-decor": "specifications",
+  "supermarket-grocery": "consumables",
+  "cosmetics-perfume-skincare": "consumables",
+  "bookstore-stationery-gifts": "consumables",
+};
+
+export function retailItemAttributeDefaults(sectorId: string): NonNullable<WizardForm["menuItems"][number]["dynamicAttributes"]> | undefined {
+  const group = retailGroupBySector[sectorId];
+  if (!group) return undefined;
+  const variants: Record<string, string[]> = {};
+  const slots: Record<string, string[]> = {};
+  for (const field of retailAttributeFields[group]) (field.section === "variants" ? variants : slots)[field.key] = [];
+  return { ...(Object.keys(variants).length ? { variants } : {}), ...(Object.keys(slots).length ? { slots } : {}) };
+}
+
 function Input({ label, value, onChange, placeholder = "", type = "text" }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; type?: string }) {
   return <label className="block text-xs font-semibold text-stone-700">{label}<input type={type} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>;
 }
@@ -89,6 +131,13 @@ export default function CafeMenuBuilder({ form, setFormAction, onPublish, publis
   const settings = form.cafe;
   const updateCafe = (patch: Partial<WizardForm["cafe"]>) => setFormAction((current) => ({ ...current, cafe: { ...current.cafe, ...patch } }));
   const updateItem = (index: number, patch: Partial<WizardForm["menuItems"][number]>) => setFormAction((current) => ({ ...current, menuItems: current.menuItems.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) }));
+  const retailGroup = retailGroupBySector[form.menuSectorId];
+  const retailFields = retailGroup ? retailAttributeFields[retailGroup] : null;
+  const updateRetailField = (index: number, field: RetailAttributeField, value: string) => setFormAction((current) => ({ ...current, menuItems: current.menuItems.map((item, itemIndex) => {
+    if (itemIndex !== index) return item;
+    const currentValues = item.dynamicAttributes?.[field.section] ?? {};
+    return { ...item, dynamicAttributes: { ...item.dynamicAttributes, [field.section]: { ...currentValues, [field.key]: parseTags(value) } } };
+  }) }));
   const isBeautyMenu = Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).beauty);
   const updateItemDuration = (index: number, value: string) => setFormAction((current) => ({ ...current, menuItems: current.menuItems.map((item, itemIndex) => itemIndex === index ? { ...item, dynamicAttributes: { ...item.dynamicAttributes, slots: { ...item.dynamicAttributes?.slots, durationMinutes: value ? [value] : [] } } } : item) }));
 
@@ -115,7 +164,8 @@ export default function CafeMenuBuilder({ form, setFormAction, onPublish, publis
   };
 
   function emptyItem(): WizardForm["menuItems"][number] {
-    return { name: "", category: "", categoryDescription: "", priceETB: "", currency: settings.currency || "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [], originTags: [], moodTags: [] };
+    const dynamicAttributes = retailItemAttributeDefaults(form.menuSectorId);
+    return { name: "", category: "", categoryDescription: "", priceETB: "", currency: settings.currency || "ETB", description: "", imageUrl: "", imageUrls: [], isAvailable: true, dietaryTags: [], originTags: [], moodTags: [], ...(dynamicAttributes ? { dynamicAttributes } : {}) };
   }
 
   async function requestAssetCleanup(urls: string[], retainedUrls: string[] = []): Promise<{ removed: number; retained: number }> {
@@ -425,6 +475,7 @@ export default function CafeMenuBuilder({ form, setFormAction, onPublish, publis
         <div className="grid gap-3 sm:grid-cols-2"><Input label={copy?.itemNameLabel ?? "Item name"} value={item.name} onChange={(value) => updateItem(index, { name: value })} placeholder={copy?.itemNamePlaceholder ?? "Wild mushroom risotto"} /><label className="block text-xs font-semibold text-stone-700">Category<select value={item.category} onChange={(event) => { const category = event.target.value; updateItem(index, { category, categoryDescription: item.categoryDescription }); if (category && !categories.includes(category)) addCategory(category); }} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal text-stone-900">{categories.map((category) => <option key={category} value={category}>{category}</option>)}{item.category && !categories.includes(item.category) ? <option value={item.category}>{item.category}</option> : null}</select></label></div>
         <label className="mt-3 block text-xs font-semibold text-stone-700">Description · 1–2 lines<textarea value={item.description} onChange={(event) => updateItem(index, { description: event.target.value })} rows={2} maxLength={240} placeholder={copy?.itemDescriptionPlaceholder ?? "A short, vivid description of the item and its ingredients."} className="mt-1.5 w-full resize-y rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_110px]"><Input label="Price" value={item.priceETB} onChange={(value) => updateItem(index, { priceETB: value })} placeholder="850" type="number" /><label className="block text-xs font-semibold text-stone-700">Currency<select value={item.currency || "ETB"} onChange={(event) => updateItem(index, { currency: event.target.value })} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-normal">{currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></label></div>
+        {retailFields ? <section className="mt-3 rounded-xl border border-amber-100 bg-[#fbf7ee] p-3"><p className="mb-2 text-xs font-semibold text-stone-800">Product attributes</p><div className="grid gap-3 sm:grid-cols-2">{retailFields.map((field) => <Input key={`${field.section}-${field.key}`} label={field.label} value={(item.dynamicAttributes?.[field.section]?.[field.key] ?? []).join(", ")} onChange={(value) => updateRetailField(index, field, value)} placeholder={field.placeholder} />)}</div></section> : null}
         {isBeautyMenu ? <label className="mt-3 block text-xs font-semibold text-stone-700">Duration (minutes)<input type="number" min="1" step="1" inputMode="numeric" value={item.dynamicAttributes?.slots?.durationMinutes?.[0] ?? ""} onChange={(event) => updateItemDuration(index, event.target.value)} aria-label={`Duration in minutes for ${item.name || `service ${index + 1}`}`} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition focus:border-rose-500 focus:ring-4 focus:ring-rose-100" /></label> : null}
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start"><div><p className="text-xs font-semibold text-stone-700">Item photos · up to 3</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">{itemPhotos(item).map((url, photoIndex) => { const target = { itemIndex: index, photoIndex }; const key = targetKey(target); return <div key={`${url}-${photoIndex}`} className="rounded-xl border border-stone-200 bg-stone-50 p-2"><img src={url} alt={`${item.name || "Item"} photo ${photoIndex + 1} preview`} className="h-24 w-full rounded-lg object-cover" /><label className="mt-2 inline-flex cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[10px] font-bold text-stone-700">{uploading === key ? "Uploading…" : "Replace photo"}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], target); event.currentTarget.value = ""; }} /></label>{progressFor(key)}{assetActions(target, url)}</div>; })}</div>{itemPhotos(item).length < 3 ? <label className="mt-2 inline-flex cursor-pointer rounded-lg border border-dashed border-stone-300 bg-white px-3 py-2 text-[10px] font-bold text-stone-700">＋ Add photo ({itemPhotos(item).length}/3)<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={Boolean(uploading)} onChange={(event) => { void uploadImage(event.currentTarget.files?.[0], { itemIndex: index, photoIndex: itemPhotos(item).length }); event.currentTarget.value = ""; }} /></label> : <p className="mt-2 text-[10px] text-stone-500">Three photos added; remove or replace one to change the gallery.</p>}{progressFor(`item-${index}-photo-${itemPhotos(item).length}`)}</div><Toggle label="Available to guests" checked={item.isAvailable} onChange={(value) => updateItem(index, { isAvailable: value })} /></div>
         {copy ? null : <div className="mt-3"><p className="text-xs font-semibold text-stone-700">Dietary & allergen tags</p><div className="mt-2 flex flex-wrap gap-1.5">{dietaryOptions.map((tag) => { const selected = item.dietaryTags.includes(tag); return <button key={tag} type="button" aria-pressed={selected} onClick={() => updateItem(index, { dietaryTags: selected ? item.dietaryTags.filter((entry) => entry !== tag) : [...item.dietaryTags, tag] })} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-semibold ${selected ? "border-stone-700 bg-stone-800 text-white" : "border-stone-200 bg-white text-stone-600"}`}>{tag}</button>; })}</div></div>}

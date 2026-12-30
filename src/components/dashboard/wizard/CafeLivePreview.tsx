@@ -159,11 +159,11 @@ function safeInk(preferred: string, background: string): string {
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
-function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, onAdd }: {
+function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, activeCategory, onAdd }: {
   items: CafeItem[]; preview: boolean; currencyPrice: (item: CafeItem) => string;
   likedItems: Record<string, boolean>; likeCounts: Record<string, number>; likesLoaded: boolean;
   toggleLike: (key: string) => void; effectiveAccent: string; effectivePrimary: string; primaryInk: string;
-  onAdd: (item: CafeItem, quantity: number) => void;
+  activeCategory: string; onAdd: (item: CafeItem, quantity: number) => void;
 }) {
   const items = normalizePreviewItems(rawItems);
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
@@ -172,23 +172,44 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [fitMessage, setFitMessage] = useState("");
-  const allTokens = useMemo(() => items.flatMap((item) => [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? [])]).map((token) => token.trim()).filter(Boolean), [items]);
+  const allTokens = useMemo(() => items.flatMap((item) => [
+    ...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? []),
+    ...Object.values(item.dynamicAttributes?.variants ?? {}).flat(), ...Object.values(item.dynamicAttributes?.slots ?? {}).flat(),
+  ]).map((token) => token.trim()).filter(Boolean), [items]);
   const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-  const tokenMatches = (item: CafeItem, value: string) => [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? [])].some((token) => token.toLowerCase() === value.toLowerCase());
+  const itemTokens = (item: CafeItem) => [
+    ...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? []),
+    ...Object.values(item.dynamicAttributes?.variants ?? {}).flat(), ...Object.values(item.dynamicAttributes?.slots ?? {}).flat(),
+  ];
+  const tokenMatches = (item: CafeItem, value: string) => itemTokens(item).some((token) => token.toLowerCase() === value.toLowerCase());
   const audience = unique(allTokens.filter((token) => /women|men|unisex|kids|adult|teen|gender|female|male/i.test(token)));
   const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
   const colors = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
-  const badges = unique(allTokens.filter((token) => /new|best.?seller/i.test(token)));
+  const materials = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.material ?? item.dynamicAttributes?.variants?.Material ?? []));
+  const packSizes = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.packSize ?? []));
+  const editions = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.edition ?? []));
+  const conditions = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.condition ?? []));
+  const badges = unique(allTokens.filter((token) => /new|best.?seller|limited|sale/i.test(token)));
   const filterGroups: [string, string[]][] = [
     ...(audience.length ? [["Audience", audience] as [string, string[]]] : []),
     ...(sizes.length ? [["Size", sizes] as [string, string[]]] : []),
-    ...(badges.length ? [["Edit", badges] as [string, string[]]] : []),
+    ...(materials.length ? [["Material", materials] as [string, string[]]] : []),
+    ...(packSizes.length ? [["Pack size", packSizes] as [string, string[]]] : []),
+    ...(editions.length ? [["Edition", editions] as [string, string[]]] : []),
+    ...(conditions.length ? [["Condition", conditions] as [string, string[]]] : []),
+    ...(badges.length ? [["Highlights", badges] as [string, string[]]] : []),
   ];
-  const filteredItems = items.filter((item) => Object.values(activeFilters).every((value) => !value || tokenMatches(item, value) || Object.values(item.dynamicAttributes?.variants ?? {}).flat().some((option) => option.toLowerCase() === value.toLowerCase())));
-  const openVariants = (item: CafeItem) => {
-    const itemColors = item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? [];
-    const itemSizes = item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? [];
-    setSelectedItem(item); setSelectedColor(itemColors[0] ?? ""); setSelectedSize(itemSizes[0] ?? ""); setQuantity(1); setFitMessage("");
+  const filteredItems = items.filter((item) =>
+    (!activeCategory || item.category.trim() === activeCategory) &&
+    Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? (item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
+  );
+  const openDetails = (item: CafeItem) => {
+    const variants = item.dynamicAttributes?.variants ?? {};
+    setSelectedItem(item);
+    setSelectedColor((variants.color ?? variants.Color ?? [])[0] ?? "");
+    setSelectedSize((variants.size ?? variants.Size ?? [])[0] ?? "");
+    setQuantity(1);
+    setFitMessage("");
   };
   const shareItem = async (item: CafeItem) => {
     const text = `${item.name} — ${currencyPrice(item)}`;
@@ -196,23 +217,54 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
     else if (navigator.clipboard) await navigator.clipboard.writeText(text).catch(() => undefined);
   };
   const colorDot = (color: string) => /^#[\da-f]{6}$/i.test(color) ? color : ({ black: "#111827", white: "#F8FAFC", red: "#DC2626", blue: "#2563EB", green: "#16A34A", brown: "#92400E", beige: "#D6C3A5", gold: "#D4A72C" }[color.toLowerCase()] ?? effectiveAccent);
+  const selectedVariants = selectedItem?.dynamicAttributes?.variants ?? {};
+  const selectedColors = selectedVariants.color ?? selectedVariants.Color ?? [];
+  const selectedSizes = selectedVariants.size ?? selectedVariants.Size ?? [];
+  const detailAttributes = selectedItem ? [
+    ...Object.entries(selectedVariants), ...Object.entries(selectedItem.dynamicAttributes?.slots ?? {}),
+  ].flatMap(([key, values]) => values.length ? [{ label: key.replace(/([A-Z])/g, " $1").replace(/[_-]/g, " ").replace(/^./, (letter) => letter.toUpperCase()), value: values.join(" · ") }] : []) : [];
+
   return <>
-    <div className="mb-3 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm">
-      <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-stone-500">Shop filters</p><span className="text-[10px] text-stone-500">{filteredItems.length} items</span></div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {filterGroups.map(([label, rawOptions]) => { const options = Array.isArray(rawOptions) ? rawOptions : []; return <label key={label} className="flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2 py-1 text-[9px] font-semibold text-stone-600"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-24 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>; })}
-        {colors.map((color) => <button key={color} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className={`h-7 w-7 rounded-full border-2 p-0.5 ${activeFilters.Color === color ? "border-stone-900" : "border-stone-200"}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}
-        {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-stone-500 underline">Clear</button> : null}
+    <div className="mb-3 rounded-2xl border border-[#e8ddcc] bg-[#fbf7ee] p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#635540]">Refine collection</p><span className="text-[10px] text-[#766b5c]">{filteredItems.length} products</span></div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {filterGroups.map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border border-[#e4d8c6] bg-[#fffdf8] px-2 py-1 text-[9px] font-semibold text-[#594b39]"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-28 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
+        {colors.length ? <span className="flex items-center gap-1 rounded-full border border-[#e4d8c6] bg-[#fffdf8] px-2 py-1 text-[9px] font-semibold text-[#594b39]">Color {colors.map((color) => <button key={color} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className={`h-5 w-5 rounded-full border-2 p-0.5 ${activeFilters.Color === color ? "border-[#3f3325]" : "border-[#dfd4c3]"}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
+        {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-[#6c5840] underline">Clear filters</button> : null}
       </div>
     </div>
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
       {filteredItems.map((item) => {
-        const likeKey = dishLikeKey(item); const photos = dishPhotos(item); const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])]; const isNew = tokens.some((token) => /^new/i.test(token)); const isBest = tokens.some((token) => /best.?seller/i.test(token)); const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
-        return <article key={likeKey} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><button type="button" onClick={() => openVariants(item)} className="block w-full text-left"><div className="relative aspect-[4/5] overflow-hidden bg-stone-100">{photos.length ? <DishPhotoGallery name={item.name} urls={photos} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center text-[10px] font-semibold text-stone-400">Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-white/90 px-2 py-1 text-[8px] font-bold text-emerald-800">NEW</span> : null}{isBest ? <span className="rounded-full bg-stone-900/85 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div><div className="p-2.5"><h3 className="line-clamp-2 min-h-9 text-xs font-semibold text-stone-900">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full bg-stone-100 px-2 py-1 text-[8px] font-semibold text-stone-500">Unavailable</span> : null}</div></button><div className="flex items-center justify-between gap-1 border-t border-stone-100 px-2.5 py-2"><button type="button" aria-pressed={Boolean(likedItems[likeKey])} disabled={!likesLoaded || likeCounts[likeKey] === undefined} onClick={() => toggleLike(likeKey)} className={`rounded-full border px-2 py-1 text-[9px] font-bold ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-stone-200 text-stone-500"}`}>{likedItems[likeKey] ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => shareItem(item)} className="rounded-full border border-stone-200 px-2 py-1 text-[9px] font-bold text-stone-500">Share</button></div></article>;
+        const likeKey = dishLikeKey(item);
+        const photos = dishPhotos(item);
+        const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])];
+        const isNew = tokens.some((token) => /^new/i.test(token));
+        const isBest = tokens.some((token) => /best.?seller/i.test(token));
+        const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
+        return <article key={likeKey} className="overflow-hidden rounded-2xl border border-[#e8ddcc] bg-[#fffdf8] shadow-[0_5px_20px_rgba(74,58,35,0.07)]">
+          <button type="button" onClick={() => openDetails(item)} className="block w-full text-left">
+            <div className="relative aspect-[4/5] overflow-hidden bg-[#eee5d6]">{photos.length ? <DishPhotoGallery name={item.name} urls={photos} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center text-[10px] font-semibold text-[#998a72]">Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-[#fffdf8]/95 px-2 py-1 text-[8px] font-bold text-emerald-800">NEW</span> : null}{isBest ? <span className="rounded-full bg-[#473a2b]/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
+            <div className="p-2.5"><p className="text-[8px] font-bold uppercase tracking-[0.15em] text-[#89795f]">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 text-xs font-semibold text-[#352d23]">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full bg-[#eee8de] px-2 py-1 text-[8px] font-semibold text-[#786f62]">Unavailable</span> : null}</div>
+          </button>
+          <div className="flex items-center justify-between gap-1 border-t border-[#eee6d9] px-2.5 py-2"><button type="button" aria-pressed={Boolean(likedItems[likeKey])} disabled={!likesLoaded || likeCounts[likeKey] === undefined} onClick={() => toggleLike(likeKey)} className={`rounded-full border px-2 py-1 text-[9px] font-bold ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-[#e8ddcc] text-[#746857]"}`}>{likedItems[likeKey] ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => shareItem(item)} className="rounded-full border border-[#e8ddcc] px-2 py-1 text-[9px] font-bold text-[#746857]">Share</button></div>
+        </article>;
       })}
     </div>
-    {!filteredItems.length ? <div className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-xs text-stone-500">No products match these filters.</div> : null}
-    {selectedItem ? <div className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4" role="presentation" onClick={() => setSelectedItem(null)}><section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} options`} onClick={(event) => event.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]"><div className="mx-auto mb-3 h-1 w-12 rounded-full bg-stone-300 sm:hidden" /><div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500">Select options</p><h2 className="mt-1 text-xl font-semibold text-stone-900">{selectedItem.name}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={() => setSelectedItem(null)} aria-label="Close product options" className="grid h-9 w-9 place-items-center rounded-full border border-stone-200 text-lg">×</button></div>{colors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-stone-500">Color</legend><div className="mt-2 flex flex-wrap gap-2">{(selectedItem.dynamicAttributes?.variants?.color ?? selectedItem.dynamicAttributes?.variants?.Color ?? colors).map((color) => <button key={color} type="button" aria-pressed={selectedColor === color} onClick={() => setSelectedColor(color)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold ${selectedColor === color ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-700"}`}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}{sizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-stone-500">Size</legend><div className="mt-2 flex flex-wrap gap-2">{(selectedItem.dynamicAttributes?.variants?.size ?? selectedItem.dynamicAttributes?.variants?.Size ?? sizes).map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className={`rounded-lg border px-3 py-2 text-[10px] font-bold ${selectedSize === size ? "border-stone-900 bg-stone-900 text-white" : "border-stone-200 text-stone-700"}`}>{size}</button>)}</div></fieldset> : null}<div className="mt-4 flex items-center justify-between rounded-xl border border-stone-200 p-2.5"><span className="text-xs font-semibold text-stone-700">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} className="grid h-8 w-8 place-items-center rounded-full border">−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} className="grid h-8 w-8 place-items-center rounded-full border">+</button></div></div><div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); setSelectedItem(null); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Fitting room request noted — the shop will confirm availability.")} className="min-h-11 rounded-xl border border-stone-300 px-3 text-[10px] font-bold text-stone-700">Fitting Room Request</button></div>{fitMessage ? <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-semibold text-emerald-800">{fitMessage}</p> : null}</section></div> : null}
+    {!filteredItems.length ? <div className="rounded-xl border border-dashed border-[#d8cbb7] p-5 text-center text-xs text-[#786f62]">No products match these filters.</div> : null}
+    {selectedItem && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-[#241c13]/65 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onClick={() => setSelectedItem(null)}>
+      <section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} product details`} onClick={(event) => event.stopPropagation()} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[#e8ddcc] bg-[#fffdf8] p-5 text-[#352d23] shadow-2xl sm:rounded-[28px]">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#89795f]">Product details</p><h2 className="mt-1 text-xl font-semibold">{selectedItem.name || "Product"}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={() => setSelectedItem(null)} aria-label="Close product details" className="grid h-9 w-9 place-items-center rounded-full border border-[#e8ddcc] bg-white text-lg">×</button></div>
+        {dishPhotos(selectedItem)[0] ? <img src={dishPhotos(selectedItem)[0]} alt={selectedItem.name} className="mt-4 h-48 w-full rounded-2xl bg-[#eee5d6] object-cover sm:h-56" /> : null}
+        {selectedItem.category ? <span className="mt-4 inline-flex rounded-full border border-[#e8ddcc] bg-[#f7f1e6] px-3 py-1 text-[9px] font-semibold text-[#6c5840]">{selectedItem.category}</span> : null}
+        {selectedItem.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#665b4b]">{selectedItem.description}</p> : null}
+        {detailAttributes.length ? <dl className="mt-4 grid grid-cols-2 gap-2">{detailAttributes.map((attribute) => <div key={attribute.label} className="rounded-xl border border-[#eee6d9] bg-[#f9f4eb] p-3"><dt className="text-[9px] font-bold uppercase tracking-wide text-[#89795f]">{attribute.label}</dt><dd className="mt-1 break-words text-xs font-semibold text-[#42382b]">{attribute.value}</dd></div>)}</dl> : null}
+        {selectedColors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-[#6d5d47]">Color</legend><div className="mt-2 flex flex-wrap gap-2">{selectedColors.map((color) => <button key={color} type="button" aria-pressed={selectedColor === color} onClick={() => setSelectedColor(color)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold ${selectedColor === color ? "border-[#473a2b] bg-[#473a2b] text-white" : "border-[#e8ddcc] text-[#594b39]"}`}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}
+        {selectedSizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-[#6d5d47]">Size</legend><div className="mt-2 flex flex-wrap gap-2">{selectedSizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className={`rounded-lg border px-3 py-2 text-[10px] font-bold ${selectedSize === size ? "border-[#473a2b] bg-[#473a2b] text-white" : "border-[#e8ddcc] text-[#594b39]"}`}>{size}</button>)}</div></fieldset> : null}
+        <div className="mt-4 flex items-center justify-between rounded-xl border border-[#e8ddcc] bg-[#f9f4eb] p-2.5"><span className="text-xs font-semibold text-[#594b39]">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center rounded-full border border-[#dfd4c3] bg-white">−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center rounded-full border border-[#dfd4c3] bg-white">+</button></div></div>
+        <div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); setSelectedItem(null); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Your product question is noted — the shop will follow up.")} className="min-h-11 rounded-xl border border-[#dfd4c3] px-3 text-[10px] font-bold text-[#594b39]">Ask about this product</button></div>
+        {fitMessage ? <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-semibold text-emerald-800">{fitMessage}</p> : null}
+      </section>
+    </div>, document.body) : null}
   </>;
 }
 
@@ -395,7 +447,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const effectivePrimary = /^#[\da-f]{6}$/i.test(brandPrimary) ? brandPrimary : "#14532D";
   const effectiveAccent = /^#[\da-f]{6}$/i.test(brandAccent) ? brandAccent : "#D97706";
   const effectiveSurface = /^#[\da-f]{6}$/i.test(brandSurface) ? brandSurface : "#FBFAF7";
-  const visibleSurface = !preview && theme === "dark" ? "#171815" : effectiveSurface;
+  const visibleSurface = !preview && theme === "dark" ? "#171815" : shellLabels?.retail ? "#F7F1E6" : effectiveSurface;
   const whiteCardSurface = !preview && theme === "dark" ? "#252722" : "#FFFFFF";
   const surfaceInk = safeInk(brandInk, visibleSurface);
   const whiteCardInk = safeInk(brandInk, whiteCardSurface);
@@ -599,7 +651,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     setCategoryDragging(false);
   };
   const categoryStrip = <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 min-w-0 touch-pan-x flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
-    {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: "#FFFFFF", borderColor: "#E7E5E4", color: safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
+    {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: shellLabels?.retail ? "#FFFCF6" : "#FFFFFF", borderColor: shellLabels?.retail ? "#E8DDCC" : "#E7E5E4", color: shellLabels?.retail ? "#594B39" : safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
     {!categories.length ? <span className="text-xs text-stone-400">{shellCategoriesEmpty}</span> : null}
   </div>;
   const startContactSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -709,7 +761,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {isRetail ? <RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /> : isBeauty ? <>
+            {isRetail ? <>{categoryStrip}<RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} activeCategory={active} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /></> : isBeauty ? <>
               <div className="mb-3 space-y-2 rounded-2xl border border-rose-100 bg-rose-50 p-3"><label className="block text-[10px] font-bold uppercase tracking-wide text-rose-900">Search services<input type="search" value={beautySearchQuery} onChange={(event) => setBeautySearchQuery(event.target.value)} placeholder="Search services…" className="mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-stone-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label></div>
               {categoryStrip}
               <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Beauty"} services`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
