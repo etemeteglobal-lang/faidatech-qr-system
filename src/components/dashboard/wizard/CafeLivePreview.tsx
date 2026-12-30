@@ -46,6 +46,7 @@ type Props = {
   cafe: CafeSettings;
   items: CafeItem[];
   preview?: boolean;
+  shareUrl?: string;
   publicHeroTall?: boolean;
   /** Sector labels for the shared shell. Defaults preserve the cafe wording exactly. */
   shellLabels?: {
@@ -99,6 +100,7 @@ type Props = {
 type VisitorTheme = "light" | "dark";
 const PUBLIC_THEME_KEY = "faidatech.public-visitor-theme.v1";
 const CAFE_TASTE_KEY = "faidatech.cafe-taste-memory.v1";
+const RETAIL_SAVED_ITEMS_KEY = "faidatech.retail-saved-items.v1";
 
 function dishPhotos(item: CafeItem): string[] {
   return [...new Set((item.imageUrls?.length ? item.imageUrls : item.imageUrl ? [item.imageUrl] : []).filter((url) => typeof url === "string" && url.trim()).map((url) => url.trim()))].slice(0, 3);
@@ -112,6 +114,10 @@ function dishLikeKeyHash(text: string): string {
 
 function dishLikeKey(item: CafeItem): string {
   return JSON.stringify([item.category.trim().toLocaleLowerCase(), item.name.trim().toLocaleLowerCase(), String(item.priceETB), (item.currency || "ETB").toUpperCase(), dishPhotos(item).map(dishLikeKeyHash)]);
+}
+
+function retailItemKey(item: CafeItem): string {
+  return dishLikeKeyHash(dishLikeKey(item));
 }
 
 const safeStringArray = (value: unknown): string[] => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
@@ -159,24 +165,39 @@ function safeInk(preferred: string, background: string): string {
   return colorContrastRatio("#000000", background) >= 4.5 ? "#000000" : "#FFFFFF";
 }
 
-function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems, likeCounts, likesLoaded, toggleLike, effectiveAccent, effectivePrimary, primaryInk, activeCategory, onAdd }: {
+function RetailProductGrid({ items: rawItems, preview, currencyPrice, effectiveAccent, effectivePrimary, primaryInk, surface, cardSurface, surfaceInk, cardInk, theme, layout, shareUrl, pageTitle, activeCategory, onAdd }: {
   items: CafeItem[]; preview: boolean; currencyPrice: (item: CafeItem) => string;
-  likedItems: Record<string, boolean>; likeCounts: Record<string, number>; likesLoaded: boolean;
-  toggleLike: (key: string) => void; effectiveAccent: string; effectivePrimary: string; primaryInk: string;
+  effectiveAccent: string; effectivePrimary: string; primaryInk: string; surface: string; cardSurface: string;
+  surfaceInk: string; cardInk: string; theme: VisitorTheme; layout: "grid" | "list"; shareUrl?: string; pageTitle: string;
   activeCategory: string; onAdd: (item: CafeItem, quantity: number) => void;
 }) {
   const items = normalizePreviewItems(rawItems);
   const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
   const [selectedItem, setSelectedItem] = useState<CafeItem | null>(null);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [fitMessage, setFitMessage] = useState("");
+  const [savedItemKeys, setSavedItemKeys] = useState<Set<string>>(() => new Set());
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const storageScope = preview ? `preview-${dishLikeKeyHash(pageTitle)}` : typeof window === "undefined" ? "public" : new URL(shareUrl || window.location.href, window.location.origin).pathname;
+  const savedStorageKey = `${RETAIL_SAVED_ITEMS_KEY}:${storageScope}`;
   const allTokens = useMemo(() => items.flatMap((item) => [
     ...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? []),
     ...Object.values(item.dynamicAttributes?.variants ?? {}).flat(), ...Object.values(item.dynamicAttributes?.slots ?? {}).flat(),
   ]).map((token) => token.trim()).filter(Boolean), [items]);
-  const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  const unique = (values: string[]) => [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const uniqueColors = (values: string[]) => {
+    const seen = new Set<string>();
+    return values.map((value) => value.trim()).filter((value) => {
+      const key = value.toLocaleLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 8);
+  };
   const itemTokens = (item: CafeItem) => [
     ...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? []),
     ...Object.values(item.dynamicAttributes?.variants ?? {}).flat(), ...Object.values(item.dynamicAttributes?.slots ?? {}).flat(),
@@ -184,7 +205,7 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
   const tokenMatches = (item: CafeItem, value: string) => itemTokens(item).some((token) => token.toLowerCase() === value.toLowerCase());
   const audience = unique(allTokens.filter((token) => /women|men|unisex|kids|adult|teen|gender|female|male/i.test(token)));
   const sizes = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.size ?? item.dynamicAttributes?.variants?.Size ?? []));
-  const colors = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
+  const colors = uniqueColors(items.flatMap((item) => item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []));
   const materials = unique(items.flatMap((item) => item.dynamicAttributes?.variants?.material ?? item.dynamicAttributes?.variants?.Material ?? []));
   const packSizes = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.packSize ?? []));
   const editions = unique(items.flatMap((item) => item.dynamicAttributes?.slots?.edition ?? []));
@@ -200,68 +221,136 @@ function RetailProductGrid({ items: rawItems, preview, currencyPrice, likedItems
     ...(badges.length ? [["Highlights", badges] as [string, string[]]] : []),
   ];
   const filteredItems = items.filter((item) =>
-    (!activeCategory || item.category.trim() === activeCategory) &&
+    (savedOnly ? savedItemKeys.has(retailItemKey(item)) : !activeCategory || item.category.trim() === activeCategory) &&
     Object.entries(activeFilters).every(([label, value]) => !value || (label === "Color" ? (item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []).some((color) => color.toLowerCase() === value.toLowerCase()) : tokenMatches(item, value)))
   );
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(savedStorageKey) || "[]") as unknown;
+      setSavedItemKeys(new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : []));
+    } catch { setSavedItemKeys(new Set()); } finally { setSavedLoaded(true); }
+    const syncSaved = (event: StorageEvent) => {
+      if (event.key !== savedStorageKey) return;
+      try {
+        const stored = JSON.parse(event.newValue || "[]") as unknown;
+        setSavedItemKeys(new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : []));
+      } catch { setSavedItemKeys(new Set()); }
+    };
+    window.addEventListener("storage", syncSaved);
+    return () => window.removeEventListener("storage", syncSaved);
+  }, [savedStorageKey]);
+  const toggleSaved = (key: string) => setSavedItemKeys((current) => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    try { window.localStorage.setItem(savedStorageKey, JSON.stringify([...next])); } catch { /* saved for this page session when storage is unavailable */ }
+    return next;
+  });
   const openDetails = (item: CafeItem) => {
     const variants = item.dynamicAttributes?.variants ?? {};
     setSelectedItem(item);
+    setSelectedPhotoIndex(0);
     setSelectedColor((variants.color ?? variants.Color ?? [])[0] ?? "");
     setSelectedSize((variants.size ?? variants.Size ?? [])[0] ?? "");
     setQuantity(1);
     setFitMessage("");
   };
+  const closeDetails = () => {
+    setSelectedItem(null);
+    if (!preview) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("product");
+      window.history.replaceState(window.history.state, "", url.toString());
+    }
+  };
+  useEffect(() => {
+    if (preview) return;
+    const linkedKey = new URLSearchParams(window.location.search).get("product");
+    if (!linkedKey) return;
+    const linkedItem = items.find((item) => retailItemKey(item) === linkedKey);
+    if (linkedItem) openDetails(linkedItem);
+  }, [preview, rawItems]);
+  useEffect(() => {
+    if (!selectedItem || dishPhotos(selectedItem).length < 2) return;
+    const timer = window.setInterval(() => setSelectedPhotoIndex((current) => (current + 1) % dishPhotos(selectedItem).length), 4200);
+    return () => window.clearInterval(timer);
+  }, [selectedItem]);
   const shareItem = async (item: CafeItem) => {
     const text = `${item.name} — ${currencyPrice(item)}`;
-    if (navigator.share) await navigator.share({ title: item.name, text }).catch(() => undefined);
-    else if (navigator.clipboard) await navigator.clipboard.writeText(text).catch(() => undefined);
+    const url = new URL(shareUrl || window.location.href, window.location.origin);
+    url.searchParams.set("product", retailItemKey(item));
+    let imageFile: File | undefined;
+    const imageUrl = dishPhotos(item)[0];
+    if (imageUrl) {
+      try {
+        const response = await fetch(imageUrl);
+        if (response.ok) {
+          const blob = await response.blob();
+          const extension = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
+          imageFile = new File([blob], `${item.name.trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "product"}.${extension}`, { type: blob.type || "image/jpeg" });
+        }
+      } catch { /* share the direct product link if the image is not fetchable */ }
+    }
+    try {
+      if (navigator.share) {
+        const files = imageFile ? [imageFile] : [];
+        const includeImage = files.length > 0 && typeof navigator.canShare === "function" && navigator.canShare({ files });
+        await navigator.share({ title: item.name, text, url: url.toString(), ...(includeImage ? { files } : {}) });
+      } else if (navigator.clipboard) await navigator.clipboard.writeText(`${text}\n${url.toString()}`);
+    } catch {
+      try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* browser sharing and clipboard are both unavailable */ }
+    }
   };
   const colorDot = (color: string) => /^#[\da-f]{6}$/i.test(color) ? color : ({ black: "#111827", white: "#F8FAFC", red: "#DC2626", blue: "#2563EB", green: "#16A34A", brown: "#92400E", beige: "#D6C3A5", gold: "#D4A72C" }[color.toLowerCase()] ?? effectiveAccent);
   const selectedVariants = selectedItem?.dynamicAttributes?.variants ?? {};
-  const selectedColors = selectedVariants.color ?? selectedVariants.Color ?? [];
+  const selectedColors = uniqueColors(selectedVariants.color ?? selectedVariants.Color ?? []);
   const selectedSizes = selectedVariants.size ?? selectedVariants.Size ?? [];
+  const selectedPhotos = selectedItem ? dishPhotos(selectedItem) : [];
+  const retailLine = theme === "dark" ? "#454740" : `${effectiveAccent}55`;
+  const itemColors = (item: CafeItem) => uniqueColors(item.dynamicAttributes?.variants?.color ?? item.dynamicAttributes?.variants?.Color ?? []);
   const detailAttributes = selectedItem ? [
     ...Object.entries(selectedVariants), ...Object.entries(selectedItem.dynamicAttributes?.slots ?? {}),
   ].flatMap(([key, values]) => values.length ? [{ label: key.replace(/([A-Z])/g, " $1").replace(/[_-]/g, " ").replace(/^./, (letter) => letter.toUpperCase()), value: values.join(" · ") }] : []) : [];
 
   return <>
-    <div className="mb-3 rounded-2xl border border-[#e8ddcc] bg-[#fbf7ee] p-3 shadow-sm">
-      <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#635540]">Refine collection</p><span className="text-[10px] text-[#766b5c]">{filteredItems.length} products</span></div>
+    <div className="mb-3 min-w-0 rounded-2xl border p-3 shadow-sm" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-[0.18em]">Refine collection</p><span className="text-[10px] opacity-75">{filteredItems.length} products</span></div>
+      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Retail collection view"><button type="button" aria-pressed={!savedOnly} onClick={() => setSavedOnly(false)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={!savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>All products</button><button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(true)} className="rounded-full border px-3 py-1.5 text-[9px] font-bold" style={savedOnly ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Saved · {savedItemKeys.size}</button></div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {filterGroups.map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border border-[#e4d8c6] bg-[#fffdf8] px-2 py-1 text-[9px] font-semibold text-[#594b39]"><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-28 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
-        {colors.length ? <span className="flex items-center gap-1 rounded-full border border-[#e4d8c6] bg-[#fffdf8] px-2 py-1 text-[9px] font-semibold text-[#594b39]">Color {colors.map((color) => <button key={color} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className={`h-5 w-5 rounded-full border-2 p-0.5 ${activeFilters.Color === color ? "border-[#3f3325]" : "border-[#dfd4c3]"}`}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
+        {filterGroups.map(([label, options]) => <label key={label} className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}><span>{label}</span><select aria-label={`Filter by ${label}`} value={activeFilters[label] ?? ""} onChange={(event) => setActiveFilters((current) => ({ ...current, [label]: event.target.value }))} className="max-w-28 bg-transparent text-[9px] font-bold outline-none"><option value="">All</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}
+        {colors.length ? <span className="flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>Color {colors.map((color) => <button key={color.toLowerCase()} type="button" aria-label={`Filter color ${color}`} aria-pressed={activeFilters.Color === color} onClick={() => setActiveFilters((current) => ({ ...current, Color: current.Color === color ? "" : color }))} className="h-5 w-5 rounded-full border-2 p-0.5" style={{ borderColor: activeFilters.Color === color ? effectivePrimary : retailLine }}><span className="block h-full w-full rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} /></button>)}</span> : null}
         {Object.values(activeFilters).some(Boolean) ? <button type="button" onClick={() => setActiveFilters({})} className="rounded-full px-2 py-1 text-[9px] font-bold text-[#6c5840] underline">Clear filters</button> : null}
       </div>
     </div>
-    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+    <div className={`min-w-0 ${layout === "list" ? "space-y-2.5" : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:gap-3 lg:grid-cols-3"}`}>
       {filteredItems.map((item) => {
         const likeKey = dishLikeKey(item);
         const photos = dishPhotos(item);
+        const swatches = itemColors(item);
         const tokens = [...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? [])];
         const isNew = tokens.some((token) => /^new/i.test(token));
         const isBest = tokens.some((token) => /best.?seller/i.test(token));
         const lowStock = tokens.some((token) => /low stock|last few|limited/i.test(token));
-        return <article key={likeKey} className="overflow-hidden rounded-2xl border border-[#e8ddcc] bg-[#fffdf8] shadow-[0_5px_20px_rgba(74,58,35,0.07)]">
-          <button type="button" onClick={() => openDetails(item)} className="block w-full text-left">
-            <div className="relative aspect-[4/5] overflow-hidden bg-[#eee5d6]">{photos.length ? <DishPhotoGallery name={item.name} urls={photos} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center text-[10px] font-semibold text-[#998a72]">Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-[#fffdf8]/95 px-2 py-1 text-[8px] font-bold text-emerald-800">NEW</span> : null}{isBest ? <span className="rounded-full bg-[#473a2b]/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
-            <div className="p-2.5"><p className="text-[8px] font-bold uppercase tracking-[0.15em] text-[#89795f]">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 text-xs font-semibold text-[#352d23]">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full bg-[#eee8de] px-2 py-1 text-[8px] font-semibold text-[#786f62]">Unavailable</span> : null}</div>
+        return <article key={likeKey} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
+          <button type="button" onClick={() => openDetails(item)} className={`min-w-0 text-left ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`}>
+            <div className={`relative overflow-hidden ${layout === "list" ? "h-24 w-24 shrink-0 self-stretch sm:h-28 sm:w-28" : "aspect-[4/5] w-full"}`} style={{ backgroundColor: surface }}>{photos.length ? <DishPhotoGallery name={item.name} urls={photos} compact={layout === "list"} showControls={false} itemLabel="Product" /> : <div className="grid h-full place-items-center px-1 text-center text-[10px] font-semibold" style={{ color: surfaceInk }}>Product photo</div>}<div className="absolute left-2 top-2 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">{isNew ? <span className="rounded-full bg-emerald-100 px-2 py-1 text-[8px] font-bold text-emerald-900">NEW</span> : null}{isBest ? <span className="rounded-full bg-slate-900/90 px-2 py-1 text-[8px] font-bold text-white">BESTSELLER</span> : null}{lowStock ? <span className="rounded-full bg-amber-100 px-2 py-1 text-[8px] font-bold text-amber-900">LOW STOCK</span> : null}</div></div>
+            <div className={`min-w-0 ${layout === "list" ? "flex-1 p-2.5" : "p-2.5"}`}><p className="text-[8px] font-bold uppercase tracking-[0.15em] opacity-75">{item.category || "Collection"}</p><h3 className="mt-1 line-clamp-2 min-h-9 break-words text-xs font-semibold">{item.name || "Product"}</h3><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{currencyPrice(item)}</p>{swatches.length ? <div className="mt-2 flex items-center gap-1" aria-label={`${swatches.length} color options`}>{swatches.slice(0, 4).map((color) => <span key={color.toLowerCase()} title={color} className="h-3.5 w-3.5 rounded-full border border-black/15" style={{ backgroundColor: colorDot(color) }} />)}{swatches.length > 4 ? <span className="text-[8px] opacity-75">+{swatches.length - 4}</span> : null}</div> : null}{item.isAvailable === false ? <span className="mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: surface, color: surfaceInk }}>Unavailable</span> : null}</div>
           </button>
-          <div className="flex items-center justify-between gap-1 border-t border-[#eee6d9] px-2.5 py-2"><button type="button" aria-pressed={Boolean(likedItems[likeKey])} disabled={!likesLoaded || likeCounts[likeKey] === undefined} onClick={() => toggleLike(likeKey)} className={`rounded-full border px-2 py-1 text-[9px] font-bold ${likedItems[likeKey] ? "border-rose-200 bg-rose-50 text-rose-700" : "border-[#e8ddcc] text-[#746857]"}`}>{likedItems[likeKey] ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => shareItem(item)} className="rounded-full border border-[#e8ddcc] px-2 py-1 text-[9px] font-bold text-[#746857]">Share</button></div>
+          <div className={`flex items-center justify-between gap-1 border-t px-2.5 py-2 ${layout === "list" ? "flex-col border-l border-t-0 sm:flex-row" : ""}`} style={{ borderColor: retailLine }}><button type="button" aria-pressed={savedItemKeys.has(retailItemKey(item))} disabled={!savedLoaded} onClick={() => toggleSaved(retailItemKey(item))} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>{savedItemKeys.has(retailItemKey(item)) ? "♥ Saved" : "♡ Save"}</button><button type="button" onClick={() => void shareItem(item)} className="rounded-full border px-2 py-1 text-[9px] font-bold" style={{ borderColor: retailLine, color: cardInk }}>Share</button></div>
         </article>;
       })}
     </div>
-    {!filteredItems.length ? <div className="rounded-xl border border-dashed border-[#d8cbb7] p-5 text-center text-xs text-[#786f62]">No products match these filters.</div> : null}
-    {selectedItem && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-[#241c13]/65 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onClick={() => setSelectedItem(null)}>
-      <section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} product details`} onClick={(event) => event.stopPropagation()} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border border-[#e8ddcc] bg-[#fffdf8] p-5 text-[#352d23] shadow-2xl sm:rounded-[28px]">
-        <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#89795f]">Product details</p><h2 className="mt-1 text-xl font-semibold">{selectedItem.name || "Product"}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={() => setSelectedItem(null)} aria-label="Close product details" className="grid h-9 w-9 place-items-center rounded-full border border-[#e8ddcc] bg-white text-lg">×</button></div>
-        {dishPhotos(selectedItem)[0] ? <img src={dishPhotos(selectedItem)[0]} alt={selectedItem.name} className="mt-4 h-48 w-full rounded-2xl bg-[#eee5d6] object-cover sm:h-56" /> : null}
-        {selectedItem.category ? <span className="mt-4 inline-flex rounded-full border border-[#e8ddcc] bg-[#f7f1e6] px-3 py-1 text-[9px] font-semibold text-[#6c5840]">{selectedItem.category}</span> : null}
-        {selectedItem.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#665b4b]">{selectedItem.description}</p> : null}
-        {detailAttributes.length ? <dl className="mt-4 grid grid-cols-2 gap-2">{detailAttributes.map((attribute) => <div key={attribute.label} className="rounded-xl border border-[#eee6d9] bg-[#f9f4eb] p-3"><dt className="text-[9px] font-bold uppercase tracking-wide text-[#89795f]">{attribute.label}</dt><dd className="mt-1 break-words text-xs font-semibold text-[#42382b]">{attribute.value}</dd></div>)}</dl> : null}
-        {selectedColors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-[#6d5d47]">Color</legend><div className="mt-2 flex flex-wrap gap-2">{selectedColors.map((color) => <button key={color} type="button" aria-pressed={selectedColor === color} onClick={() => setSelectedColor(color)} className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold ${selectedColor === color ? "border-[#473a2b] bg-[#473a2b] text-white" : "border-[#e8ddcc] text-[#594b39]"}`}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}
-        {selectedSizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide text-[#6d5d47]">Size</legend><div className="mt-2 flex flex-wrap gap-2">{selectedSizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className={`rounded-lg border px-3 py-2 text-[10px] font-bold ${selectedSize === size ? "border-[#473a2b] bg-[#473a2b] text-white" : "border-[#e8ddcc] text-[#594b39]"}`}>{size}</button>)}</div></fieldset> : null}
-        <div className="mt-4 flex items-center justify-between rounded-xl border border-[#e8ddcc] bg-[#f9f4eb] p-2.5"><span className="text-xs font-semibold text-[#594b39]">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center rounded-full border border-[#dfd4c3] bg-white">−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center rounded-full border border-[#dfd4c3] bg-white">+</button></div></div>
-        <div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); setSelectedItem(null); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Your product question is noted — the shop will follow up.")} className="min-h-11 rounded-xl border border-[#dfd4c3] px-3 text-[10px] font-bold text-[#594b39]">Ask about this product</button></div>
+    {!filteredItems.length ? <div className="rounded-xl border border-dashed p-5 text-center text-xs" style={{ borderColor: retailLine, color: surfaceInk }}>No products match these filters.</div> : null}
+    {selectedItem && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/65 backdrop-blur-[2px] sm:items-center sm:p-4" role="presentation" onClick={closeDetails}>
+      <section role="dialog" aria-modal="true" aria-label={`${selectedItem.name} product details`} onClick={(event) => event.stopPropagation()} className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] border p-5 shadow-2xl sm:rounded-[28px]" style={{ backgroundColor: cardSurface, borderColor: retailLine, color: cardInk }}>
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em] opacity-70">Product details</p><h2 className="mt-1 text-xl font-semibold">{selectedItem.name || "Product"}</h2><p className="mt-1 text-sm font-bold" style={{ color: effectivePrimary }}>{currencyPrice(selectedItem)}</p></div><button type="button" onClick={closeDetails} aria-label="Close product details" className="grid h-9 w-9 place-items-center rounded-full border text-lg" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>×</button></div>
+        {selectedPhotos.length ? <div className="relative mt-4 h-48 overflow-hidden rounded-2xl sm:h-56" style={{ backgroundColor: surface }}><img src={selectedPhotos[selectedPhotoIndex % selectedPhotos.length]} alt={`${selectedItem.name} photo ${selectedPhotoIndex + 1} of ${selectedPhotos.length}`} className="h-full w-full object-cover" />{selectedPhotos.length > 1 ? <><button type="button" aria-label="Previous product photo" onClick={() => setSelectedPhotoIndex((current) => (current - 1 + selectedPhotos.length) % selectedPhotos.length)} className="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">‹</button><button type="button" aria-label="Next product photo" onClick={() => setSelectedPhotoIndex((current) => (current + 1) % selectedPhotos.length)} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">›</button><span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2.5 py-1 text-[9px] font-bold text-white">{selectedPhotoIndex + 1} / {selectedPhotos.length}</span></> : null}</div> : null}
+        {selectedItem.category ? <span className="mt-4 inline-flex rounded-full border px-3 py-1 text-[9px] font-semibold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>{selectedItem.category}</span> : null}
+        {selectedItem.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 opacity-85">{selectedItem.description}</p> : null}
+        {detailAttributes.length ? <dl className="mt-4 grid grid-cols-2 gap-2">{detailAttributes.map((attribute) => <div key={attribute.label} className="rounded-xl border p-3" style={{ backgroundColor: surface, borderColor: retailLine }}><dt className="text-[9px] font-bold uppercase tracking-wide opacity-70">{attribute.label}</dt><dd className="mt-1 break-words text-xs font-semibold">{attribute.value}</dd></div>)}</dl> : null}
+        {selectedColors.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide">Color</legend><div className="mt-2 flex flex-wrap gap-2">{selectedColors.map((color) => <button key={color.toLowerCase()} type="button" aria-pressed={selectedColor.toLowerCase() === color.toLowerCase()} onClick={() => setSelectedColor(color)} className="flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold" style={{ backgroundColor: selectedColor.toLowerCase() === color.toLowerCase() ? effectivePrimary : cardSurface, borderColor: retailLine, color: selectedColor.toLowerCase() === color.toLowerCase() ? primaryInk : cardInk }}><span className="h-3 w-3 rounded-full border border-black/10" style={{ backgroundColor: colorDot(color) }} />{color}</button>)}</div></fieldset> : null}
+        {selectedSizes.length ? <fieldset className="mt-4"><legend className="text-[10px] font-bold uppercase tracking-wide">Size</legend><div className="mt-2 flex flex-wrap gap-2">{selectedSizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)} className="rounded-lg border px-3 py-2 text-[10px] font-bold" style={{ backgroundColor: selectedSize === size ? effectivePrimary : cardSurface, borderColor: retailLine, color: selectedSize === size ? primaryInk : cardInk }}>{size}</button>)}</div></fieldset> : null}
+        <div className="mt-4 flex items-center justify-between rounded-xl border p-2.5" style={{ backgroundColor: surface, borderColor: retailLine }}><span className="text-xs font-semibold">Quantity</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((current) => Math.max(1, current - 1))} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center rounded-full border" style={{ backgroundColor: cardSurface, borderColor: retailLine }}>−</button><span className="min-w-4 text-center text-sm font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((current) => current + 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center rounded-full border" style={{ backgroundColor: cardSurface, borderColor: retailLine }}>+</button></div></div>
+        <div className="mt-4 flex gap-2"><button type="button" onClick={() => { onAdd(selectedItem, quantity); closeDetails(); }} disabled={selectedItem.isAvailable === false} className="min-h-11 flex-1 rounded-xl px-4 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: primaryInk }}>Add to Bag</button><button type="button" onClick={() => setFitMessage("Your product question is noted — the shop will follow up.")} className="min-h-11 rounded-xl border px-3 text-[10px] font-bold" style={{ backgroundColor: surface, borderColor: retailLine, color: surfaceInk }}>Ask about this product</button></div>
         {fitMessage ? <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-2 text-[10px] font-semibold text-emerald-800">{fitMessage}</p> : null}
       </section>
     </div>, document.body) : null}
@@ -389,7 +478,7 @@ function ServicesGrid({ items: rawItems, currencyPrice, effectiveAccent, effecti
   </>;
 }
 
-export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, publicHeroTall = false, shellLabels }: Props) {
+export default function CafeLivePreview({ title, description, brandName, logoUrl, accentColor, cafe: rawCafe, items: rawItems, preview = false, shareUrl, publicHeroTall = false, shellLabels }: Props) {
   const cafe = normalizePreviewCafe(rawCafe);
   const items = normalizePreviewItems(rawItems);
   const { locale } = useI18n();
@@ -447,7 +536,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   const effectivePrimary = /^#[\da-f]{6}$/i.test(brandPrimary) ? brandPrimary : "#14532D";
   const effectiveAccent = /^#[\da-f]{6}$/i.test(brandAccent) ? brandAccent : "#D97706";
   const effectiveSurface = /^#[\da-f]{6}$/i.test(brandSurface) ? brandSurface : "#FBFAF7";
-  const visibleSurface = !preview && theme === "dark" ? "#171815" : shellLabels?.retail ? "#F7F1E6" : effectiveSurface;
+  const visibleSurface = !preview && theme === "dark" ? "#171815" : effectiveSurface;
   const whiteCardSurface = !preview && theme === "dark" ? "#252722" : "#FFFFFF";
   const surfaceInk = safeInk(brandInk, visibleSurface);
   const whiteCardInk = safeInk(brandInk, whiteCardSurface);
@@ -650,8 +739,8 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
     setCategoryDragOffset(0);
     setCategoryDragging(false);
   };
-  const categoryStrip = <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 min-w-0 touch-pan-x flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-4 py-1.5 shadow-sm sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
-    {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={() => { setActiveCategory(category); scrollMenuToTop(); }} className="shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: shellLabels?.retail ? "#FFFCF6" : "#FFFFFF", borderColor: shellLabels?.retail ? "#E8DDCC" : "#E7E5E4", color: shellLabels?.retail ? "#594B39" : safeInk(brandInk, "#FFFFFF") }}>{category}</button>)}
+  const categoryStrip = <div className={`sticky ${preview ? "top-0" : "top-14"} z-40 -mx-4 min-w-0 touch-pan-x flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth px-4 py-1.5 shadow-sm [-webkit-overflow-scrolling:touch] sm:-mx-6 sm:px-6`} style={{ backgroundColor: visibleSurface }} role="tablist" aria-label={shellCategoriesLabel}>
+    {categories.map((category) => <button key={category} type="button" role="tab" aria-selected={active === category} onClick={(event) => { setActiveCategory(category); event.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); scrollMenuToTop(); }} className="shrink-0 snap-center whitespace-nowrap rounded-full border px-3.5 py-2 text-[10px] font-semibold transition" style={active === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: whiteCardSurface, borderColor: effectiveAccent, color: whiteCardInk }}>{category}</button>)}
     {!categories.length ? <span className="text-xs text-stone-400">{shellCategoriesEmpty}</span> : null}
   </div>;
   const startContactSheetDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -669,8 +758,10 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
   };
   const cancelContactSheetDrag = () => { contactDragStart.current = null; };
 
-  const frameClass = preview
-    ? "mx-auto flex h-[min(88dvh,860px)] w-auto max-w-[408px] aspect-[9/19] flex-col overflow-hidden rounded-[32px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full lg:max-h-[860px]"
+  const frameClass = preview && isRetail
+    ? "mx-auto flex h-full min-h-0 w-full min-w-0 max-w-[408px] flex-col overflow-hidden rounded-[24px] border-[5px] border-slate-900 shadow-2xl"
+    : preview
+      ? "mx-auto flex h-[min(88dvh,860px)] w-auto max-w-[408px] aspect-[9/19] flex-col overflow-hidden rounded-[32px] border-[6px] border-slate-900 bg-white shadow-2xl lg:h-full lg:max-h-[860px]"
     : "cafe-public-view relative mx-auto min-h-screen w-full max-w-5xl overflow-visible text-stone-900";
 
   return <>
@@ -761,7 +852,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
 
           <section id="cafe-menu" className="mt-8 scroll-mt-[5rem]">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: surfaceInk }}>{shellMenuEyebrow}</p><h2 className="mt-1 text-xl font-semibold tracking-tight" style={{ color: surfaceInk }}>{shellMenuTitle}</h2></div><div className="flex items-center gap-1.5"><span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: surfaceInk }}>{shellModeLabel}</span><div className="flex rounded-lg border border-stone-200 bg-white p-0.5" role="group" aria-label="Menu layout"><button type="button" onClick={() => setLayout("grid")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "grid" ? "bg-stone-800 text-white" : "text-stone-600"}`}>Card</button><button type="button" onClick={() => setLayout("list")} className={`rounded-md px-2 py-1 text-[9px] font-bold ${layout === "list" ? "bg-stone-800 text-white" : "text-stone-600"}`}>List</button></div></div></div>
-            {isRetail ? <>{categoryStrip}<RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} likedItems={likedItems} likeCounts={likeCounts} likesLoaded={likesLoaded} toggleLike={toggleLike} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} activeCategory={active} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /></> : isBeauty ? <>
+            {isRetail ? <>{categoryStrip}<RetailProductGrid items={items} preview={preview} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} surface={visibleSurface} cardSurface={whiteCardSurface} surfaceInk={surfaceInk} cardInk={whiteCardInk} theme={theme} layout={layout} shareUrl={shareUrl} pageTitle={title} activeCategory={active} onAdd={(item, quantity) => changeQuantity(item.name, quantity)} /></> : isBeauty ? <>
               <div className="mb-3 space-y-2 rounded-2xl border border-rose-100 bg-rose-50 p-3"><label className="block text-[10px] font-bold uppercase tracking-wide text-rose-900">Search services<input type="search" value={beautySearchQuery} onChange={(event) => setBeautySearchQuery(event.target.value)} placeholder="Search services…" className="mt-1.5 w-full rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-normal normal-case tracking-normal text-stone-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" /></label></div>
               {categoryStrip}
               <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Beauty"} services`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
