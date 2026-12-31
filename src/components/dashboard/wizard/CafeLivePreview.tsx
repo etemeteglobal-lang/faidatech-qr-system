@@ -515,6 +515,7 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   const [requestKeys, setRequestKeys] = useState<string[]>([]);
   const [storageReady, setStorageReady] = useState(false);
   const [requestSent, setRequestSent] = useState(false);
+  const [shareStatus, setShareStatus] = useState("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [guestCount, setGuestCount] = useState("");
@@ -627,32 +628,58 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
     const shortSummary = detailSummary.length > 180 ? `${detailSummary.slice(0, 177).trimEnd()}…` : detailSummary;
     const text = [item.name || "Hospitality offering", `Price: ${currencyPrice(item)}${details.rateUnit ? ` / ${details.rateUnit}` : ""}`, shortSummary, url.toString()].filter(Boolean).join("\n");
     const payload: ShareData = { title: item.name || "Hospitality offering", text, url: url.toString() };
-    const copyFallback = async () => {
-      try { await navigator.clipboard?.writeText(text); } catch { /* Sharing and clipboard are optional on this browser. */ }
-    };
-    if (typeof navigator.share !== "function") { await copyFallback(); return; }
-    const photos = dishPhotos(item).slice(0, 3);
-    if (photos.length && typeof navigator.canShare === "function") {
+    const copyFallback = async (reason: string) => {
       try {
-        const files = await Promise.all(photos.map(async (photo, index) => {
-          const response = await fetch(photo);
-          if (!response.ok) throw new Error("Could not fetch listing photo");
-          const blob = await response.blob();
-          if (!blob.size) throw new Error("Listing photo is empty");
-          const mimeType = blob.type || "image/jpeg";
-          const extension = (mimeType.split("/")[1] || "jpeg").split(";")[0].replace(/[^a-z0-9]/gi, "") || "jpeg";
-          return new File([blob], `offering-photo-${index + 1}.${extension}`, { type: mimeType });
-        }));
-        if (navigator.canShare({ files })) {
-          try { await navigator.share({ ...payload, files }); return; }
-          catch (error) { if (error instanceof DOMException && error.name === "AbortError") return; }
-        }
-      } catch { /* Continue with the clean title, price, and short-link payload. */ }
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(text);
+        setShareStatus(`${reason} Caption and item link copied. Attach the photos manually if needed.`);
+        return true;
+      } catch {
+        setShareStatus(`${reason} Clipboard unavailable; copy this caption and item link: ${text}`);
+        return false;
+      }
+    };
+    setShareStatus("");
+    if (typeof navigator.share !== "function") { await copyFallback("Photo sharing is unavailable."); return; }
+    const photos = dishPhotos(item).slice(0, 3);
+    if (!photos.length) {
+      try { await navigator.share(payload); setShareStatus("Item message and detail link shared."); }
+      catch (error) { if (error instanceof DOMException && error.name === "AbortError") setShareStatus("Share cancelled."); else await copyFallback("Item link could not be shared."); }
+      return;
     }
-    try { await navigator.share(payload); }
-    catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      await copyFallback();
+    if (typeof navigator.canShare !== "function") { await copyFallback("This share target cannot confirm photo-and-message support."); return; }
+    const clipboardBackup = (async () => {
+      try { await navigator.clipboard?.writeText(text); return Boolean(navigator.clipboard?.writeText); }
+      catch { return false; }
+    })();
+    try {
+      const files = await Promise.all(photos.map(async (photo, index) => {
+        const response = await fetch(photo);
+        if (!response.ok) throw new Error("Could not fetch listing photo");
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("Listing photo is empty");
+        const mimeType = blob.type || "image/jpeg";
+        const extension = (mimeType.split("/")[1] || "jpeg").split(";")[0].replace(/[^a-z0-9]/gi, "") || "jpeg";
+        return new File([blob], `offering-photo-${index + 1}.${extension}`, { type: mimeType });
+      }));
+      const photoPayload: ShareData = { ...payload, files };
+      if (!navigator.canShare(photoPayload)) {
+        await copyFallback("This share target cannot send photos with the caption and item link together.");
+        return;
+      }
+      try {
+        await navigator.share(photoPayload);
+        const backupCopied = await clipboardBackup;
+        setShareStatus(backupCopied ? "Photos shared. Caption and item link are copied as a backup if the destination omits them." : `Photos shared. If the destination omits the caption, copy this: ${text}`);
+      } catch (error) {
+        const backupCopied = await clipboardBackup;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          setShareStatus(backupCopied ? "Share cancelled; caption and item link copied. Attach the photos manually if needed." : `Share cancelled. Copy this caption and item link: ${text}`);
+        } else await copyFallback("Photos could not be shared with the message and link together.");
+      }
+    } catch {
+      await clipboardBackup;
+      await copyFallback("Photo files could not be prepared for sharing.");
     }
   };
   const movePhoto = (direction: number) => {
@@ -704,6 +731,7 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
         {categories.length ? <div className="mt-3 flex touch-pan-x gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Hospitality categories">{categories.map((category) => <button key={category} type="button" role="tab" aria-selected={activeCategory === category} onClick={() => onSelectCategory(category)} className="shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[10px] font-semibold transition" style={activeCategory === category ? { backgroundColor: effectivePrimary, borderColor: effectivePrimary, color: primaryInk } : { backgroundColor: cardSurface, borderColor: `${effectiveAccent}88`, color: cardInk }}>{category}</button>)}</div> : null}
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter hospitality offerings">{([ ["all", "All"], ["available", "Available"], ["saved", `Saved · ${savedKeys.length}`] ] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={activeFilter === value} onClick={() => setActiveFilter(value)} className="rounded-full border px-2.5 py-1.5 text-[9px] font-bold" style={activeFilter === value ? { backgroundColor: effectiveAccent, borderColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) } : { backgroundColor: surface, borderColor: `${effectiveAccent}66`, color: cardInk }}>{label}</button>)}</div>
       </div>
+      {shareStatus ? <p role="status" aria-live="polite" className="break-words rounded-xl border px-3 py-2 text-[10px] leading-4" style={{ backgroundColor: cardSurface, borderColor: `${effectiveAccent}66`, color: cardInk }}>{shareStatus}</p> : null}
         <div className="mt-2 min-w-0 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${activeCategory || "Hospitality collection"} offerings`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>
         <div className="flex" style={{ width: `${slideCategories.length * 100}%`, transform: `translate3d(calc(-${activeSlideIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
           {slideCategories.map((category, categoryIndex) => {
