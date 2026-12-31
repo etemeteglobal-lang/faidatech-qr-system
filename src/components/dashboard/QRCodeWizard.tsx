@@ -77,6 +77,15 @@ function formatPreviewEtb(value: string, locale: string): string {
   }
 }
 
+const hospitalityItemFields = [
+  { section: "variants", key: "capacity", label: "Capacity", placeholder: "Guests, seats, or attendees" },
+  { section: "variants", key: "unitType", label: "Bed / unit type", placeholder: "King bed, twin room, meeting room" },
+  { section: "variants", key: "area", label: "Size / area", placeholder: "Room area, venue size, or unit dimensions" },
+  { section: "variants", key: "rateUnit", label: "Rate unit", placeholder: "Per night, per session, per event" },
+  { section: "slots", key: "amenities", label: "Amenity tags · comma separated", placeholder: "Wi-Fi, breakfast, accessible entry" },
+  { section: "slots", key: "bookingNote", label: "Availability / booking note", placeholder: "Availability or booking details for guests" },
+] as const;
+
 type SaveResponse = ApiErrorEnvelope & {
   data?: { id: string; title: string; shortCode: string; destinationType: string };
   redirectUrl?: string;
@@ -360,6 +369,16 @@ export default function QRCodeWizard() {
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
+  const updateHospitalityField = (itemIndex: number, field: typeof hospitalityItemFields[number], value: string) => {
+    const values = [...new Set(value.split(",").map((entry) => entry.trim()).filter(Boolean))];
+    setForm((current) => ({ ...current, menuItems: current.menuItems.map((item, index) => index !== itemIndex ? item : {
+      ...item,
+      dynamicAttributes: {
+        ...item.dynamicAttributes,
+        [field.section]: { ...item.dynamicAttributes?.[field.section], [field.key]: values },
+      },
+    }) }));
+  };
   const [sectorPickerDomain, setSectorPickerDomain] = useState<BusinessDomainId | "ALL">("ALL");
   const [sectorSearch, setSectorSearch] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
@@ -614,6 +633,7 @@ export default function QRCodeWizard() {
           {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+          {!loadingRecord && isCafe && step < 3 && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).hospitality ? <section className="mb-5 space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5"><div><h3 className="text-sm font-semibold text-stone-900">Stay & offering details</h3><p className="mt-1 text-[11px] leading-5 text-stone-500">Add capacity, unit specifications, rate units, amenities and guest booking notes to each listing. Values remain in the item payload when you save or reload.</p></div>{form.menuItems.length ? form.menuItems.map((item, itemIndex) => <fieldset key={`${item.name}-${itemIndex}`} className="rounded-xl border border-stone-200 bg-stone-50 p-3"><legend className="px-1 text-[11px] font-bold text-stone-800">{item.name || `Offering ${itemIndex + 1}`} · {item.category || "Category"}</legend><div className="grid gap-3 sm:grid-cols-2">{hospitalityItemFields.map((field) => <label key={`${field.section}-${field.key}`} className="block text-xs font-semibold text-stone-700">{field.label}<input value={(item.dynamicAttributes?.[field.section]?.[field.key] ?? []).join(", ")} onChange={(event) => updateHospitalityField(itemIndex, field, event.target.value)} placeholder={field.placeholder} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>)}</div></fieldset>) : <p className="rounded-xl border border-dashed border-stone-300 p-3 text-xs text-stone-500">Add listings in the builder below to set their hospitality details.</p>}</section> : null}
           {!loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3 ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} /> : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
