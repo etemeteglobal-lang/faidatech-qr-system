@@ -168,6 +168,39 @@ function preserveRetailLinkHydration(form: WizardForm, payload: unknown): Wizard
   return { ...form, [settingsKey]: hydratedSettings } as WizardForm;
 }
 
+function preserveHospitalitySocialHydration(form: WizardForm, payload: unknown): WizardForm {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return form;
+  const raw = payload as Record<string, unknown>;
+  const sectorId = typeof raw.sectorId === "string" ? raw.sectorId : form.menuSectorId;
+  if (!sectorId || !(sectorId in remainingSectorConfigs) || !sectorShellLabels(sectorId as RemainingSectorId, form.branding.brandName || form.title).hospitality) return form;
+
+  const experience = raw.hotelResortExperience && typeof raw.hotelResortExperience === "object" && !Array.isArray(raw.hotelResortExperience)
+    ? raw.hotelResortExperience as Record<string, unknown>
+    : {};
+  const contact = experience.contact && typeof experience.contact === "object" && !Array.isArray(experience.contact)
+    ? experience.contact as Record<string, unknown>
+    : {};
+  const settingsKey = sectorSettingsKey(sectorId as RemainingSectorId) ?? "cafe";
+  const currentSettings = (form as unknown as Record<string, unknown>)[settingsKey];
+  const hydratedSettings = { ...(currentSettings && typeof currentSettings === "object" ? currentSettings : {}) } as Record<string, unknown>;
+  const linkFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks"] as const;
+
+  for (const field of linkFields) {
+    const saved = Object.prototype.hasOwnProperty.call(raw, field) ? raw[field] : contact[field];
+    if (saved === undefined) continue;
+    const current = hydratedSettings[field];
+    if (field === "socialProfiles" || field === "socialMainPage") {
+      const savedMap = saved && typeof saved === "object" && !Array.isArray(saved) ? saved as Record<string, unknown> : {};
+      const currentMap = current && typeof current === "object" && !Array.isArray(current) ? current as Record<string, unknown> : {};
+      hydratedSettings[field] = { ...currentMap, ...savedMap };
+    } else if (Array.isArray(saved)) {
+      hydratedSettings[field] = saved;
+    }
+  }
+
+  return { ...form, [settingsKey]: hydratedSettings } as WizardForm;
+}
+
 function SectorVisitorPreview({ form, title, description, brandName }: { form: WizardForm; title: string; description: string; brandName: string }) {
   const localizedEntries = Object.entries(form.localizedContent).flatMap(([code, content]) => {
     if (!content) return [];
@@ -383,6 +416,8 @@ export default function QRCodeWizard() {
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
   const hospitalityEditorRef = useRef<HTMLDivElement | null>(null);
+  const builderHostRef = useRef<HTMLDivElement | null>(null);
+  const [builderSlugHost, setBuilderSlugHost] = useState<HTMLElement | null>(null);
   const [hospitalityItemHosts, setHospitalityItemHosts] = useState<HTMLElement[]>([]);
   const updateHospitalityField = (itemIndex: number, field: typeof hospitalityItemFields[number], value: string) => {
     const values = [...new Set(value.split(",").map((entry) => entry.trim()).filter(Boolean))];
@@ -538,7 +573,7 @@ export default function QRCodeWizard() {
               setRetryErrorAction("load");
               return;
             }
-            const nextForm = preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload);
+            const nextForm = preserveHospitalitySocialHydration(preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload), body.data.payload);
             setForm(nextForm);
             setSlugDraft(body.data.slug ?? "");
             setSlugManuallyEdited(Boolean(body.data.slug));
@@ -566,6 +601,21 @@ export default function QRCodeWizard() {
   const isRestaurantDining = form.purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const isCafe = form.purpose === "MENU" && (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs));
   const isHospitalitySector = form.purpose === "MENU" && Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).hospitality);
+  useEffect(() => {
+    if (loadingRecord || (!isRestaurantDining && !isCafe)) { setBuilderSlugHost((current) => current ? null : current); return; }
+    const root = builderHostRef.current;
+    if (!root) { setBuilderSlugHost((current) => current ? null : current); return; }
+    const syncSlugHost = () => {
+      const heading = Array.from(root.querySelectorAll<HTMLElement>("h1, h2, h3, h4"))
+        .find((element) => element.textContent?.trim() === "Final checklist");
+      const host = heading?.closest<HTMLElement>("section") ?? null;
+      setBuilderSlugHost((current) => current === host ? current : host);
+    };
+    syncSlugHost();
+    const observer = new MutationObserver(syncSlugHost);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [isRestaurantDining, isCafe, form.menuSectorId, loadingRecord]);
   useEffect(() => {
     if (!isHospitalitySector) { setHospitalityItemHosts((current) => current.length ? [] : current); return; }
     const root = hospitalityEditorRef.current;
@@ -826,16 +876,16 @@ export default function QRCodeWizard() {
           </div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
 
-          {!loadingRecord && step === 1 && (isRestaurantDining || isCafe) ? <div className="mb-5">{slugEditor}</div> : null}
-
-          {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "cafe-coffee-shop" && step < 3 ? <CafeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "bakery-pastry" && step < 3 ? <BakeryMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "fast-food-takeaway" && step < 3 ? <FastFoodMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {isHospitalitySector && sectorMenuBuilder ? <div ref={hospitalityEditorRef} className="contents">{sectorMenuBuilder}</div> : sectorMenuBuilder}
+          <div ref={builderHostRef} className="contents">
+            {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "cafe-coffee-shop" && step < 3 ? <CafeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "bakery-pastry" && step < 3 ? <BakeryMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "fast-food-takeaway" && step < 3 ? <FastFoodMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
+            {isHospitalitySector && sectorMenuBuilder ? <div ref={hospitalityEditorRef} className="contents">{sectorMenuBuilder}</div> : sectorMenuBuilder}
+          </div>
           {isHospitalitySector ? hospitalityItemHosts.map((host, itemIndex) => {
             const item = form.menuItems[itemIndex];
             if (!item) return null;
@@ -844,6 +894,7 @@ export default function QRCodeWizard() {
               <div className="mt-3 grid gap-3 sm:grid-cols-2">{hospitalityItemFields.map((field) => <label key={`${field.section}-${field.key}`} className="block text-xs font-semibold text-stone-700">{field.label}<input aria-label={`${field.label} for ${item.name || `offering ${itemIndex + 1}`}`} value={(item.dynamicAttributes?.[field.section]?.[field.key] ?? []).join(", ")} onChange={(event) => updateHospitalityField(itemIndex, field, event.target.value)} placeholder={field.placeholder} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>)}</div>
             </section>, host, `hospitality-listing-fields-${itemIndex}`);
           }) : null}
+          {!loadingRecord && (isRestaurantDining || isCafe) && builderSlugHost ? createPortal(<div className="mt-4">{slugEditor}</div>, builderSlugHost, "builder-slug-editor") : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
@@ -940,7 +991,6 @@ export default function QRCodeWizard() {
                 <Field label={t("wizard.qrTitle")} value={form.title} onChange={(value) => setForm({ ...form, title: value })} placeholder={t("wizard.titlePlaceholder")} required />
                 <Field label={t("wizard.visitorDescription")} value={form.description} onChange={(value) => setForm({ ...form, description: value })} placeholder={t("wizard.descriptionPlaceholder")} />
               </div>
-              {slugEditor}
               <StorageAllowanceIndicator />
               <BrandingEditor form={form} setFormAction={setForm} />
               <PayloadEditor form={form} setFormAction={setForm} />
@@ -950,6 +1000,7 @@ export default function QRCodeWizard() {
           {!loadingRecord && step === 2 && !isRestaurantDining && !isCafe ? (
             <div className="space-y-5">
               <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("wizard.readyToPublish")}</p><h2 className="mt-1 text-lg font-semibold text-faida-navy">{t("wizard.reviewTitle")}</h2><p className="mt-1 text-sm text-faida-slate">{t("wizard.reviewDescription")}</p></div>
+              {slugEditor}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-faida-slate">{t("wizard.purposeLabel")}</p><p className="mt-1 font-semibold text-faida-navy">{selectedPurpose ? t(selectedPurpose.titleKey) : "—"}</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">{t("wizard.dynamicQr")}</span></div>
                 <div className="mt-4 border-t border-slate-200 pt-4"><p className="text-xs font-bold uppercase tracking-widest text-faida-slate">{t("wizard.titleLabel")}</p><p className="mt-1 font-semibold text-faida-navy">{form.title}</p>{form.description ? <p className="mt-1 text-sm leading-6 text-faida-slate">{form.description}</p> : null}</div>
