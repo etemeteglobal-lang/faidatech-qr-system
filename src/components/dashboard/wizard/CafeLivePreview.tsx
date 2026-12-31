@@ -16,6 +16,7 @@ import { colorContrastRatio, getReadableTextColor } from "@/lib/qr/brand-present
 import { useMenuLikes } from "./useMenuLikes";
 
 type CafeItem = {
+  id?: string | number;
   name: string;
   category: string;
   priceETB: string | number;
@@ -473,7 +474,7 @@ function BeautyServiceGrid({ items: rawItems, currencyPrice, effectiveAccent, ef
     {selected && lightboxOpen && details(selected).photos.length > 0 && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/95 p-3 sm:p-6" role="presentation" onClick={() => setLightboxOpen(false)}><section role="dialog" aria-modal="true" aria-label={`${selected.name} photo viewer`} onClick={(event) => event.stopPropagation()} className="relative flex h-full w-full items-center justify-center"><img src={details(selected).photos[activePhoto % details(selected).photos.length]} alt={`${selected.name} full-screen photo ${activePhoto + 1}`} className="max-h-full max-w-full object-contain" /><button type="button" onClick={() => setLightboxOpen(false)} aria-label="Close photo viewer" className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-3xl text-white">×</button>{details(selected).photos.length > 1 ? <><button type="button" onClick={() => movePhoto(-1)} aria-label="Previous photo" className="absolute left-1 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-4xl text-white sm:left-4">‹</button><button type="button" onClick={() => movePhoto(1)} aria-label="Next photo" className="absolute right-1 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-4xl text-white sm:right-4">›</button></> : null}</section></div>, document.body) : null}
   </>;
 }
-function HospitalityPhotoFrame({ item, onOpen, cardInk, surface }: { item: CafeItem; onOpen: () => void; cardInk: string; surface: string }) {
+function HospitalityPhotoFrame({ item, cardInk, surface }: { item: CafeItem; cardInk: string; surface: string }) {
   const photos = dishPhotos(item);
   const [activePhoto, setActivePhoto] = useState(0);
   useEffect(() => { setActivePhoto((current) => photos.length ? current % photos.length : 0); }, [photos.length]);
@@ -486,7 +487,6 @@ function HospitalityPhotoFrame({ item, onOpen, cardInk, surface }: { item: CafeI
   }, [photos.length]);
   return <div className="relative aspect-[4/3] w-full overflow-hidden" style={{ backgroundColor: surface }}>
     {photos.length ? photos.map((photo, index) => <img key={`${photo}-${index}`} src={photo} alt={index === activePhoto ? `${item.name} photo ${index + 1} of ${photos.length}` : ""} aria-hidden={index !== activePhoto} className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500 ${index === activePhoto ? "opacity-100" : "opacity-0"}`} />) : <div className="absolute inset-0 grid place-items-center text-xs font-semibold" style={{ color: cardInk }}>Photos coming soon</div>}
-    <button type="button" onClick={onOpen} aria-label={`View ${item.name} details`} className="absolute inset-0 h-full w-full" />
     <span className="absolute left-2 top-2 z-10 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/55 px-2.5 py-1 text-[9px] font-semibold text-white">{item.category}</span>
   </div>;
 }
@@ -536,6 +536,11 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
     } catch { /* Keep current Hospitality selections for this visit if storage is unavailable. */ }
   }, [savedKeys, requestKeys, storageReady, savedStorageKey, requestStorageKey]);
   const keyOf = (item: CafeItem) => retailItemKey(item);
+  const deepLinkId = (item: CafeItem) => {
+    const id = item.id === undefined || item.id === null ? "" : String(item.id).trim();
+    return id || keyOf(item);
+  };
+  const findDeepLinkedItem = (linkedId: string) => items.find((item) => deepLinkId(item) === linkedId || keyOf(item) === linkedId);
   const requestedItems = items.filter((item) => requestKeys.includes(keyOf(item)));
   const filteredForCategory = (category: string) => items.filter((item) => (!category || item.category.trim() === category) && (activeFilter !== "available" || item.isAvailable !== false) && (activeFilter !== "saved" || savedKeys.includes(keyOf(item))));
   const unique = (values: string[]) => {
@@ -574,7 +579,7 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   useEffect(() => {
     const linkedKey = new URLSearchParams(window.location.search).get("item") ?? "";
     if (!linkedKey || linkedKey === handledDeepLink.current) return;
-    const linkedItem = items.find((item) => keyOf(item) === linkedKey);
+    const linkedItem = findDeepLinkedItem(linkedKey);
     if (linkedItem) { handledDeepLink.current = linkedKey; openDetails(linkedItem); }
   }, [preview, rawItems]);
   useEffect(() => {
@@ -582,7 +587,7 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
     const onPopState = () => {
       const linkedKey = new URLSearchParams(window.location.search).get("item") ?? "";
       if (!linkedKey) { handledDeepLink.current = ""; closeDetails(); return; }
-      const linkedItem = items.find((item) => keyOf(item) === linkedKey);
+      const linkedItem = findDeepLinkedItem(linkedKey);
       if (linkedItem) { handledDeepLink.current = linkedKey; openDetails(linkedItem); }
     };
     window.addEventListener("popstate", onPopState);
@@ -600,27 +605,13 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   }, [selected, lightboxOpen]);
   const toggleSaved = (item: CafeItem) => setSavedKeys((current) => current.includes(keyOf(item)) ? current.filter((key) => key !== keyOf(item)) : [...current, keyOf(item)]);
   const toggleRequest = (item: CafeItem) => setRequestKeys((current) => current.includes(keyOf(item)) ? current.filter((key) => key !== keyOf(item)) : [...current, keyOf(item)]);
-  const shareItem = async (item: CafeItem, channel: "native" | "telegram" | "whatsapp" = "native") => {
+  const shareItem = async (item: CafeItem) => {
     const url = new URL(shareUrl || window.location.href, window.location.origin);
     ["item", "hospitalityImage", "hospitalityImages"].forEach((key) => url.searchParams.delete(key));
-    url.searchParams.set("item", keyOf(item));
-    const photos = dishPhotos(item);
-    if (photos[0]) url.searchParams.set("hospitalityImage", photos[0]);
-    photos.slice(1).forEach((photo) => url.searchParams.append("hospitalityImages", photo));
-    const text = `${item.name} · ${currencyPrice(item)}${item.description ? `\n${item.description}` : ""}${photos.length ? `\nPhotos: ${photos.join(" · ")}` : ""}`;
-    if (channel === "telegram") {
-      const telegramUrl = new URL("https://t.me/share/url");
-      telegramUrl.searchParams.set("url", url.toString());
-      telegramUrl.searchParams.set("text", text);
-      window.open(telegramUrl.toString(), "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (channel === "whatsapp") {
-      const whatsappUrl = new URL("https://wa.me/");
-      whatsappUrl.searchParams.set("text", `${text}\n${url.toString()}`);
-      window.open(whatsappUrl.toString(), "_blank", "noopener,noreferrer");
-      return;
-    }
+    url.searchParams.set("item", deepLinkId(item));
+    const photos = dishPhotos(item).slice(0, 3);
+    const photoText = photos.map((photo, index) => `Photo ${index + 1}: ${photo}`).join("\n");
+    const text = [`${item.name} · ${currencyPrice(item)}`, item.description?.trim() ?? "", photoText].filter(Boolean).join("\n");
     try {
       if (navigator.share) await navigator.share({ title: item.name, text, url: url.toString() });
       else if (navigator.clipboard) await navigator.clipboard.writeText(`${text}\n${url.toString()}`);
@@ -685,18 +676,19 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
                 const itemKey = keyOf(item);
                 const detail = itemDetails(item);
                 const saved = savedKeys.includes(itemKey);
-                const requested = requestKeys.includes(itemKey);
                 return <article key={itemKey} className="min-w-0 overflow-hidden rounded-2xl border shadow-sm" style={{ backgroundColor: cardSurface, borderColor: `${effectiveAccent}44`, color: cardInk }}>
-                  <HospitalityPhotoFrame item={item} onOpen={() => openDetails(item)} cardInk={cardInk} surface={surface} />
-                  <div className="p-2.5 sm:p-3"><div className="flex items-start justify-between gap-1.5"><h3 className="min-w-0 break-words text-xs font-bold sm:text-sm">{item.name || item.category || "Offering"}</h3><button type="button" aria-pressed={saved} aria-label={saved ? `Remove ${item.name} from saved` : `Save ${item.name}`} onClick={() => toggleSaved(item)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>{saved ? "♥" : "♡"}</button></div>
-                    {detail.unitType || detail.capacity ? <p className="mt-1 text-[9px] font-medium opacity-75">{[detail.unitType, detail.capacity].filter(Boolean).join(" · ")}</p> : null}
-                    {detail.area ? <p className="mt-1 text-[9px] opacity-75">{detail.area}</p> : null}
-                    {detail.amenities.length ? <div className="mt-2 flex max-h-12 flex-wrap gap-1 overflow-hidden">{detail.amenities.map((amenity) => <span key={amenity} className="rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: `${effectiveAccent}18`, color: effectivePrimary }}>{amenity}</span>)}</div> : null}
-                    <p className="mt-2 break-words text-[11px] font-bold sm:text-xs" style={{ color: effectivePrimary }}>{currencyPrice(item)}{detail.rateUnit ? <span className="ms-1 text-[8px] font-medium opacity-75">/ {detail.rateUnit.replace(/^per\s+/i, "")}</span> : null}</p>
-                    {detail.bookingNote ? <p className="mt-1 line-clamp-2 text-[8px] leading-3 opacity-75">{detail.bookingNote}</p> : null}
-                    {item.isAvailable === false ? <p className="mt-1 text-[9px] font-semibold opacity-70">Currently unavailable · enquire for details</p> : null}
-                    <div className="mt-2 flex flex-wrap gap-1"><button type="button" onClick={() => openDetails(item)} className="min-h-9 min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[9px] font-bold" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{requested ? "View request" : item.isAvailable === false ? "Enquire" : "View & request"}</button><button type="button" onClick={() => void shareItem(item)} aria-label={`Share ${item.name}`} className="min-h-9 rounded-lg border px-2 text-[8px] font-bold" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>Share</button><button type="button" onClick={() => void shareItem(item, "telegram")} aria-label={`Share ${item.name} on Telegram`} className="min-h-9 rounded-lg border px-2 text-[8px] font-bold" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>TG</button><button type="button" onClick={() => void shareItem(item, "whatsapp")} aria-label={`Share ${item.name} on WhatsApp`} className="min-h-9 rounded-lg border px-2 text-[8px] font-bold" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>WA</button></div>
-                  </div>
+                  <button type="button" onClick={() => openDetails(item)} aria-haspopup="dialog" aria-label={`View ${item.name || "offering"} details`} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ outlineColor: effectiveAccent }}>
+                    <HospitalityPhotoFrame item={item} cardInk={cardInk} surface={surface} />
+                    <div className="p-2.5 sm:p-3"><h3 className="min-w-0 break-words text-xs font-bold sm:text-sm">{item.name || item.category || "Offering"}</h3>
+                      {detail.unitType || detail.capacity ? <p className="mt-1 text-[9px] font-medium opacity-75">{[detail.unitType, detail.capacity].filter(Boolean).join(" · ")}</p> : null}
+                      {detail.area ? <p className="mt-1 text-[9px] opacity-75">{detail.area}</p> : null}
+                      {detail.amenities.length ? <div className="mt-2 flex max-h-12 flex-wrap gap-1 overflow-hidden">{detail.amenities.map((amenity) => <span key={amenity} className="rounded-full px-2 py-1 text-[8px] font-semibold" style={{ backgroundColor: `${effectiveAccent}18`, color: effectivePrimary }}>{amenity}</span>)}</div> : null}
+                      <p className="mt-2 break-words text-[11px] font-bold sm:text-xs" style={{ color: effectivePrimary }}>{currencyPrice(item)}{detail.rateUnit ? <span className="ms-1 text-[8px] font-medium opacity-75">/ {detail.rateUnit.replace(/^per\s+/i, "")}</span> : null}</p>
+                      {detail.bookingNote ? <p className="mt-1 line-clamp-2 text-[8px] leading-3 opacity-75">{detail.bookingNote}</p> : null}
+                      {item.isAvailable === false ? <p className="mt-1 text-[9px] font-semibold opacity-70">Currently unavailable · enquire for details</p> : null}
+                    </div>
+                  </button>
+                  <div className="flex gap-2 border-t px-2.5 py-2" style={{ borderColor: `${effectiveAccent}33` }}><button type="button" aria-pressed={saved} aria-label={saved ? `Remove ${item.name} from saved` : `Save ${item.name}`} onClick={(event) => { event.stopPropagation(); toggleSaved(item); }} className="grid min-h-9 min-w-10 place-items-center rounded-lg border px-2 text-sm" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>{saved ? "♥" : "♡"}</button><button type="button" onClick={(event) => { event.stopPropagation(); void shareItem(item); }} aria-label={`Share ${item.name}`} className="min-h-9 flex-1 rounded-lg border px-2 text-[9px] font-bold" style={{ borderColor: `${effectiveAccent}77`, color: effectivePrimary }}>Share</button></div>
                 </article>;
               })}</div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}77`, color: surfaceInk }}>{activeFilter === "saved" ? "No saved offerings yet." : "No offerings in this category yet."}</div>}
             </div>;
