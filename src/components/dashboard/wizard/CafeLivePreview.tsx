@@ -627,59 +627,34 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
       .filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
     const shortSummary = detailSummary.length > 180 ? `${detailSummary.slice(0, 177).trimEnd()}…` : detailSummary;
     const text = [item.name || "Hospitality offering", `Price: ${currencyPrice(item)}${details.rateUnit ? ` / ${details.rateUnit}` : ""}`, shortSummary, url.toString()].filter(Boolean).join("\n");
-    const payload: ShareData = { title: item.name || "Hospitality offering", text, url: url.toString() };
     const copyFallback = async (reason: string) => {
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(text);
-        setShareStatus(`${reason} Caption and item link copied. Attach the photos manually if needed.`);
-        return true;
+        setShareStatus(`${reason} Item details and link copied to the clipboard.`);
       } catch {
         setShareStatus(`${reason} Clipboard unavailable; copy this caption and item link: ${text}`);
-        return false;
       }
     };
     setShareStatus("");
-    if (typeof navigator.share !== "function") { await copyFallback("Photo sharing is unavailable."); return; }
-    const photos = dishPhotos(item).slice(0, 3);
-    if (!photos.length) {
-      try { await navigator.share(payload); setShareStatus("Item message and detail link shared."); }
-      catch (error) { if (error instanceof DOMException && error.name === "AbortError") setShareStatus("Share cancelled."); else await copyFallback("Item link could not be shared."); }
-      return;
-    }
-    if (typeof navigator.canShare !== "function") { await copyFallback("This share target cannot confirm photo-and-message support."); return; }
     const clipboardBackup = (async () => {
-      try { await navigator.clipboard?.writeText(text); return Boolean(navigator.clipboard?.writeText); }
+      try {
+        if (!navigator.clipboard?.writeText) return false;
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
       catch { return false; }
     })();
+    if (typeof navigator.share !== "function") { await clipboardBackup; await copyFallback("Native sharing is unavailable."); return; }
     try {
-      const files = await Promise.all(photos.map(async (photo, index) => {
-        const response = await fetch(photo);
-        if (!response.ok) throw new Error("Could not fetch listing photo");
-        const blob = await response.blob();
-        if (!blob.size) throw new Error("Listing photo is empty");
-        const mimeType = blob.type || "image/jpeg";
-        const extension = (mimeType.split("/")[1] || "jpeg").split(";")[0].replace(/[^a-z0-9]/gi, "") || "jpeg";
-        return new File([blob], `offering-photo-${index + 1}.${extension}`, { type: mimeType });
-      }));
-      const photoPayload: ShareData = { ...payload, files };
-      if (!navigator.canShare(photoPayload)) {
-        await copyFallback("This share target cannot send photos with the caption and item link together.");
-        return;
-      }
-      try {
-        await navigator.share(photoPayload);
-        const backupCopied = await clipboardBackup;
-        setShareStatus(backupCopied ? "Photos shared. Caption and item link are copied as a backup if the destination omits them." : `Photos shared. If the destination omits the caption, copy this: ${text}`);
-      } catch (error) {
-        const backupCopied = await clipboardBackup;
-        if (error instanceof DOMException && error.name === "AbortError") {
-          setShareStatus(backupCopied ? "Share cancelled; caption and item link copied. Attach the photos manually if needed." : `Share cancelled. Copy this caption and item link: ${text}`);
-        } else await copyFallback("Photos could not be shared with the message and link together.");
-      }
-    } catch {
-      await clipboardBackup;
-      await copyFallback("Photo files could not be prepared for sharing.");
+      await navigator.share({ title: item.name || "Hospitality offering", text, url: url.toString() });
+      const backupCopied = await clipboardBackup;
+      setShareStatus(backupCopied ? "Item details and link shared; the same caption and link are copied as a backup." : `Item details and link shared. Copy this link if needed: ${url.toString()}`);
+    } catch (error) {
+      const backupCopied = await clipboardBackup;
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setShareStatus(backupCopied ? "Share cancelled; item details and link are copied to the clipboard." : `Share cancelled. Copy this caption and item link: ${text}`);
+      } else await copyFallback("Share could not be completed.");
     }
   };
   const movePhoto = (direction: number) => {
