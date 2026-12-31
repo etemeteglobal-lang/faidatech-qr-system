@@ -626,7 +626,7 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
       .filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
     const shortSummary = detailSummary.length > 180 ? `${detailSummary.slice(0, 177).trimEnd()}…` : detailSummary;
     const text = [item.name || "Hospitality offering", `Price: ${currencyPrice(item)}${details.rateUnit ? ` / ${details.rateUnit}` : ""}`, shortSummary, url.toString()].filter(Boolean).join("\n");
-    const payload: ShareData = { title: item.name || "Hospitality offering", text };
+    const payload: ShareData = { title: item.name || "Hospitality offering", text, url: url.toString() };
     const copyFallback = async () => {
       try { await navigator.clipboard?.writeText(text); } catch { /* Sharing and clipboard are optional on this browser. */ }
     };
