@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "next/navigation";
 import type { MutableRefObject, PointerEvent as ReactPointerEvent } from "react";
 import LanguageSelector from "@/i18n/LanguageSelector";
 import { useI18n } from "@/i18n/LocaleProvider";
@@ -17,6 +18,7 @@ import { useMenuLikes } from "./useMenuLikes";
 
 type CafeItem = {
   id?: string | number;
+  slug?: string;
   name: string;
   category: string;
   priceETB: string | number;
@@ -498,6 +500,8 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
 }) {
   const items = normalizePreviewItems(rawItems);
   const cafe = normalizePreviewCafe(rawCafe);
+  const searchParams = useSearchParams();
+  const linkedItemQuery = searchParams?.get("item") ?? "";
   const [selected, setSelected] = useState<CafeItem | null>(null);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -538,9 +542,14 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   const keyOf = (item: CafeItem) => retailItemKey(item);
   const deepLinkId = (item: CafeItem) => {
     const id = item.id === undefined || item.id === null ? "" : String(item.id).trim();
-    return id || keyOf(item);
+    const slug = typeof item.slug === "string" ? item.slug.trim() : "";
+    return id || slug || keyOf(item);
   };
-  const findDeepLinkedItem = (linkedId: string) => items.find((item) => deepLinkId(item) === linkedId || keyOf(item) === linkedId);
+  const findDeepLinkedItem = (linkedId: string) => items.find((item) => {
+    const itemId = item.id === undefined || item.id === null ? "" : String(item.id).trim();
+    const itemSlug = typeof item.slug === "string" ? item.slug.trim() : "";
+    return itemId === linkedId || itemSlug === linkedId || itemSlug.toLocaleLowerCase() === linkedId.toLocaleLowerCase() || deepLinkId(item) === linkedId || keyOf(item) === linkedId;
+  });
   const requestedItems = items.filter((item) => requestKeys.includes(keyOf(item)));
   const filteredForCategory = (category: string) => items.filter((item) => (!category || item.category.trim() === category) && (activeFilter !== "available" || item.isAvailable !== false) && (activeFilter !== "saved" || savedKeys.includes(keyOf(item))));
   const unique = (values: string[]) => {
@@ -577,11 +586,13 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
     handledDeepLink.current = "";
   };
   useEffect(() => {
-    const linkedKey = new URLSearchParams(window.location.search).get("item") ?? "";
-    if (!linkedKey || linkedKey === handledDeepLink.current) return;
+    const linkedKey = linkedItemQuery || new URLSearchParams(window.location.search).get("item") || "";
+    if (!linkedKey) { if (handledDeepLink.current) closeDetails(); return; }
+    if (linkedKey === handledDeepLink.current) return;
     const linkedItem = findDeepLinkedItem(linkedKey);
     if (linkedItem) { handledDeepLink.current = linkedKey; openDetails(linkedItem); }
-  }, [preview, rawItems]);
+    else if (handledDeepLink.current) closeDetails();
+  }, [preview, rawItems, linkedItemQuery]);
   useEffect(() => {
     if (preview) return;
     const onPopState = () => {
@@ -607,12 +618,17 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   const toggleRequest = (item: CafeItem) => setRequestKeys((current) => current.includes(keyOf(item)) ? current.filter((key) => key !== keyOf(item)) : [...current, keyOf(item)]);
   const shareItem = async (item: CafeItem) => {
     const url = new URL(shareUrl || window.location.href, window.location.origin);
-    ["item", "hospitalityImage", "hospitalityImages"].forEach((key) => url.searchParams.delete(key));
+    url.search = "";
+    url.hash = "";
     url.searchParams.set("item", deepLinkId(item));
-    const text = `${item.name} · ${currencyPrice(item)}`;
-    const payload: ShareData = { title: item.name, text, url: url.toString() };
+    const details = itemDetails(item);
+    const detailSummary = [item.description?.trim(), details.unitType, details.capacity ? `Capacity ${details.capacity}` : "", details.area, details.amenities.length ? `Amenities: ${details.amenities.join(", ")}` : "", details.bookingNote]
+      .filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
+    const shortSummary = detailSummary.length > 180 ? `${detailSummary.slice(0, 177).trimEnd()}…` : detailSummary;
+    const text = [item.name || "Hospitality offering", `Price: ${currencyPrice(item)}${details.rateUnit ? ` / ${details.rateUnit}` : ""}`, shortSummary, url.toString()].filter(Boolean).join("\n");
+    const payload: ShareData = { title: item.name || "Hospitality offering", text };
     const copyFallback = async () => {
-      try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* Sharing and clipboard are optional on this browser. */ }
+      try { await navigator.clipboard?.writeText(text); } catch { /* Sharing and clipboard are optional on this browser. */ }
     };
     if (typeof navigator.share !== "function") { await copyFallback(); return; }
     const photos = dishPhotos(item).slice(0, 3);
