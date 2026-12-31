@@ -95,6 +95,8 @@ type Props = {
     beauty?: boolean;
     hospitality?: boolean;
     services?: boolean;
+    serviceGroup?: "services" | "custom";
+    serviceSectorId?: string;
     inquiryNote?: string;
     inquiryConfirmLabel?: string;
   };
@@ -756,6 +758,128 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
   </>;
 }
 
+type ServiceFilterPreset = { label: string; terms: string[]; priceOnly?: boolean };
+
+const serviceUiPresets: Record<string, { categories: string[]; filters: ServiceFilterPreset[]; action: string; selectionTitle: string }> = {
+  "auto-service-garage": { categories: ["Auto Service", "Garage", "Spare Parts", "Diagnostics"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "express", "today"] }, { label: "Diagnostics", terms: ["diagnostic", "inspection", "checkup"] }, { label: "Parts", terms: ["parts", "spare", "replacement"] }, { label: "Warranty", terms: ["warranty", "guarantee"] }], action: "+ Book Service", selectionTitle: "Service Request" },
+  "car-wash-detailing": { categories: ["Exterior Wash", "Full Detailing", "Interior Care", "Packages"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "express", "today"] }, { label: "Detailing", terms: ["detail", "polish", "wax"] }, { label: "Interior Clean", terms: ["interior", "seat", "vacuum"] }, { label: "Packages", terms: ["package", "bundle", "monthly"] }], action: "+ Book Slot", selectionTitle: "Wash Request" },
+  "phone-laptop-repair": { categories: ["Phone Repairs", "Laptop & MacBook", "Battery & Power", "Free Diagnostics"], filters: [{ label: "All Services", terms: [] }, { label: "Same-Day", terms: ["same-day", "same day", "express", "today"] }, { label: "Screen / Glass", terms: ["screen", "glass", "display"] }, { label: "Battery Replacement", terms: ["battery", "power", "charging"] }], action: "+ Book Repair", selectionTitle: "Repair Request" },
+  "home-maintenance": { categories: ["Plumbing", "Electrical", "Appliance Repair", "Air Conditioning"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "urgent", "today"] }, { label: "Emergency", terms: ["emergency", "urgent", "callout"] }, { label: "Plumbing", terms: ["plumbing", "pipe", "tap", "leak"] }, { label: "Electrical", terms: ["electrical", "wiring", "power"] }], action: "+ Book Service", selectionTitle: "Home Service Request" },
+  "cleaning-housekeeping": { categories: ["Home Cleaning", "Office Cleaning", "Deep Cleaning", "Move-in / Move-out"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "today", "express"] }, { label: "Deep Clean", terms: ["deep clean", "deep cleaning"] }, { label: "Move-in / Move-out", terms: ["move-in", "move in", "move-out", "move out"] }, { label: "Eco Products", terms: ["eco", "green", "natural"] }], action: "+ Book Slot", selectionTitle: "Cleaning Request" },
+  "printing-design-copy": { categories: ["Printing & Copy", "Graphic Design", "Branding & Logos", "Finishing"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "express", "today"] }, { label: "Business Cards", terms: ["business card", "cards"] }, { label: "Design", terms: ["design", "logo", "branding"] }, { label: "Bulk Orders", terms: ["bulk", "volume", "wholesale"] }], action: "+ Order Print", selectionTitle: "Print Request" },
+  "event-planner-decoration": { categories: ["All", "Weddings", "Birthdays", "Corporate", "Rentals"], filters: [{ label: "Packages", terms: ["package", "bundle", "tier"] }, { label: "Venue Size", terms: ["venue", "guest", "capacity", "attendee"] }, { label: "Price", terms: [], priceOnly: true }, { label: "Custom Themes", terms: ["custom", "theme", "style", "decor"] }], action: "+ Book Package", selectionTitle: "Event Request" },
+  "photography-videography": { categories: ["All", "Weddings", "Portraits", "Corporate", "Video Production"], filters: [{ label: "Packages", terms: ["package", "bundle"] }, { label: "Studio Sessions", terms: ["studio", "portrait", "headshot"] }, { label: "Events", terms: ["wedding", "event", "corporate"] }, { label: "Video", terms: ["video", "film", "cinematic"] }], action: "+ Book Session", selectionTitle: "Booking Request" },
+  "training-academy-tutoring": { categories: ["All", "Courses", "Tutoring", "Languages", "Exam Preparation"], filters: [{ label: "Online", terms: ["online", "remote", "virtual"] }, { label: "Beginner", terms: ["beginner", "starter", "introductory"] }, { label: "Certificate", terms: ["certificate", "certified", "qualification"] }, { label: "Private Tutoring", terms: ["private", "one-to-one", "tutoring"] }], action: "+ Enroll / Book", selectionTitle: "Enrollment Request" },
+  "laundry-dry-cleaning": { categories: ["All", "Wash & Fold", "Dry Cleaning", "Pressing", "Pickup & Delivery"], filters: [{ label: "Same-Day", terms: ["same-day", "same day", "express", "today"] }, { label: "Pickup & Delivery", terms: ["pickup", "delivery", "collect"] }, { label: "Dry Cleaning", terms: ["dry clean", "delicate", "suit"] }, { label: "Express", terms: ["express", "rush", "24 hour"] }], action: "+ Book Pickup", selectionTitle: "Pickup Request" },
+  "pet-care-veterinary": { categories: ["All", "Veterinary Care", "Grooming", "Vaccinations", "Pet Supplies"], filters: [{ label: "Appointments", terms: ["appointment", "consultation", "checkup"] }, { label: "Vaccinations", terms: ["vaccination", "vaccine", "immunization"] }, { label: "Grooming", terms: ["grooming", "bath", "nail"] }, { label: "Supplies", terms: ["food", "supplies", "accessory"] }], action: "+ Book Appointment", selectionTitle: "Care Request" },
+  "custom-business-other": { categories: ["All", "Offerings", "Services", "Packages", "Specials"], filters: [{ label: "Packages", terms: ["package", "bundle", "tier"] }, { label: "Custom", terms: ["custom", "made-to-order", "bespoke"] }, { label: "Pickup", terms: ["pickup", "collect", "delivery"] }, { label: "Consultation", terms: ["consultation", "discuss", "quote"] }], action: "+ Select / Inquire", selectionTitle: "Inquiry" },
+};
+
+const serviceCategoryAliases: Record<string, string[]> = {
+  "Phone Repairs": ["phone", "mobile", "cell"], "Laptop & MacBook": ["laptop", "macbook", "computer"], "Battery & Power": ["battery", "charging", "power"], "Free Diagnostics": ["diagnostic", "inspection", "free"],
+  "Weddings": ["wedding", "bridal"], "Birthdays": ["birthday", "party"], "Corporate": ["corporate", "business", "conference"], "Rentals": ["rental", "hire"],
+};
+
+function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary, cardSurface, cardInk, group, sectorId }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string; cardSurface: string; cardInk: string; group: "services" | "custom"; sectorId: string }) {
+  const items = normalizePreviewItems(rawItems);
+  const preset = serviceUiPresets[sectorId] ?? { categories: [...new Set(items.map((item) => item.category).filter(Boolean))], filters: [{ label: "Packages", terms: ["package", "bundle"] }, { label: "Same-Day", terms: ["same-day", "same day", "express"] }], action: "+ Book / Select", selectionTitle: "Service Request" };
+  const categories = [...new Set([...preset.categories, ...items.map((item) => item.category.trim()).filter(Boolean)])].slice(0, 12);
+  const [activeCategory, setActiveCategory] = useState("");
+  const [activeFilter, setActiveFilter] = useState("");
+  const [selected, setSelected] = useState<CafeItem | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState(0);
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
+  const [requestItems, setRequestItems] = useState<string[]>([]);
+  const [requestSent, setRequestSent] = useState(false);
+
+  useEffect(() => { setActiveCategory(""); setActiveFilter(""); setSelected(null); setRequestItems([]); }, [sectorId]);
+
+  const itemText = (item: CafeItem) => {
+    const attributes = item.dynamicAttributes;
+    return [item.name, item.category, item.description, ...(item.dynamicAttributes?.filters ?? []), ...item.originTags ?? [], ...item.moodTags ?? [], ...item.dietaryTags ?? [], ...Object.entries(attributes?.variants ?? {}).flatMap(([key, values]) => [key, ...values]), ...Object.entries(attributes?.slots ?? {}).flatMap(([key, values]) => [key, ...values]), ...Object.keys(attributes?.checklists ?? {})].filter(Boolean).join(" ").toLowerCase();
+  };
+  const detailFor = (item: CafeItem) => {
+    const variants = item.dynamicAttributes?.variants ?? {};
+    const slots = item.dynamicAttributes?.slots ?? {};
+    const firstValue = (pattern: RegExp) => Object.entries({ ...variants, ...slots }).find(([key, values]) => pattern.test(key) && values.length)?.[1]?.[0] ?? "";
+    const duration = firstValue(/duration|length|turnaround|schedule|program/i) || itemText(item).match(/\d+\s*(?:min(?:ute)?s?|hours?|weeks?|days?)/i)?.[0] || "By enquiry";
+    const warranty = firstValue(/warranty|guarantee/i);
+    const scale = firstValue(/guest|attendee|capacity|class size|group|level/i);
+    const numericPrice = typeof item.priceETB === "number" ? item.priceETB : Number(String(item.priceETB).replace(/[^\d.]/g, ""));
+    const tags = [...new Set([...(item.dynamicAttributes?.filters ?? []), ...(item.originTags ?? []), ...(item.moodTags ?? []), ...(item.dietaryTags ?? [])].map((tag) => tag.trim()).filter(Boolean))].slice(0, 4);
+    const overview = (item.description ?? "").split(/[\n•.!?]+/).map((part) => part.trim()).filter(Boolean).slice(0, 3);
+    return { duration, warranty, scale, price: Number.isFinite(numericPrice) && numericPrice > 0 ? `${group === "custom" ? "Starts from" : "From"} ${currencyPrice(item)}` : "Price on request", tags, overview: overview.length ? overview : ["Contact the business to confirm the scope and availability."] };
+  };
+  const quickFilters = group === "services" ? [{ label: "All Services", terms: [] }, ...preset.filters] : preset.filters;
+  const filtered = items.filter((item) => {
+    const text = itemText(item);
+    const categoryOk = !activeCategory || activeCategory === "All" || activeCategory === "All Services" || (serviceCategoryAliases[activeCategory] ?? [activeCategory.toLowerCase()]).some((term) => text.includes(term.toLowerCase()));
+    const filter = quickFilters.find((option) => option.label === activeFilter);
+    const filterOk = !activeFilter || !filter || (filter.label === "All Services" ? true : filter.priceOnly ? Number(String(item.priceETB).replace(/[^\d.]/g, "")) > 0 : filter.terms.some((term) => text.includes(term.toLowerCase())));
+    return categoryOk && filterOk;
+  });
+  const keyOf = (item: CafeItem) => dishLikeKey(item);
+  const openDetails = (item: CafeItem) => { setSelected(item); setSelectedPhoto(0); setSelectedVariants({}); setRequestSent(false); };
+  const selectedPhotos = selected ? dishPhotos(selected) : [];
+  const selectedDetails = selected ? detailFor(selected) : null;
+  const variantGroups = selected ? [
+    ...Object.entries(selected.dynamicAttributes?.variants ?? {}).filter(([, values]) => values.length).map(([label, options]) => ({ label, options })),
+    ...(selected.modifiers ?? []).map((modifier) => ({ label: modifier.group, options: modifier.options })),
+  ] : [];
+  const selectedCount = requestItems.length;
+  const openSelectedOrFirst = () => { const next = items.find((item) => requestItems.includes(keyOf(item))) ?? items[0]; if (next) openDetails(next); };
+  const movePhoto = (offset: number) => setSelectedPhoto((current) => selectedPhotos.length ? (current + offset + selectedPhotos.length) % selectedPhotos.length : 0);
+  const closeDetails = () => setSelected(null);
+  const toggleRequestItem = (item: CafeItem) => setRequestItems((current) => current.includes(keyOf(item)) ? current.filter((key) => key !== keyOf(item)) : [...current, keyOf(item)]);
+
+  return <>
+    <div className="mb-2 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Service categories">
+      <div className="flex w-max min-w-full gap-2 pb-1">{categories.map((category) => { const active = activeCategory === category || (!activeCategory && (category === "All" || category === "All Services")); return <button key={category} type="button" role="tab" aria-selected={active} onClick={() => setActiveCategory(category === "All" || category === "All Services" ? "" : activeCategory === category ? "" : category)} className="min-h-9 shrink-0 rounded-full border px-3 py-2 text-[10px] font-bold transition" style={{ borderColor: active ? effectivePrimary : `${effectiveAccent}55`, backgroundColor: active ? effectivePrimary : cardSurface, color: active ? getReadableTextColor(effectivePrimary) : cardInk }}>{category}</button>; })}</div>
+    </div>
+    <div className="mb-3 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Service filters">
+      <div className="flex w-max min-w-full gap-1.5 pb-1">{quickFilters.map((filter) => { const active = activeFilter === filter.label || (!activeFilter && filter.label === "All Services"); return <button key={filter.label} type="button" aria-pressed={active} onClick={() => { if (filter.label === "All Services") { setActiveCategory(""); setActiveFilter(""); } else setActiveFilter((current) => current === filter.label ? "" : filter.label); }} className="min-h-8 shrink-0 rounded-full border px-2.5 py-1.5 text-[9px] font-semibold transition" style={{ borderColor: active ? effectiveAccent : `${effectiveAccent}44`, backgroundColor: active ? `${effectiveAccent}22` : cardSurface, color: effectivePrimary }}>{filter.label}</button>; })}</div>
+    </div>
+
+    <div className="mb-2 flex items-center justify-between text-[9px] font-semibold" style={{ color: cardInk }}><span>{group === "custom" ? "Choose an offering" : "Available services"}</span><span>{filtered.length} {filtered.length === 1 ? "option" : "options"}</span></div>
+    {filtered.length ? <div className="grid grid-cols-2 gap-2.5">
+      {filtered.map((item) => {
+        const photo = dishPhotos(item)[0];
+        const detail = detailFor(item);
+        const metadata = [detail.duration !== "By enquiry" ? detail.duration : "By enquiry", detail.warranty, detail.scale].filter(Boolean).slice(0, 2);
+        return <article key={keyOf(item)} className="min-w-0 overflow-hidden rounded-2xl border shadow-sm" style={{ borderColor: `${effectiveAccent}40`, backgroundColor: cardSurface, color: cardInk }}>
+          <button type="button" onClick={() => openDetails(item)} aria-label={`View ${item.name} details`} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ color: cardInk }}>
+            <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">{photo ? <img src={photo} alt={item.name} loading="lazy" className="h-full w-full object-cover object-center" /> : <div className="grid h-full place-items-center text-[10px] font-semibold opacity-45">Service photo</div>}</div>
+            <div className="p-2.5"><h3 className="line-clamp-2 min-h-9 text-xs font-bold leading-4">{item.name || (group === "custom" ? "Offering" : "Service")}</h3><p className="mt-1 text-[10px] font-bold" style={{ color: effectivePrimary }}>{detail.price}</p>
+              {metadata.length ? <p className="mt-1 flex flex-wrap gap-x-1 text-[8px] font-medium opacity-70">{metadata.map((entry, index) => <span key={entry}>{index ? "· " : ""}{entry}</span>)}</p> : null}
+              {detail.tags.length ? <div className="mt-2 flex max-h-10 flex-wrap gap-1 overflow-hidden">{detail.tags.slice(0, 3).map((tag) => <span key={tag} className="rounded-full px-1.5 py-1 text-[8px] font-semibold" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{/warranty|verified|licensed/i.test(tag) ? "✓ " : /same.day|express|fast/i.test(tag) ? "⚡ " : "Tag · "}{tag}</span>)}</div> : null}
+            </div>
+          </button>
+          <button type="button" disabled={item.isAvailable === false} onClick={() => openDetails(item)} className="min-h-10 w-full px-2 py-2 text-[9px] font-bold disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{item.isAvailable === false ? "Currently unavailable" : preset.action}</button>
+        </article>;
+      })}
+    </div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }}>No matching options. Try another category or clear the filter.</div>}
+
+    <div className="sticky bottom-0 z-30 -mx-4 mt-3 border-t px-3 py-2.5 shadow-[0_-8px_24px_rgba(28,25,23,0.12)] backdrop-blur sm:-mx-6 sm:px-4" style={{ backgroundColor: `${cardSurface}F2`, borderColor: `${effectiveAccent}66` }}>
+      <div className="mx-auto flex max-w-3xl items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold" style={{ color: effectivePrimary }}>{preset.selectionTitle} · {selectedCount} {selectedCount === 1 ? "item" : "items"} selected</p><p className="truncate text-[9px] opacity-70" style={{ color: cardInk }}>{selectedCount ? "Review your selection and confirm availability." : "Choose an option to begin."}</p></div><button type="button" onClick={openSelectedOrFirst} disabled={!items.length} className="min-h-10 shrink-0 rounded-xl px-3 text-[9px] font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>Check Availability →</button></div>
+    </div>
+
+    {selected && selectedDetails && typeof document !== "undefined" ? createPortal(<div className="fixed inset-0 z-[250] flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onClick={closeDetails}>
+      <section role="dialog" aria-modal="true" aria-label={`${selected.name} details`} onClick={(event) => event.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border shadow-2xl sm:rounded-[28px]" style={{ backgroundColor: cardSurface, borderColor: `${effectiveAccent}66`, color: cardInk }}>
+        <header className="flex shrink-0 items-start justify-between gap-3 px-4 pb-2 pt-4"><div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em]" style={{ color: effectivePrimary }}>{group === "custom" ? "Offering details" : "Service details"}</p><h2 className="mt-1 text-lg font-semibold">{selected.name}</h2><p className="mt-1 text-xs font-bold" style={{ color: effectivePrimary }}>{selectedDetails.price}</p></div><button type="button" onClick={closeDetails} aria-label="Close details" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-xl" style={{ borderColor: `${effectiveAccent}66` }}>×</button></header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          {selectedPhotos.length ? <div className="relative mt-2 overflow-hidden rounded-2xl border" style={{ borderColor: `${effectiveAccent}44`, backgroundColor: `${effectivePrimary}08` }}><div className="aspect-[16/10] w-full"> <img src={selectedPhotos[selectedPhoto % selectedPhotos.length]} alt={`${selected.name} photo ${selectedPhoto + 1} of ${selectedPhotos.length}`} className="h-full w-full object-cover object-center" /></div>{selectedPhotos.length > 1 ? <><button type="button" aria-label="Previous photo" onClick={() => movePhoto(-1)} className="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">‹</button><button type="button" aria-label="Next photo" onClick={() => movePhoto(1)} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-2xl text-white">›</button></> : null}</div> : null}
+          {selectedPhotos.length ? <div className="mt-2 flex items-center justify-between gap-3"><p className="text-[9px] font-semibold opacity-70">Photo {selectedPhoto + 1} of {selectedPhotos.length} · {selected.name}</p><div className="flex items-center gap-1.5" aria-label="Choose photo">{selectedPhotos.map((photo, index) => <button key={`${photo}-${index}`} type="button" onClick={() => setSelectedPhoto(index)} aria-label={`Show photo ${index + 1}`} aria-pressed={selectedPhoto === index} className="h-2 w-2 rounded-full" style={{ backgroundColor: selectedPhoto === index ? effectivePrimary : `${effectiveAccent}55` }} />)}</div></div> : null}
+          <section className="mt-4"><h3 className="text-[10px] font-bold uppercase tracking-wide opacity-70">Overview</h3><ul className="mt-2 space-y-1.5 text-xs leading-5">{selectedDetails.overview.map((line, index) => <li key={`${index}-${line}`} className="flex gap-2"><span className="font-bold" style={{ color: effectivePrimary }}>✓</span><span>{line}</span></li>)}</ul></section>
+          {selectedDetails.tags.length || selectedDetails.scale || selectedDetails.warranty ? <section className="mt-4"><h3 className="text-[10px] font-bold uppercase tracking-wide opacity-70">Included / specifications</h3><div className="mt-2 flex flex-wrap gap-1.5">{[...selectedDetails.tags, selectedDetails.scale, selectedDetails.warranty].filter((value): value is string => Boolean(value)).map((value) => <span key={value} className="rounded-full px-2.5 py-1.5 text-[9px] font-semibold" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{value}</span>)}</div></section> : null}
+          {variantGroups.length ? <section className="mt-4 space-y-3"><h3 className="text-[10px] font-bold uppercase tracking-wide opacity-70">Choose options</h3>{variantGroups.map(({ label, options }) => <div key={label}><p className="mb-1.5 text-[9px] font-semibold">{label}</p><div className="flex flex-wrap gap-1.5">{options.map((option) => { const active = selectedVariants[label] === option; return <button key={option} type="button" aria-pressed={active} onClick={() => setSelectedVariants((current) => ({ ...current, [label]: option }))} className="rounded-full border px-2.5 py-1.5 text-[9px] font-semibold" style={{ borderColor: active ? effectivePrimary : `${effectiveAccent}66`, backgroundColor: active ? effectivePrimary : cardSurface, color: active ? getReadableTextColor(effectivePrimary) : cardInk }}>{option}</button>; })}</div></div>)}</section> : null}
+          <div className="mt-4 grid grid-cols-2 gap-2"><label className="text-[9px] font-bold uppercase tracking-wide opacity-70">Preferred date<input type="date" className="mt-1 w-full rounded-lg border bg-transparent px-2 py-2 text-xs font-normal" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }} /></label><label className="text-[9px] font-bold uppercase tracking-wide opacity-70">Preferred time<input type="time" className="mt-1 w-full rounded-lg border bg-transparent px-2 py-2 text-xs font-normal" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }} /></label></div>
+        </div>
+        <footer className="shrink-0 border-t p-3" style={{ borderColor: `${effectiveAccent}44`, backgroundColor: cardSurface }}><button type="button" disabled={selected.isAvailable === false} onClick={() => { toggleRequestItem(selected); setRequestSent(true); }} className="min-h-11 w-full rounded-xl px-3 text-xs font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{requestItems.includes(keyOf(selected)) ? "Selected · Update request" : preset.action}</button>{requestSent ? <p role="status" className="mt-2 rounded-lg px-2 py-1.5 text-center text-[10px] font-semibold" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>Added to your request. The business will confirm availability before any payment.</p> : null}</footer>
+      </section>
+    </div>, document.body) : null}
+  </>;
+}
+
 function ServicesGrid({ items: rawItems, currencyPrice, effectiveAccent, effectivePrimary }: { items: CafeItem[]; currencyPrice: (item: CafeItem) => string; effectiveAccent: string; effectivePrimary: string }) {
   const items = normalizePreviewItems(rawItems);
   const [activeNeed, setActiveNeed] = useState("");
@@ -1180,7 +1304,7 @@ export default function CafeLivePreview({ title, description, brandName, logoUrl
                   })}
                 </div>
               </div>
-            </> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} cafe={cafe} title={title} preview={preview} categories={categories} activeCategory={active} onSelectCategory={(category) => { setActiveCategory(category); scrollMenuToTop(); }} surface={visibleSurface} cardSurface={whiteCardSurface} surfaceInk={surfaceInk} cardInk={whiteCardInk} contactHref={emailHref || callHref} emailHref={emailHref} shareUrl={shareUrl} /> : isServices ? <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
+            </> : isHospitality ? <HospitalityRoomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} primaryInk={primaryInk} cafe={cafe} title={title} preview={preview} categories={categories} activeCategory={active} onSelectCategory={(category) => { setActiveCategory(category); scrollMenuToTop(); }} surface={visibleSurface} cardSurface={whiteCardSurface} surfaceInk={surfaceInk} cardInk={whiteCardInk} contactHref={emailHref || callHref} emailHref={emailHref} shareUrl={shareUrl} /> : isServices ? shellLabels?.serviceGroup && shellLabels.serviceSectorId ? <ServicesCustomGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} cardSurface={whiteCardSurface} cardInk={whiteCardInk} group={shellLabels.serviceGroup} sectorId={shellLabels.serviceSectorId} /> : <ServicesGrid items={items} currencyPrice={currencyPrice} effectiveAccent={effectiveAccent} effectivePrimary={effectivePrimary} /> : <>
             {(cafe.moodFilters?.length || cafe.moodFilter) ? <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-950"><span className="mr-1">{shellFilterLabel}</span>{[...(cafe.moodFilters ?? []), ...(cafe.moodFilter && !(cafe.moodFilters ?? []).includes(cafe.moodFilter) ? [cafe.moodFilter] : [])].map((filter) => <button type="button" key={filter} aria-pressed={activeMoodFilter === filter} onClick={() => setActiveMoodFilter((current) => current === filter ? "" : filter)} className={`rounded-full border px-2 py-1 text-[9px] ${activeMoodFilter === filter ? "border-amber-800 bg-amber-800 text-white" : "border-amber-300 bg-white text-amber-900"}`}>{filter}</button>)}</div> : null}
             {categoryStrip}
             <div className="mt-2 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${active || "Menu"} dishes`} onPointerDown={startCategorySwipe} onPointerMove={moveCategorySwipe} onPointerUp={finishCategorySwipe} onPointerCancel={cancelCategorySwipe} onClickCapture={(event) => { if (suppressSlideClick.current) { event.preventDefault(); event.stopPropagation(); suppressSlideClick.current = false; } }}>

@@ -562,6 +562,9 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
   const c = remainingSectorConfigs[sectorId];
   const b = c.builder;
   const serviceDomains = ["fitness", "medical-care", "professional-services", "auto-home-services", "events-creative", "education", "custom"];
+  const servicesSectorIds: RemainingSectorId[] = ["auto-service-garage", "car-wash-detailing", "phone-laptop-repair", "home-maintenance", "cleaning-housekeeping", "printing-design-copy"];
+  const customSectorIds: RemainingSectorId[] = ["event-planner-decoration", "photography-videography", "training-academy-tutoring", "laundry-dry-cleaning", "pet-care-veterinary", "custom-business-other"];
+  const serviceGroup: "services" | "custom" | undefined = servicesSectorIds.includes(sectorId) ? "services" : customSectorIds.includes(sectorId) ? "custom" : undefined;
   const inquiry = c.domain !== "retail";
   const beautyActionLabels: Partial<Record<RemainingSectorId, string>> = {
     "beauty-salon-spa": "Book Now",
@@ -602,6 +605,8 @@ export function sectorShellLabels(sectorId: RemainingSectorId, businessName: str
     beauty: c.domain === "beauty-wellness" || sectorId === "yoga-pilates-studio",
     hospitality: sectorId === "hotel-resort" || sectorId === "guesthouse-bnb",
     services: serviceDomains.includes(c.domain),
+    serviceSectorId: sectorId,
+    serviceGroup,
     inquiryNote: `Send this enquiry to ${businessName} and we will confirm availability.`,
     inquiryConfirmLabel: c.orderLabel,
   };
