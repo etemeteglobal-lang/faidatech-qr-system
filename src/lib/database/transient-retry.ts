@@ -71,6 +71,9 @@ function findErrorCode(error: unknown): string | null {
 
 export function isTransientDatabaseError(error: unknown): boolean {
   const nodes = errorNodes(error);
+  // P2010 is a raw-query execution failure, not inherently transient; preserve it
+  // for explicit diagnostics instead of retrying a malformed/unsupported query.
+  if (findErrorCode(error) === "P2010") return false;
   if (nodes.some((node) => typeof node.message === "string" && PREPARED_STATEMENT_MESSAGE.test(node.message))) return true;
   const code = findErrorCode(error);
   if (code && TRANSIENT_CODES.has(code)) return true;
@@ -81,6 +84,7 @@ export function databaseDiagnosticCode(error: unknown): string {
   const messages = errorNodes(error).map((node) => typeof node.message === "string" ? node.message : "").join(" ");
   if (PREPARED_STATEMENT_MESSAGE.test(messages)) return "DATABASE_PREPARED_STATEMENT";
   const code = findErrorCode(error);
+  if (code === "P2010") return "P2010";
   if (code && SAFE_DIAGNOSTIC_CODE.test(code)) return code;
   if (/(?:connection pool|pool.*(?:timeout|timed out)|timed out fetching.*connection)/i.test(messages)) return "DATABASE_POOL_TIMEOUT";
   if (/(?:ECONN|socket|can't reach database|unable to connect|connection reset|connection refused|unreachable)/i.test(messages)) return "DATABASE_NETWORK_FAILURE";

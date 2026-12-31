@@ -67,6 +67,20 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string; 
     );
   }
 
+  if (error instanceof Error && error.name.startsWith("PrismaClient") && databaseDiagnosticCode(error) === "P2010") {
+    const errorRequestId = requestId ?? randomUUID();
+    console.error(JSON.stringify({ event: "database_query_failure", requestId: errorRequestId, diagnosticCode: "P2010", ...(stage ? { stage } : {}) }));
+    return Response.json(
+      {
+        error: { code: "database_query_failure", message: "The database query could not be completed.", diagnosticCode: "P2010", requestId: errorRequestId, ...(stage ? { stage } : {}) },
+        code: "P2010",
+        ...(stage ? { stage } : {}),
+        requestId: errorRequestId,
+      },
+      { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
+    );
+  }
+
   if (isTransientDatabaseError(error)) {
     const errorRequestId = requestId ?? randomUUID();
     const diagnosticCode = databaseDiagnosticCode(error);

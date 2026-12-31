@@ -13,7 +13,7 @@ import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
 import { getBillingSnapshot } from "@/lib/billing/entitlements";
 import { cleanupUnreferencedTenantAssets, collectTenantAssetUrls, reconcileTenantStorageUsage } from "@/lib/storage/tenant-assets";
 import { isReservedPublicSlug, normalizePublicSlug } from "@/lib/qr/public-slug";
-import { findPublicSlugConflict, lockPublicSlug } from "@/lib/qr/slug-reservations";
+import { findPublicSlugConflict } from "@/lib/qr/slug-reservations";
 
 const idSchema = z.string().cuid();
 
@@ -123,7 +123,8 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       const slugChanged = hasSlug && existing.slug !== nextSlug;
       if (slugChanged && nextSlug) {
         stage = "slug_validation";
-        await lockPublicSlug(tx, nextSlug);
+        // These ORM unique lookups use the `slug` columns and unique indexes from
+        // the custom-slug migration; unchanged normalized slugs skip them entirely.
         if (await findPublicSlugConflict(tx, nextSlug, id)) {
           throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
         }
