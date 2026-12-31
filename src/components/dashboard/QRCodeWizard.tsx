@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import PayloadEditor from "@/components/dashboard/wizard/PayloadEditor";
 import BrandingEditor from "@/components/dashboard/wizard/BrandingEditor";
 import RestaurantMenuBuilder from "@/components/dashboard/wizard/RestaurantMenuBuilder";
@@ -369,6 +370,8 @@ export default function QRCodeWizard() {
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
+  const hospitalityEditorRef = useRef<HTMLDivElement | null>(null);
+  const [hospitalityItemHosts, setHospitalityItemHosts] = useState<HTMLElement[]>([]);
   const updateHospitalityField = (itemIndex: number, field: typeof hospitalityItemFields[number], value: string) => {
     const values = [...new Set(value.split(",").map((entry) => entry.trim()).filter(Boolean))];
     setForm((current) => ({ ...current, menuItems: current.menuItems.map((item, index) => index !== itemIndex ? item : {
@@ -443,6 +446,22 @@ export default function QRCodeWizard() {
 
   const isRestaurantDining = form.purpose === "MENU" && form.menuSectorId === "restaurant-dining";
   const isCafe = form.purpose === "MENU" && (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs));
+  const isHospitalitySector = form.purpose === "MENU" && Boolean(form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).hospitality);
+  useEffect(() => {
+    if (!isHospitalitySector) { setHospitalityItemHosts((current) => current.length ? [] : current); return; }
+    const root = hospitalityEditorRef.current;
+    if (!root) { setHospitalityItemHosts((current) => current.length ? [] : current); return; }
+    const syncHosts = () => {
+      const hosts = Array.from(root.querySelectorAll<HTMLElement>("article"))
+        .filter((article) => Array.from(article.querySelectorAll("button")).some((button) => button.textContent?.trim().startsWith("Remove item")))
+        .slice(0, form.menuItems.length);
+      setHospitalityItemHosts((current) => current.length === hosts.length && current.every((host, index) => host === hosts[index]) ? current : hosts);
+    };
+    syncHosts();
+    const observer = new MutationObserver(syncHosts);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [isHospitalitySector, form.menuItems.length, form.menuSectorId, loadingRecord, step]);
   function continueStep() {
     setError("");
     if (step === 0) {
@@ -589,6 +608,9 @@ export default function QRCodeWizard() {
 
   const qrCode = success?.data;
   const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
+  const sectorMenuBuilder = !loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3
+    ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} />
+    : null;
 
   return (
     <div className="space-y-3">
@@ -633,8 +655,15 @@ export default function QRCodeWizard() {
           {!loadingRecord && isCafe && form.menuSectorId === "juice-bar-smoothie" && step < 3 ? <JuiceMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "lounge-bar-wine" && step < 3 ? <LoungeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "catering-event-food" && step < 3 ? <CateringMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
-          {!loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3 ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} /> : null}
-          {!loadingRecord && isCafe && step < 3 && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && sectorShellLabels(form.menuSectorId as RemainingSectorId, form.branding.brandName || form.title).hospitality && form.menuItems.length ? <div className="mb-5 mt-2 space-y-2" aria-label="Details for each hospitality listing">{form.menuItems.map((item, itemIndex) => <details key={`${item.name}-${itemIndex}`} className="group rounded-xl border border-stone-200 bg-white"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-xs font-semibold text-stone-800 [&::-webkit-details-marker]:hidden"><span className="min-w-0 truncate">{item.name || `Offering ${itemIndex + 1}`} <span className="font-normal text-stone-500">· {item.category || "Category"}</span></span><span className="shrink-0 text-[10px] font-bold text-stone-500 group-open:hidden">Stay & offering details +</span><span className="hidden shrink-0 text-[10px] font-bold text-stone-500 group-open:inline">Close −</span></summary><div className="grid gap-3 border-t border-stone-200 bg-stone-50 p-3 sm:grid-cols-2">{hospitalityItemFields.map((field) => <label key={`${field.section}-${field.key}`} className="block text-xs font-semibold text-stone-700">{field.label}<input value={(item.dynamicAttributes?.[field.section]?.[field.key] ?? []).join(", ")} onChange={(event) => updateHospitalityField(itemIndex, field, event.target.value)} placeholder={field.placeholder} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>)}</div></details>)}</div> : null}
+          {isHospitalitySector && sectorMenuBuilder ? <div ref={hospitalityEditorRef} className="contents">{sectorMenuBuilder}</div> : sectorMenuBuilder}
+          {isHospitalitySector ? hospitalityItemHosts.map((host, itemIndex) => {
+            const item = form.menuItems[itemIndex];
+            if (!item) return null;
+            return createPortal(<section aria-label={`Stay & offering details for ${item.name || `offering ${itemIndex + 1}`}`} className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
+              <h4 className="text-xs font-semibold text-stone-800">Stay & offering details <span className="font-normal text-stone-500">· optional</span></h4>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">{hospitalityItemFields.map((field) => <label key={`${field.section}-${field.key}`} className="block text-xs font-semibold text-stone-700">{field.label}<input aria-label={`${field.label} for ${item.name || `offering ${itemIndex + 1}`}`} value={(item.dynamicAttributes?.[field.section]?.[field.key] ?? []).join(", ")} onChange={(event) => updateHospitalityField(itemIndex, field, event.target.value)} placeholder={field.placeholder} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-stone-500 focus:ring-4 focus:ring-stone-100" /></label>)}</div>
+            </section>, host, `hospitality-listing-fields-${itemIndex}`);
+          }) : null}
 
           {!loadingRecord && step === 0 && !menuSectorPickerOpen ? (
             <div>
