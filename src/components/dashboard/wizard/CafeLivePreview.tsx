@@ -609,13 +609,35 @@ function HospitalityRoomGrid({ items: rawItems, currencyPrice, effectiveAccent, 
     const url = new URL(shareUrl || window.location.href, window.location.origin);
     ["item", "hospitalityImage", "hospitalityImages"].forEach((key) => url.searchParams.delete(key));
     url.searchParams.set("item", deepLinkId(item));
+    const text = `${item.name} · ${currencyPrice(item)}`;
+    const payload: ShareData = { title: item.name, text, url: url.toString() };
+    const copyFallback = async () => {
+      try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* Sharing and clipboard are optional on this browser. */ }
+    };
+    if (typeof navigator.share !== "function") { await copyFallback(); return; }
     const photos = dishPhotos(item).slice(0, 3);
-    const photoText = photos.map((photo, index) => `Photo ${index + 1}: ${photo}`).join("\n");
-    const text = [`${item.name} · ${currencyPrice(item)}`, item.description?.trim() ?? "", photoText].filter(Boolean).join("\n");
-    try {
-      if (navigator.share) await navigator.share({ title: item.name, text, url: url.toString() });
-      else if (navigator.clipboard) await navigator.clipboard.writeText(`${text}\n${url.toString()}`);
-    } catch { try { await navigator.clipboard?.writeText(`${text}\n${url.toString()}`); } catch { /* Sharing is optional on this browser. */ } }
+    if (photos.length && typeof navigator.canShare === "function") {
+      try {
+        const files = await Promise.all(photos.map(async (photo, index) => {
+          const response = await fetch(photo);
+          if (!response.ok) throw new Error("Could not fetch listing photo");
+          const blob = await response.blob();
+          if (!blob.size) throw new Error("Listing photo is empty");
+          const mimeType = blob.type || "image/jpeg";
+          const extension = (mimeType.split("/")[1] || "jpeg").split(";")[0].replace(/[^a-z0-9]/gi, "") || "jpeg";
+          return new File([blob], `offering-photo-${index + 1}.${extension}`, { type: mimeType });
+        }));
+        if (navigator.canShare({ files })) {
+          try { await navigator.share({ ...payload, files }); return; }
+          catch (error) { if (error instanceof DOMException && error.name === "AbortError") return; }
+        }
+      } catch { /* Continue with the clean title, price, and short-link payload. */ }
+    }
+    try { await navigator.share(payload); }
+    catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      await copyFallback();
+    }
   };
   const movePhoto = (direction: number) => {
     const photoCount = selected ? dishPhotos(selected).length : 0;
