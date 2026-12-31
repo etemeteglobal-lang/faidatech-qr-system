@@ -42,21 +42,18 @@ async function validatedId(context: RouteContext): Promise<string> {
 
 export async function GET(request: NextRequest, context: RouteContext): Promise<Response> {
   const requestId = randomUUID();
-  let stage = "tenant_context";
+  let stage = "auth_session";
   try {
-    const qrCode = await withTransientDatabaseRetry(async () => {
-      stage = "tenant_context";
-      const tenant = await requireTenantContext(request);
-      stage = "database_configuration";
-      ensurePostgresConfigured();
-      stage = "request_validation";
-      const id = await validatedId(context);
-      stage = "qr_record_read";
-      return prisma.qRCode.findFirst({
+    const tenant = await withTransientDatabaseRetry(() => requireTenantContext(request));
+    stage = "database_configuration";
+    ensurePostgresConfigured();
+    stage = "request_validation";
+    const id = await validatedId(context);
+    stage = "prisma_read";
+    const qrCode = await withTransientDatabaseRetry(() => prisma.qRCode.findFirst({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
         include: { campaign: { select: { id: true, name: true, status: true } } },
-      });
-    });
+      }));
 
     if (!qrCode) throw new ApiError(404, "qr_not_found", "QR code not found.");
     return Response.json(
@@ -70,7 +67,7 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<Response> {
   const requestId = randomUUID();
-  let stage = "tenant_context";
+  let stage = "auth_session";
   try {
     const tenant = await withTransientDatabaseRetry(() => requireTenantContext(request));
     stage = "database_configuration";
@@ -89,6 +86,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       throw new ApiError(400, "payload_required", "Provide a matching payload when changing destinationType.");
     }
 
+    stage = "slug_validation";
     const nextSlug = hasSlug ? (normalizePublicSlug(input.slug) || null) : undefined;
     if (nextSlug && isReservedPublicSlug(nextSlug)) {
       throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
@@ -98,9 +96,9 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     // still clean up assets that were replaced by the first attempt.
     let previousPayload: unknown;
     let capturedPreviousPayload = false;
-    stage = "patch_transaction";
+    stage = "prisma_read";
     const updated = await withTransientDatabaseRetry(() => prisma.$transaction(async (tx) => {
-      stage = "patch_read_existing";
+      stage = "prisma_read";
       const existing = await tx.qRCode.findFirst({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
         select: { id: true, slug: true, destinationType: true, payload: true },
@@ -114,7 +112,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       const destinationType = input.destinationType ?? existing.destinationType;
       const parsedPayload = hasPayload ? parseDestinationPayload(destinationType, input.payload) : undefined;
       if (input.campaignId) {
-        stage = "patch_campaign_check";
+        stage = "prisma_read";
         const campaign = await tx.campaign.findFirst({
           where: { id: input.campaignId, organizationId: tenant.organizationId, deletedAt: null },
           select: { id: true },
@@ -122,25 +120,28 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
         if (!campaign) throw new ApiError(404, "campaign_not_found", "The selected campaign is unavailable.");
       }
 
-      if (nextSlug) {
-        stage = "patch_slug_check";
+      const slugChanged = hasSlug && existing.slug !== nextSlug;
+      if (slugChanged && nextSlug) {
+        stage = "slug_validation";
         await lockPublicSlug(tx, nextSlug);
         if (await findPublicSlugConflict(tx, nextSlug, id)) {
           throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
         }
       }
-      if (hasSlug && existing.slug && existing.slug !== nextSlug) {
+      if (slugChanged && existing.slug) {
         // skipDuplicates makes the history write safe if a retry races an uncertain commit.
+        stage = "slug_history_write";
         await tx.qRCodeSlugHistory.createMany({
           data: [{ slug: existing.slug, qrCodeId: id }],
           skipDuplicates: true,
         });
       }
-      if (nextSlug) {
+      if (slugChanged && nextSlug) {
+        stage = "slug_history_write";
         await tx.qRCodeSlugHistory.deleteMany({ where: { slug: nextSlug, qrCodeId: id } });
       }
 
-      stage = "patch_write";
+      stage = "update";
       const write = await tx.qRCode.updateMany({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
         data: {
@@ -151,12 +152,12 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
           ...(input.campaignId !== undefined ? { campaignId: input.campaignId } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
           ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null } : {}),
-          ...(hasSlug ? { slug: nextSlug } : {}),
+          ...(slugChanged ? { slug: nextSlug } : {}),
         },
       });
       if (write.count === 0) throw new ApiError(404, "qr_not_found", "QR code not found.");
 
-      stage = "patch_read_updated";
+      stage = "prisma_read";
       const record = await tx.qRCode.findFirst({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
         include: { campaign: { select: { id: true, name: true, status: true } } },

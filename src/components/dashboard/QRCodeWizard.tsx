@@ -89,10 +89,16 @@ const hospitalityItemFields = [
 ] as const;
 
 type SaveResponse = ApiErrorEnvelope & {
+  code?: string;
+  stage?: string;
+  requestId?: string;
+  error?: NonNullable<ApiErrorEnvelope["error"]> & { stage?: string };
   data?: { id: string; title: string; shortCode: string; slug?: string | null; destinationType: string };
   redirectUrl?: string;
   qrImageDataUrl?: string;
 };
+
+type RequestDiagnostics = { code?: string; stage?: string; requestId?: string };
 
 const beautyProfileFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"] as const;
 
@@ -399,10 +405,23 @@ export default function QRCodeWizard() {
   const [publishProgress, setPublishProgress] = useState<{ percentage: number; label: string } | null>(null);
   const publishTimerRef = useRef<number | null>(null);
   useEffect(() => () => { if (publishTimerRef.current) window.clearInterval(publishTimerRef.current); }, []);
-  const [error, setError] = useState("");
+  const [error, setErrorText] = useState("");
+  const [errorDiagnostics, setErrorDiagnostics] = useState<RequestDiagnostics | null>(null);
+  const [retryErrorAction, setRetryErrorAction] = useState<"load" | "save" | null>(null);
+  const [editLoadRetry, setEditLoadRetry] = useState(0);
   const [success, setSuccess] = useState<SaveResponse | null>(null);
   const [showPublicPreview, setShowPublicPreview] = useState(false);
   const [preferredExportFormat, setPreferredExportFormat] = useState<QrExportFormatPreference>("png");
+
+  function setError(message: string) {
+    setErrorText(message);
+    setErrorDiagnostics(null);
+    setRetryErrorAction(null);
+  }
+
+  function clearRequestError() {
+    setError("");
+  }
 
   useEffect(() => {
     if (slugManuallyEdited) return;
@@ -491,28 +510,56 @@ export default function QRCodeWizard() {
     if (!editId) return;
     let active = true;
     setLoadingRecord(true);
-    fetch(`/api/qrcodes/${encodeURIComponent(editId)}`, { cache: "no-store" })
-      .then(async (response) => {
-        const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown; slug?: string | null } };
-        if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
-        if (active) {
-          const normalizedForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
-          if (!normalizedForm || typeof normalizedForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
-          const nextForm = preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload);
-          setForm(nextForm);
-          setSlugDraft(body.data.slug ?? "");
-          setSlugManuallyEdited(Boolean(body.data.slug));
-          const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
-          const loadedSectorId = typeof loadedPayload.sectorId === "string" ? loadedPayload.sectorId : nextForm.menuSectorId;
-          const loadedBeauty = typeof loadedSectorId === "string" && loadedSectorId in remainingSectorConfigs && sectorShellLabels(loadedSectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
-          if (body.data.destinationType === "MENU" && (loadedPayload.sectorId === "restaurant-dining" || loadedBeauty)) setShowPublicPreview(true);
-          setStep(1);
+    clearRequestError();
+    void (async () => {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await fetch(`/api/qrcodes/${encodeURIComponent(editId)}`, { cache: "no-store" });
+          const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown; slug?: string | null } };
+          if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") {
+            if (response.status === 503 && attempt === 0) {
+              await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 150)));
+              continue;
+            }
+            if (active) {
+              setError(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+              if (response.status === 503) {
+                const diagnostics = { code: body.code ?? body.error?.diagnosticCode ?? body.error?.code, stage: body.stage ?? body.error?.stage, requestId: body.requestId ?? body.error?.requestId };
+                setErrorDiagnostics(Object.values(diagnostics).some(Boolean) ? diagnostics : null);
+              }
+              setRetryErrorAction("load");
+            }
+            return;
+          }
+          if (active) {
+            const normalizedForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
+            if (!normalizedForm || typeof normalizedForm !== "object") {
+              setError(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
+              setRetryErrorAction("load");
+              return;
+            }
+            const nextForm = preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload);
+            setForm(nextForm);
+            setSlugDraft(body.data.slug ?? "");
+            setSlugManuallyEdited(Boolean(body.data.slug));
+            const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
+            const loadedSectorId = typeof loadedPayload.sectorId === "string" ? loadedPayload.sectorId : nextForm.menuSectorId;
+            const loadedBeauty = typeof loadedSectorId === "string" && loadedSectorId in remainingSectorConfigs && sectorShellLabels(loadedSectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
+            if (body.data.destinationType === "MENU" && (loadedPayload.sectorId === "restaurant-dining" || loadedBeauty)) setShowPublicPreview(true);
+            setStep(1);
+          }
+          return;
+        } catch {
+          if (active) {
+            setError(t("error.couldNotLoadQrForEdit"));
+            setRetryErrorAction("load");
+          }
+          return;
         }
-      })
-      .catch(() => { if (active) setError(t("error.couldNotLoadQrForEdit")); })
-      .finally(() => { if (active) setLoadingRecord(false); });
+      }
+    })().finally(() => { if (active) setLoadingRecord(false); });
     return () => { active = false; };
-  }, [editId]);
+  }, [editId, editLoadRetry]);
 
   const selectedPurpose = purposeCards.find((card) => card.id === form.purpose);
 
@@ -573,7 +620,8 @@ export default function QRCodeWizard() {
         return { percentage: next, label: saveRetryingRef.current ? "Reconnecting… retrying your saved changes." : next < 45 ? "Saving logo & colors…" : next < 75 ? "Generating your QR code…" : "Almost done…" };
       });
     }, 180);
-    setError("");
+    clearRequestError();
+    let surfacedDiagnostics: RequestDiagnostics | null = null;
     try {
       const payload = buildDestinationPayload(form);
       const destinationType = destinationForPurpose(form.purpose);
@@ -621,10 +669,17 @@ export default function QRCodeWizard() {
         const body = (await response.json().catch(() => ({}))) as SaveResponse;
         if (!response.ok) {
           const serverMessage = body.error?.message?.trim();
-          const retryableEditFailure = Boolean(editId) && response.status === 503 && ["database_temporarily_unavailable", "database_unavailable"].includes(body.error?.code ?? "");
+          const retryableEditFailure = Boolean(editId) && response.status === 503;
           if (retryableEditFailure && attempt === 0) {
             await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 150)));
             continue;
+          }
+          if (retryableEditFailure) {
+            surfacedDiagnostics = {
+              code: body.code ?? body.error?.diagnosticCode ?? body.error?.code,
+              stage: body.stage ?? body.error?.stage,
+              requestId: body.requestId ?? body.error?.requestId,
+            };
           }
           if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
             throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
@@ -641,6 +696,8 @@ export default function QRCodeWizard() {
       if (!published) throw new Error(t("error.couldNotSaveQr"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("error.couldNotSaveQr"));
+      setErrorDiagnostics(surfacedDiagnostics);
+      setRetryErrorAction(surfacedDiagnostics && editId ? "save" : null);
     } finally {
       saveRetryingRef.current = false;
       setSaveRetrying(false);
@@ -762,7 +819,11 @@ export default function QRCodeWizard() {
           ) : null}
 
           {publishProgress ? <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"><div className="flex items-center justify-between gap-3 text-xs font-semibold text-emerald-900"><span>{publishProgress.label}</span><span>{publishProgress.percentage}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-100"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${publishProgress.percentage}%` }} /></div></div> : null}
-          {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{error}</div> : null}
+          {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p>{error}</p>
+            {errorDiagnostics ? <p className="mt-1 text-xs font-medium">Code: {errorDiagnostics.code ?? "unknown"} · Stage: {errorDiagnostics.stage ?? "unknown"} · Request ID: {errorDiagnostics.requestId ?? "unavailable"}</p> : null}
+            {retryErrorAction ? <button type="button" disabled={saving || loadingRecord} onClick={() => { if (retryErrorAction === "load") setEditLoadRetry((attempt) => attempt + 1); else void saveQrCode(); }} className="mt-2 rounded-lg border border-amber-700 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-50">Retry</button> : null}
+          </div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
 
           {!loadingRecord && step === 1 && (isRestaurantDining || isCafe) ? <div className="mb-5">{slugEditor}</div> : null}

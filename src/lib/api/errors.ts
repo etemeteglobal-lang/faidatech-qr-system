@@ -25,7 +25,10 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string; 
   if (error instanceof ApiError) {
     const errorRequestId = error.status === 503 ? requestId ?? randomUUID() : requestId;
     return Response.json(
-      { error: { code: error.code, message: error.message, ...(errorRequestId ? { requestId: errorRequestId } : {}), ...(error.status === 503 && stage ? { stage } : {}) } },
+      {
+        error: { code: error.code, message: error.message, ...(errorRequestId ? { requestId: errorRequestId } : {}), ...(error.status === 503 && stage ? { stage } : {}) },
+        ...(error.status === 503 ? { code: error.code, ...(stage ? { stage } : {}), ...(errorRequestId ? { requestId: errorRequestId } : {}) } : {}),
+      },
       { status: error.status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...(errorRequestId ? { "X-Request-Id": errorRequestId } : requestHeaders) } },
     );
   }
@@ -56,6 +59,9 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string; 
           requestId: errorRequestId,
           ...(stage ? { stage } : {}),
         },
+        code: "database_not_configured",
+        ...(stage ? { stage } : {}),
+        requestId: errorRequestId,
       },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
     );
@@ -66,7 +72,12 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string; 
     const diagnosticCode = databaseDiagnosticCode(error);
     console.error(JSON.stringify({ event: "database_transient_failure", requestId: errorRequestId, diagnosticCode, ...(stage ? { stage } : {}) }));
     return Response.json(
-      { error: { code: "database_temporarily_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) } },
+      {
+        error: { code: "database_temporarily_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) },
+        code: diagnosticCode,
+        ...(stage ? { stage } : {}),
+        requestId: errorRequestId,
+      },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
     );
   }
@@ -76,7 +87,12 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string; 
     const diagnosticCode = databaseDiagnosticCode(error);
     console.error(JSON.stringify({ event: "database_request_failure", requestId: errorRequestId, diagnosticCode, ...(stage ? { stage } : {}) }));
     return Response.json(
-      { error: { code: "database_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) } },
+      {
+        error: { code: "database_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) },
+        code: diagnosticCode,
+        ...(stage ? { stage } : {}),
+        requestId: errorRequestId,
+      },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
     );
   }
