@@ -13,14 +13,19 @@ export class ApiError extends Error {
   }
 }
 
-export function apiErrorResponse(error: unknown, options: { requestId?: string } = {}): Response {
+function safeStage(stage?: string): string | undefined {
+  return stage && /^[a-z0-9:_-]{1,48}$/i.test(stage) ? stage : undefined;
+}
+
+export function apiErrorResponse(error: unknown, options: { requestId?: string; stage?: string } = {}): Response {
   const requestId = options.requestId;
+  const stage = safeStage(options.stage);
   const requestHeaders: Record<string, string> = requestId ? { "X-Request-Id": requestId } : {};
 
   if (error instanceof ApiError) {
     const errorRequestId = error.status === 503 ? requestId ?? randomUUID() : requestId;
     return Response.json(
-      { error: { code: error.code, message: error.message, ...(errorRequestId ? { requestId: errorRequestId } : {}) } },
+      { error: { code: error.code, message: error.message, ...(errorRequestId ? { requestId: errorRequestId } : {}), ...(error.status === 503 && stage ? { stage } : {}) } },
       { status: error.status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...(errorRequestId ? { "X-Request-Id": errorRequestId } : requestHeaders) } },
     );
   }
@@ -41,7 +46,7 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string }
     );
   }
 
-  if (error instanceof Error && /POSTGRES_URL or DATABASE_URL is not configured|POSTGRES_URL is not configured/.test(error.message)) {
+  if (error instanceof Error && /DATABASE_URL or POSTGRES_URL is not configured|POSTGRES_URL or DATABASE_URL is not configured|POSTGRES_URL is not configured/.test(error.message)) {
     const errorRequestId = requestId ?? randomUUID();
     return Response.json(
       {
@@ -49,6 +54,7 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string }
           code: "database_not_configured",
           message: "Configure the external PostgreSQL connection before using QR services.",
           requestId: errorRequestId,
+          ...(stage ? { stage } : {}),
         },
       },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
@@ -58,9 +64,9 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string }
   if (isTransientDatabaseError(error)) {
     const errorRequestId = requestId ?? randomUUID();
     const diagnosticCode = databaseDiagnosticCode(error);
-    console.error(JSON.stringify({ event: "database_transient_failure", requestId: errorRequestId, diagnosticCode }));
+    console.error(JSON.stringify({ event: "database_transient_failure", requestId: errorRequestId, diagnosticCode, ...(stage ? { stage } : {}) }));
     return Response.json(
-      { error: { code: "database_temporarily_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId } },
+      { error: { code: "database_temporarily_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) } },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
     );
   }
@@ -68,14 +74,14 @@ export function apiErrorResponse(error: unknown, options: { requestId?: string }
   if (error instanceof Error && error.name.startsWith("PrismaClient")) {
     const errorRequestId = requestId ?? randomUUID();
     const diagnosticCode = databaseDiagnosticCode(error);
-    console.error(JSON.stringify({ event: "database_request_failure", requestId: errorRequestId, diagnosticCode }));
+    console.error(JSON.stringify({ event: "database_request_failure", requestId: errorRequestId, diagnosticCode, ...(stage ? { stage } : {}) }));
     return Response.json(
-      { error: { code: "database_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId } },
+      { error: { code: "database_unavailable", message: "The database is temporarily unavailable.", diagnosticCode, requestId: errorRequestId, ...(stage ? { stage } : {}) } },
       { status: 503, headers: { "Cache-Control": "no-store", "X-Request-Id": errorRequestId } },
     );
   }
 
-  console.error("FaidATech API request failed", error);
+  console.error(JSON.stringify({ event: "api_request_failure", ...(requestId ? { requestId } : {}), ...(stage ? { stage } : {}), errorName: error instanceof Error ? error.name : "UnknownError" }));
   return Response.json(
     { error: { code: "internal_error", message: "The request could not be completed." } },
     { status: 500, headers: { "Cache-Control": "no-store", ...requestHeaders } },

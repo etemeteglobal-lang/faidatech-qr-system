@@ -44,10 +44,14 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest): Promise<Response> {
   const requestId = randomUUID();
+  let stage = "tenant_context";
   try {
     return await withTransientDatabaseRetry(async () => {
+      stage = "tenant_context";
       const tenant = await requireTenantContext(request);
+      stage = "database_configuration";
       ensurePostgresConfigured();
+      stage = "query_validation";
       const query = listQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
 
       const baseWhere: Prisma.QRCodeWhereInput = {
@@ -74,7 +78,8 @@ export async function GET(request: NextRequest): Promise<Response> {
       };
       const now = new Date();
 
-      const [qrCodes, totalCount, totalQrCodes, activeQrCodes, totalScans, scanGroups] = await Promise.all([
+      stage = "list_summary_batch";
+      const [qrCodes, totalCount, totalQrCodes, activeQrCodes, totalScans, scanGroups] = await prisma.$transaction([
         prisma.qRCode.findMany({
           where: listWhere,
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -104,6 +109,7 @@ export async function GET(request: NextRequest): Promise<Response> {
         }),
       ]);
 
+      stage = "top_scan_details";
       const scanCodeIds = scanGroups.map((group) => group.qrCodeId);
       const scanCodeDetails = scanCodeIds.length
         ? await prisma.qRCode.findMany({
@@ -114,7 +120,8 @@ export async function GET(request: NextRequest): Promise<Response> {
       const scanCodeById = new Map(scanCodeDetails.map((record) => [record.id, record]));
       const topScans = scanGroups.flatMap((group) => {
         const record = scanCodeById.get(group.qrCodeId);
-        return record ? [{ ...record, scanCount: group._count.qrCodeId }] : [];
+        const scanCount = typeof group._count === "object" ? group._count.qrCodeId ?? 0 : 0;
+        return record ? [{ ...record, scanCount }] : [];
       });
       const nextOffset = query.offset + qrCodes.length < totalCount ? query.offset + qrCodes.length : null;
 
@@ -129,7 +136,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       );
     });
   } catch (error) {
-    return apiErrorResponse(error, { requestId });
+    return apiErrorResponse(error, { requestId, stage });
   }
 }
 

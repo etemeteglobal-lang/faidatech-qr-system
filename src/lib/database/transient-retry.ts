@@ -21,10 +21,13 @@ const TRANSIENT_CODES = new Set([
   "08006",
   "08007",
   "08P01",
+  "42P05", // Prepared statement already exists (transaction pooler incompatibility)
+  "26000", // Prepared statement does not exist
 ]);
 
-const CONNECTION_MESSAGE = /(?:connection (?:pool|to (?:the )?database|was|has been|terminated|closed|refused)|database server.*(?:timeout|unavailable)|can't reach database server|unable to connect to (?:the )?database|timed out fetching.*connection|socket hang up|connection reset|too many (?:database )?connections)/i;
-const SAFE_DIAGNOSTIC_CODE = /^(?:P\d{4}|E[A-Z]+|57P0[13]|53300|0800[0-7]|08P01|DATABASE_POOL_TIMEOUT|DATABASE_NETWORK_FAILURE)$/;
+const CONNECTION_MESSAGE = /(?:connection (?:pool|to (?:the )?database|was|has been|terminated|closed|refused)|database server.*(?:timeout|unavailable)|can't reach database server|unable to connect to (?:the )?database|timed out fetching.*connection|socket hang up|connection reset|too many (?:database )?connections|pool.*(?:timeout|timed out))/i;
+const PREPARED_STATEMENT_MESSAGE = /prepared statement.{0,100}(?:already exists|does not exist|not found|unsupported)|(?:already exists|does not exist).{0,100}prepared statement/i;
+const SAFE_DIAGNOSTIC_CODE = /^(?:P\d{4}|E[A-Z]+|57P0[13]|53300|0800[0-7]|08P01|42P05|26000|DATABASE_POOL_TIMEOUT|DATABASE_NETWORK_FAILURE|DATABASE_PREPARED_STATEMENT)$/;
 
 type ErrorNode = { code?: unknown; errorCode?: unknown; message?: unknown; cause?: unknown; meta?: unknown; originalCode?: unknown };
 
@@ -58,7 +61,7 @@ function findErrorCode(error: unknown): string | null {
         : null;
     if (candidate && (TRANSIENT_CODES.has(candidate) || /^P\d{4}$/.test(candidate) || /^08[A-Z0-9]{3}$/.test(candidate))) return candidate;
     if (typeof node.message === "string") {
-      const match = node.message.match(/\b(?:P\d{4}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|57P01|57P03|53300|08000|08001|08003|08004|08006|08007|08P01)\b/i);
+      const match = node.message.match(/\b(?:P\d{4}|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EPIPE|57P01|57P03|53300|08000|08001|08003|08004|08006|08007|08P01|42P05|26000)\b/i);
       if (match) return match[0].toUpperCase();
     }
   }
@@ -66,15 +69,18 @@ function findErrorCode(error: unknown): string | null {
 }
 
 export function isTransientDatabaseError(error: unknown): boolean {
+  const nodes = errorNodes(error);
+  if (nodes.some((node) => typeof node.message === "string" && PREPARED_STATEMENT_MESSAGE.test(node.message))) return true;
   const code = findErrorCode(error);
   if (code && TRANSIENT_CODES.has(code)) return true;
-  return errorNodes(error).some((node) => typeof node.message === "string" && CONNECTION_MESSAGE.test(node.message));
+  return nodes.some((node) => typeof node.message === "string" && CONNECTION_MESSAGE.test(node.message));
 }
 
 export function databaseDiagnosticCode(error: unknown): string {
+  const messages = errorNodes(error).map((node) => typeof node.message === "string" ? node.message : "").join(" ");
+  if (PREPARED_STATEMENT_MESSAGE.test(messages)) return "DATABASE_PREPARED_STATEMENT";
   const code = findErrorCode(error);
   if (code && SAFE_DIAGNOSTIC_CODE.test(code)) return code;
-  const messages = errorNodes(error).map((node) => typeof node.message === "string" ? node.message : "").join(" ");
   if (/(?:connection pool|pool.*(?:timeout|timed out)|timed out fetching.*connection)/i.test(messages)) return "DATABASE_POOL_TIMEOUT";
   if (/(?:ECONN|socket|can't reach database|unable to connect|connection reset|connection refused|unreachable)/i.test(messages)) return "DATABASE_NETWORK_FAILURE";
   return "DATABASE_UNKNOWN";

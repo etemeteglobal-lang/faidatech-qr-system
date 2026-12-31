@@ -373,6 +373,7 @@ export default function QRCodeWizard() {
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [slugCheck, setSlugCheck] = useState<{ available: boolean; reserved: boolean; suggestions: string[] } | null>(null);
   const [slugCheckPending, setSlugCheckPending] = useState(false);
+  const [slugCheckUnavailable, setSlugCheckUnavailable] = useState(false);
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
   const hospitalityEditorRef = useRef<HTMLDivElement | null>(null);
@@ -392,7 +393,9 @@ export default function QRCodeWizard() {
   const [editId, setEditId] = useState<string | null>(null);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveRetrying, setSaveRetrying] = useState(false);
   const savingRef = useRef(false);
+  const saveRetryingRef = useRef(false);
   const [publishProgress, setPublishProgress] = useState<{ percentage: number; label: string } | null>(null);
   const publishTimerRef = useRef<number | null>(null);
   useEffect(() => () => { if (publishTimerRef.current) window.clearInterval(publishTimerRef.current); }, []);
@@ -405,6 +408,7 @@ export default function QRCodeWizard() {
     if (slugManuallyEdited) return;
     setSlugDraft(normalizePublicSlug(form.branding.brandName || form.title));
     setSlugCheck(null);
+    setSlugCheckUnavailable(false);
   }, [form.branding.brandName, form.title, slugManuallyEdited]);
 
   useEffect(() => {
@@ -412,22 +416,48 @@ export default function QRCodeWizard() {
     if (!slug) {
       setSlugCheck(null);
       setSlugCheckPending(false);
+      setSlugCheckUnavailable(false);
       return;
     }
     const controller = new AbortController();
     let active = true;
     setSlugCheckPending(true);
+    setSlugCheckUnavailable(false);
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ slug });
       if (editId) params.set("excludeId", editId);
-      void fetch(`/api/qrcodes/slug-check?${params}`, { cache: "no-store", signal: controller.signal })
-        .then(async (response) => {
-          const body = await response.json().catch(() => ({})) as { data?: { available: boolean; reserved: boolean; suggestions: string[] } };
-          if (active && response.ok && body.data) setSlugCheck(body.data);
-          else if (active) setSlugCheck(null);
-        })
-        .catch(() => { if (active) setSlugCheck(null); })
-        .finally(() => { if (active) setSlugCheckPending(false); });
+      void (async () => {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const response = await fetch(`/api/qrcodes/slug-check?${params}`, { cache: "no-store", signal: controller.signal });
+            const body = await response.json().catch(() => ({})) as { data?: { available: boolean; reserved: boolean; suggestions: string[] }; error?: { code?: string } };
+            if (response.ok && body.data) {
+              if (active) setSlugCheck(body.data);
+              return;
+            }
+            const retryable = response.status === 503 && ["database_temporarily_unavailable", "database_unavailable"].includes(body.error?.code ?? "");
+            if (retryable && attempt === 0) {
+              await new Promise((resolve) => window.setTimeout(resolve, 250 + Math.floor(Math.random() * 120)));
+              continue;
+            }
+            if (active) {
+              setSlugCheck(null);
+              setSlugCheckUnavailable(retryable || response.status >= 500);
+            }
+            return;
+          } catch {
+            if (!active || controller.signal.aborted) return;
+            if (attempt === 0) {
+              await new Promise((resolve) => window.setTimeout(resolve, 250 + Math.floor(Math.random() * 120)));
+              continue;
+            }
+            if (active) {
+              setSlugCheck(null);
+              setSlugCheckUnavailable(true);
+            }
+          }
+        }
+      })().finally(() => { if (active) setSlugCheckPending(false); });
     }, 300);
     return () => {
       active = false;
@@ -532,58 +562,88 @@ export default function QRCodeWizard() {
 
     savingRef.current = true;
     setSaving(true);
+    setSaveRetrying(false);
+    saveRetryingRef.current = false;
     setPublishProgress({ percentage: 8, label: "Preparing your menu…" });
     if (publishTimerRef.current) window.clearInterval(publishTimerRef.current);
     publishTimerRef.current = window.setInterval(() => {
       setPublishProgress((current) => {
         if (!current || current.percentage >= 90) return current;
         const next = Math.min(90, current.percentage + Math.max(1, Math.round((92 - current.percentage) * 0.08)));
-        return { percentage: next, label: next < 45 ? "Saving logo & colors…" : next < 75 ? "Generating your QR code…" : "Almost done…" };
+        return { percentage: next, label: saveRetryingRef.current ? "Reconnecting… retrying your saved changes." : next < 45 ? "Saving logo & colors…" : next < 75 ? "Generating your QR code…" : "Almost done…" };
       });
     }, 180);
     setError("");
     try {
       const payload = buildDestinationPayload(form);
       const destinationType = destinationForPurpose(form.purpose);
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 30000);
-      let response: Response;
-      try {
-        response = await fetch(editId ? `/api/qrcodes/${encodeURIComponent(editId)}` : "/api/qrcodes", {
-          method: editId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: form.title.trim(),
-            description: form.description.trim() || null,
-            destinationType,
-            payload,
-            slug: normalizePublicSlug(slugDraft) || null,
-          }),
-          signal: controller.signal,
-        });
-      } catch (reason) {
-        if (reason instanceof DOMException && reason.name === "AbortError") {
-          throw new Error("The request timed out. Check your connection and try again — your menu was not saved twice.");
+      const method = editId ? "PATCH" : "POST";
+      const saveUrl = editId ? `/api/qrcodes/${encodeURIComponent(editId)}` : "/api/qrcodes";
+      const requestBody = JSON.stringify({
+        title: form.title.trim(),
+        description: form.description.trim() || null,
+        destinationType,
+        payload,
+        slug: normalizePublicSlug(slugDraft) || null,
+      });
+      const maxAttempts = editId ? 2 : 1;
+      let published = false;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (attempt > 0) {
+          saveRetryingRef.current = true;
+          setSaveRetrying(true);
+          setPublishProgress((current) => ({ percentage: Math.max(current?.percentage ?? 8, 25), label: "Reconnecting… retrying your saved changes." }));
         }
-        throw reason;
-      } finally {
-        window.clearTimeout(timeout);
-      }
-      const body = (await response.json().catch(() => ({}))) as SaveResponse;
-      if (!response.ok) {
-        const serverMessage = body.error?.message?.trim();
-        if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
-          throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 30000);
+        let response: Response;
+        try {
+          response = await fetch(saveUrl, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: requestBody,
+            signal: controller.signal,
+          });
+        } catch (reason) {
+          if (editId && attempt === 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 150)));
+            continue;
+          }
+          if (reason instanceof DOMException && reason.name === "AbortError") {
+            throw new Error("The request timed out. Your changes are still in the form; retry saving when your connection is stable.");
+          }
+          throw reason;
+        } finally {
+          window.clearTimeout(timeout);
         }
-        if ((response.status === 400 || response.status === 409) && serverMessage) throw new Error(serverMessage);
-        throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
+
+        const body = (await response.json().catch(() => ({}))) as SaveResponse;
+        if (!response.ok) {
+          const serverMessage = body.error?.message?.trim();
+          const retryableEditFailure = Boolean(editId) && response.status === 503 && ["database_temporarily_unavailable", "database_unavailable"].includes(body.error?.code ?? "");
+          if (retryableEditFailure && attempt === 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 150)));
+            continue;
+          }
+          if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
+            throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
+          }
+          if ((response.status === 400 || response.status === 409) && serverMessage) throw new Error(serverMessage);
+          throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
+        }
+        setPublishProgress({ percentage: 100, label: "Published" });
+        setSuccess(body);
+        setStep(3);
+        published = true;
+        break;
       }
-      setPublishProgress({ percentage: 100, label: "Published" });
-      setSuccess(body);
-      setStep(3);
+      if (!published) throw new Error(t("error.couldNotSaveQr"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("error.couldNotSaveQr"));
     } finally {
+      saveRetryingRef.current = false;
+      setSaveRetrying(false);
       if (publishTimerRef.current) { window.clearInterval(publishTimerRef.current); publishTimerRef.current = null; }
       setPublishProgress((current) => current && current.percentage >= 100 ? current : null);
       window.setTimeout(() => setPublishProgress(null), 900);
@@ -660,11 +720,11 @@ export default function QRCodeWizard() {
 
   const slugEditor = <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
     <label className="block text-sm font-semibold text-faida-navy" htmlFor="qr-public-slug">Slug / Handle <span className="font-normal text-faida-slate">· optional</span>
-      <input id="qr-public-slug" autoComplete="off" maxLength={80} value={slugDraft} onChange={(event) => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugDraft(normalizePublicSlug(event.target.value)); }} placeholder={normalizePublicSlug(form.branding.brandName || form.title) || "your-business"} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100" />
+      <input id="qr-public-slug" autoComplete="off" maxLength={80} value={slugDraft} onChange={(event) => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugCheckUnavailable(false); setSlugDraft(normalizePublicSlug(event.target.value)); }} placeholder={normalizePublicSlug(form.branding.brandName || form.title) || "your-business"} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100" />
     </label>
     <p className="mt-2 break-all text-xs text-faida-slate">Canonical path: <span className="font-mono font-semibold text-faida-navy">/{activeSlug || "your-handle"}</span>. Existing <span className="font-mono">/r/&lt;code&gt;</span> links remain available.</p>
     <div role="status" aria-live="polite" className="mt-2 text-xs font-semibold">
-      {slugCheckPending ? <span className="text-slate-500">Checking handle…</span> : slugCheck?.reserved ? <span className="text-rose-700">Reserved system path.</span> : slugCheck?.available ? <span className="text-emerald-800">Handle is available.</span> : slugCheck ? <span className="text-amber-800">Handle is already in use.</span> : null}
+      {saveRetrying ? <span className="text-sky-800">Reconnecting… retrying your saved changes.</span> : slugCheckPending ? <span className="text-slate-500">Checking handle…</span> : slugCheck?.reserved ? <span className="text-rose-700">Reserved system path.</span> : slugCheck?.available ? <span className="text-emerald-800">Handle is available.</span> : slugCheck ? <span className="text-amber-800">Handle is already in use.</span> : slugCheckUnavailable ? <span className="text-amber-800">Could not check right now. We’ll verify this handle when you save.</span> : null}
     </div>
     {slugCheck && !slugCheck.available && slugCheck.suggestions.length ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-slate-600">Try:</span>{slugCheck.suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugDraft(suggestion); }} className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-emerald-900 hover:bg-emerald-100">{suggestion}</button>)}</div> : null}
   </div>;

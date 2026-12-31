@@ -1,9 +1,11 @@
 import { Prisma, type DestinationType } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/api/errors";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
+import { withTransientDatabaseRetry } from "@/lib/database/transient-retry";
 import { ensurePostgresConfigured, prisma } from "@/lib/prisma";
 import { readBrandIdentity } from "@/lib/qr/brand";
 import { destinationTypeSchema, parseDestinationPayload } from "@/lib/qr/payload-schemas";
@@ -39,44 +41,45 @@ async function validatedId(context: RouteContext): Promise<string> {
 }
 
 export async function GET(request: NextRequest, context: RouteContext): Promise<Response> {
+  const requestId = randomUUID();
+  let stage = "tenant_context";
   try {
-    const tenant = await requireTenantContext(request);
-    ensurePostgresConfigured();
-    const id = await validatedId(context);
-    const qrCode = await prisma.qRCode.findFirst({
-      where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      include: { campaign: { select: { id: true, name: true, status: true } } },
+    const qrCode = await withTransientDatabaseRetry(async () => {
+      stage = "tenant_context";
+      const tenant = await requireTenantContext(request);
+      stage = "database_configuration";
+      ensurePostgresConfigured();
+      stage = "request_validation";
+      const id = await validatedId(context);
+      stage = "qr_record_read";
+      return prisma.qRCode.findFirst({
+        where: { id, organizationId: tenant.organizationId, deletedAt: null },
+        include: { campaign: { select: { id: true, name: true, status: true } } },
+      });
     });
 
-    if (!qrCode) {
-      throw new ApiError(404, "qr_not_found", "QR code not found.");
-    }
-
+    if (!qrCode) throw new ApiError(404, "qr_not_found", "QR code not found.");
     return Response.json(
       { data: qrCode },
-      { headers: { "Cache-Control": "private, no-store" } },
+      { headers: { "Cache-Control": "private, no-store", "X-Request-Id": requestId } },
     );
   } catch (error) {
-    return apiErrorResponse(error);
+    return apiErrorResponse(error, { requestId, stage });
   }
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<Response> {
+  const requestId = randomUUID();
+  let stage = "tenant_context";
   try {
-    const tenant = await requireTenantContext(request);
+    const tenant = await withTransientDatabaseRetry(() => requireTenantContext(request));
+    stage = "database_configuration";
     ensurePostgresConfigured();
+    stage = "request_validation";
     const id = await validatedId(context);
     const input = patchQrCodeSchema.parse(await readJsonBody(request));
     if (Object.keys(input).length === 0) {
       throw new ApiError(400, "empty_update", "Provide at least one field to update.");
-    }
-
-    const existing = await prisma.qRCode.findFirst({
-      where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      select: { id: true, slug: true, destinationType: true, payload: true },
-    });
-    if (!existing) {
-      throw new ApiError(404, "qr_not_found", "QR code not found.");
     }
 
     const hasType = Object.prototype.hasOwnProperty.call(input, "destinationType");
@@ -86,70 +89,84 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       throw new ApiError(400, "payload_required", "Provide a matching payload when changing destinationType.");
     }
 
-    const destinationType = input.destinationType ?? existing.destinationType;
     const nextSlug = hasSlug ? (normalizePublicSlug(input.slug) || null) : undefined;
     if (nextSlug && isReservedPublicSlug(nextSlug)) {
       throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
     }
-    const parsedPayload = hasPayload
-      ? parseDestinationPayload(destinationType, input.payload)
-      : undefined;
 
-    if (input.campaignId) {
-      const campaign = await prisma.campaign.findFirst({
-        where: {
-          id: input.campaignId,
-          organizationId: tenant.organizationId,
-          deletedAt: null,
-        },
-        select: { id: true },
+    // Capture this before writes so a retry after an uncertain transaction response can
+    // still clean up assets that were replaced by the first attempt.
+    let previousPayload: unknown;
+    let capturedPreviousPayload = false;
+    stage = "patch_transaction";
+    const updated = await withTransientDatabaseRetry(() => prisma.$transaction(async (tx) => {
+      stage = "patch_read_existing";
+      const existing = await tx.qRCode.findFirst({
+        where: { id, organizationId: tenant.organizationId, deletedAt: null },
+        select: { id: true, slug: true, destinationType: true, payload: true },
       });
-      if (!campaign) {
-        throw new ApiError(404, "campaign_not_found", "The selected campaign is unavailable.");
+      if (!existing) throw new ApiError(404, "qr_not_found", "QR code not found.");
+      if (!capturedPreviousPayload) {
+        previousPayload = existing.payload;
+        capturedPreviousPayload = true;
       }
-    }
 
-    await prisma.$transaction(async (tx) => {
+      const destinationType = input.destinationType ?? existing.destinationType;
+      const parsedPayload = hasPayload ? parseDestinationPayload(destinationType, input.payload) : undefined;
+      if (input.campaignId) {
+        stage = "patch_campaign_check";
+        const campaign = await tx.campaign.findFirst({
+          where: { id: input.campaignId, organizationId: tenant.organizationId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!campaign) throw new ApiError(404, "campaign_not_found", "The selected campaign is unavailable.");
+      }
+
       if (nextSlug) {
+        stage = "patch_slug_check";
         await lockPublicSlug(tx, nextSlug);
         if (await findPublicSlugConflict(tx, nextSlug, id)) {
           throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
         }
       }
       if (hasSlug && existing.slug && existing.slug !== nextSlug) {
-        await tx.qRCodeSlugHistory.create({ data: { slug: existing.slug, qrCodeId: id } });
+        // skipDuplicates makes the history write safe if a retry races an uncertain commit.
+        await tx.qRCodeSlugHistory.createMany({
+          data: [{ slug: existing.slug, qrCodeId: id }],
+          skipDuplicates: true,
+        });
       }
       if (nextSlug) {
         await tx.qRCodeSlugHistory.deleteMany({ where: { slug: nextSlug, qrCodeId: id } });
       }
-      await tx.qRCode.updateMany({
+
+      stage = "patch_write";
+      const write = await tx.qRCode.updateMany({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
         data: {
           ...(input.title !== undefined ? { title: input.title } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.destinationType !== undefined
-            ? { destinationType: input.destinationType as DestinationType }
-            : {}),
+          ...(input.destinationType !== undefined ? { destinationType: input.destinationType as DestinationType } : {}),
           ...(parsedPayload !== undefined ? { payload: parsedPayload as Prisma.InputJsonValue } : {}),
           ...(input.campaignId !== undefined ? { campaignId: input.campaignId } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-          ...(input.expiresAt !== undefined
-            ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null }
-            : {}),
+          ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null } : {}),
           ...(hasSlug ? { slug: nextSlug } : {}),
         },
       });
-    });
+      if (write.count === 0) throw new ApiError(404, "qr_not_found", "QR code not found.");
 
-    const updated = await prisma.qRCode.findFirst({
-      where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      include: { campaign: { select: { id: true, name: true, status: true } } },
-    });
-    if (!updated) {
-      throw new ApiError(404, "qr_not_found", "QR code not found.");
-    }
+      stage = "patch_read_updated";
+      const record = await tx.qRCode.findFirst({
+        where: { id, organizationId: tenant.organizationId, deletedAt: null },
+        include: { campaign: { select: { id: true, name: true, status: true } } },
+      });
+      if (!record) throw new ApiError(404, "qr_not_found", "QR code not found.");
+      return record;
+    }));
+
     if (hasPayload) {
-      const previousAssets = collectTenantAssetUrls([existing.payload], tenant.organizationId);
+      const previousAssets = collectTenantAssetUrls([previousPayload], tenant.organizationId);
       const nextAssets = collectTenantAssetUrls([updated.payload], tenant.organizationId);
       const replacedAssets = [...previousAssets].filter((url) => !nextAssets.has(url));
       if (replacedAssets.length) {
@@ -162,6 +179,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
         }
       }
     }
+
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/qrcodes");
     revalidatePath("/dashboard/analytics");
@@ -181,6 +199,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const qrForeground = (vCardStyle || restaurantStyle || cafeStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(updated.payload)?.qrForeground;
+    stage = "qr_image_generation";
     const qrImageDataUrl = await generateQrImageDataUrl(
       updated.shortCode,
       qrForeground,
@@ -196,10 +215,10 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
 
     return Response.json(
       { data: updated, qrImageDataUrl },
-      { headers: { "Cache-Control": "private, no-store" } },
+      { headers: { "Cache-Control": "private, no-store", "X-Request-Id": requestId } },
     );
   } catch (error) {
-    return apiErrorResponse(error);
+    return apiErrorResponse(error, { requestId, stage });
   }
 }
 

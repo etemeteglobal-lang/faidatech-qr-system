@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 
-const configuredUrl = process.env.POSTGRES_URL ?? process.env.DATABASE_URL;
+// Migrations should use a direct/session connection, not the runtime transaction pooler.
+const configuredUrl = process.env.DIRECT_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!configuredUrl) {
-  console.error("POSTGRES_URL or DATABASE_URL is not configured; migration command was not run.");
+  console.error("DIRECT_URL, DATABASE_URL, or POSTGRES_URL is not configured; migration command was not run.");
   process.exit(1);
 }
 
@@ -18,7 +19,7 @@ try {
   url.searchParams.set("sslcert", caCertificatePath);
   secureUrl = url.toString();
 } catch {
-  console.error("POSTGRES_URL must be a valid PostgreSQL connection URL; migration command was not run.");
+  console.error("The configured PostgreSQL connection URL is invalid; migration command was not run.");
   process.exit(1);
 }
 
@@ -34,7 +35,7 @@ const schemaArgs = args.some((argument) => argument === "--schema" || argument.s
 const prismaCli = `${process.cwd().replace(/\\/g, "/")}/node_modules/prisma/build/index.js`;
 const result = spawnSync(process.execPath, [prismaCli, ...args, ...schemaArgs], {
   cwd: process.cwd(),
-  env: { ...process.env, POSTGRES_URL: secureUrl, DATABASE_URL: secureUrl },
+  env: { ...process.env, POSTGRES_URL: secureUrl, DATABASE_URL: secureUrl, DIRECT_URL: secureUrl },
   stdio: "inherit",
 });
 
