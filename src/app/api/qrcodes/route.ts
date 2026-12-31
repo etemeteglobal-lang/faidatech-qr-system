@@ -141,20 +141,27 @@ export async function GET(request: NextRequest): Promise<Response> {
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
+  const requestId = randomUUID();
+  let stage = "tenant_context";
   try {
     const tenant = await requireTenantContext(request);
+    stage = "database_configuration";
     ensurePostgresConfigured();
+    stage = "payload_validation";
     const input = createQrCodeSchema.parse(await readJsonBody(request));
     const payload = parseDestinationPayload(input.destinationType, input.payload);
+    stage = "slug_validation";
     const slug = input.slug === undefined
       ? (normalizePublicSlug(input.title) || "business")
       : (normalizePublicSlug(input.slug) || null);
     if (slug && isReservedPublicSlug(slug)) {
       throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
     }
+    stage = "quota_check";
     await assertDynamicQrQuota(tenant.organizationId);
 
     if (input.campaignId) {
+      stage = "campaign_check";
       const campaign = await prisma.campaign.findFirst({
         where: {
           id: input.campaignId,
@@ -186,9 +193,11 @@ export async function POST(request: NextRequest): Promise<Response> {
       const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
       const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
       const qrForeground = (vCardStyle || restaurantStyle || cafeStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(payload)?.qrForeground;
+      stage = "qr_image_generation";
       const qrImageDataUrl = await generateQrImageDataUrl(shortCode, qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle, slug);
 
       try {
+        stage = "slug_validation";
         const qrCode = await prisma.$transaction(async (tx) => {
           if (slug) {
             await lockPublicSlug(tx, slug);
@@ -196,6 +205,7 @@ export async function POST(request: NextRequest): Promise<Response> {
               throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
             }
           }
+          stage = "create_record";
           return tx.qRCode.create({
             data: {
               organizationId: tenant.organizationId,
@@ -211,6 +221,7 @@ export async function POST(request: NextRequest): Promise<Response> {
             include: { campaign: { select: { id: true, name: true, status: true } } },
           });
         });
+        stage = "usage_increment";
         await incrementDynamicQrUsage(tenant.organizationId);
         revalidatePath("/dashboard");
         revalidatePath("/dashboard/qrcodes");
@@ -220,7 +231,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
         return Response.json(
           { data: qrCode, redirectUrl, qrImageDataUrl },
-          { status: 201, headers: { "Cache-Control": "private, no-store" } },
+          { status: 201, headers: { "Cache-Control": "private, no-store", "X-Request-Id": requestId } },
         );
       } catch (error) {
         if (!isUniqueConstraintError(error) || attempt === 2) {
@@ -231,6 +242,6 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     throw new ApiError(500, "short_code_generation_failed", "Could not allocate a unique QR code.");
   } catch (error) {
-    return apiErrorResponse(error);
+    return apiErrorResponse(error, { requestId, stage });
   }
 }

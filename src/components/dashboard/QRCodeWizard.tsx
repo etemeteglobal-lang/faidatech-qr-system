@@ -92,13 +92,13 @@ type SaveResponse = ApiErrorEnvelope & {
   code?: string;
   stage?: string;
   requestId?: string;
-  error?: NonNullable<ApiErrorEnvelope["error"]> & { stage?: string };
+  error?: NonNullable<ApiErrorEnvelope["error"]> & { stage?: string; diagnosticCode?: string; requestId?: string };
   data?: { id: string; title: string; shortCode: string; slug?: string | null; destinationType: string };
   redirectUrl?: string;
   qrImageDataUrl?: string;
 };
 
-type RequestDiagnostics = { code?: string; stage?: string; requestId?: string };
+type RequestDiagnostics = { status?: number; code?: string; diagnosticCode?: string; stage?: string; requestId?: string };
 
 const beautyProfileFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"] as const;
 
@@ -248,6 +248,7 @@ function MobilePreview({ form, publicPath }: { form: WizardForm; publicPath: str
   const isLoungePreview = purpose === "MENU" && form.menuSectorId === "lounge-bar-wine";
   const isCateringPreview = purpose === "MENU" && form.menuSectorId === "catering-event-food";
   const remainingSectorPreviewId = purpose === "MENU" && form.menuSectorId && form.menuSectorId in remainingSectorConfigs ? (form.menuSectorId as RemainingSectorId) : null;
+  const isCompactServicePreview = Boolean(remainingSectorPreviewId && sectorShellLabels(remainingSectorPreviewId, form.branding.brandName || form.title).services);
   const isCafeLikePreview = isCafePreview || isBakeryPreview || isFastFoodPreview || isJuicePreview || isLoungePreview || isCateringPreview || Boolean(remainingSectorPreviewId);
   const isCleanMenuPreview = isRestaurantPreview || isCafeLikePreview;
   const purposeCard = purposeCards.find((card) => card.id === purpose);
@@ -288,8 +289,28 @@ function MobilePreview({ form, publicPath }: { form: WizardForm; publicPath: str
 
   return (
     <aside className={`flex min-h-0 flex-col overflow-hidden ${isCleanMenuPreview ? "border-0 bg-transparent p-0 shadow-none lg:h-full lg:max-h-full" : "rounded-[28px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5 max-h-[70dvh] lg:max-h-[calc(100dvh-7rem)]"}`}>
+      {isCompactServicePreview ? <style jsx global>{`
+        [data-service-preview-density="true"] #cafe-preview article > button > div:nth-child(2) > p:nth-of-type(1) {
+          font-size: 8px !important;
+          line-height: 1.25 !important;
+          overflow-wrap: anywhere;
+        }
+        [data-service-preview-density="true"] #cafe-preview article > button > div:nth-child(2) > div:last-child {
+          max-height: none !important;
+          gap: 3px !important;
+          overflow: visible !important;
+        }
+        [data-service-preview-density="true"] #cafe-preview article > button > div:nth-child(2) > div:last-child > span {
+          max-width: 100%;
+          padding: 2px 5px !important;
+          font-size: 7px !important;
+          line-height: 1.15 !important;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      `}</style> : null}
       <div className={isCleanMenuPreview ? "hidden" : "flex items-center justify-between"}><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-faida-teal">{t("preview.live")}</p><p className="mt-1 text-xs text-faida-slate">{t("preview.updates")}</p></div><span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-xs font-bold text-faida-slate">↗</span></div>
-      <div role="region" aria-label={t("preview.live")} tabIndex={0} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isCleanMenuPreview ? `mt-0 flex items-center justify-center overflow-hidden${isCafeLikePreview ? " py-2" : ""}` : "mt-4 overflow-y-auto"}`}>
+      <div role="region" aria-label={t("preview.live")} tabIndex={0} data-service-preview-density={isCompactServicePreview ? "true" : undefined} className={`min-h-0 flex-1 overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-faida-teal ${isCleanMenuPreview ? `mt-0 flex items-center justify-center overflow-hidden${isCafeLikePreview ? " py-2" : ""}` : "mt-4 overflow-y-auto"}`}>
       {purpose === "MENU" && remainingSectorPreviewId ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={(form as unknown as Record<string, import("@/components/dashboard/wizard/sectors").SectorSettings>)[sectorSettingsKey(remainingSectorPreviewId) ?? "cafe"] ?? form.cafe} items={form.menuItems} preview shareUrl={publicPath} shellLabels={sectorShellLabels(remainingSectorPreviewId, form.branding.brandName || form.title)} /> : purpose === "MENU" && form.menuSectorId === "juice-bar-smoothie" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.juice} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "lounge-bar-wine" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.lounge} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "catering-event-food" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.catering} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "bakery-pastry" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.bakery} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "fast-food-takeaway" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.fastfood} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "restaurant-dining" ? <RestaurantLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} restaurant={form.restaurant} items={form.menuItems} preview /> : purpose === "MENU" && form.menuSectorId === "cafe-coffee-shop" ? <CafeLivePreview title={form.title} description={form.description} brandName={form.branding.brandName || form.title} logoUrl={form.branding.logoUrl} accentColor={form.branding.accentColor} cafe={form.cafe} items={form.menuItems} preview /> : purpose === "SECTOR_PROFILE" ? <SectorVisitorPreview form={form} title={title} description={description} brandName={brandName} /> : <div className="mx-auto mt-1 w-full max-w-[292px] rounded-[34px] border-[7px] border-faida-navy bg-faida-navy p-1.5 shadow-xl">
         <div className="dashboard-preview-visitor-canvas overflow-hidden rounded-[25px] bg-[#f7faf9]">
           <div className="flex h-8 items-center justify-center bg-white"><span className="h-1.5 w-14 rounded-full bg-slate-200" /></div>
@@ -720,22 +741,23 @@ export default function QRCodeWizard() {
         if (!response.ok) {
           const serverMessage = body.error?.message?.trim();
           const retryableEditFailure = Boolean(editId) && response.status === 503;
+          const apiCode = body.error?.code ?? body.code;
+          const diagnostics: RequestDiagnostics = {
+            status: response.status,
+            code: apiCode,
+            diagnosticCode: body.error?.diagnosticCode ?? (body.code && body.code !== apiCode ? body.code : undefined),
+            stage: body.stage ?? body.error?.stage,
+            requestId: body.requestId ?? body.error?.requestId,
+          };
+          surfacedDiagnostics = diagnostics;
           if (retryableEditFailure && attempt === 0) {
             await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.floor(Math.random() * 150)));
             continue;
           }
-          if (retryableEditFailure) {
-            surfacedDiagnostics = {
-              code: body.code ?? body.error?.diagnosticCode ?? body.error?.code,
-              stage: body.stage ?? body.error?.stage,
-              requestId: body.requestId ?? body.error?.requestId,
-            };
-          }
           if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
             throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
           }
-          if ((response.status === 400 || response.status === 409) && serverMessage) throw new Error(serverMessage);
-          throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
+          throw new Error(serverMessage || localizedApiError(body, "error.couldNotSaveQr", t));
         }
         setPublishProgress({ percentage: 100, label: "Published" });
         setSuccess(body);
@@ -871,7 +893,7 @@ export default function QRCodeWizard() {
           {publishProgress ? <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"><div className="flex items-center justify-between gap-3 text-xs font-semibold text-emerald-900"><span>{publishProgress.label}</span><span>{publishProgress.percentage}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-100"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${publishProgress.percentage}%` }} /></div></div> : null}
           {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <p>{error}</p>
-            {errorDiagnostics ? <p className="mt-1 text-xs font-medium">Code: {errorDiagnostics.code ?? "unknown"} · Stage: {errorDiagnostics.stage ?? "unknown"} · Request ID: {errorDiagnostics.requestId ?? "unavailable"}</p> : null}
+            {errorDiagnostics ? <p className="mt-1 text-xs font-medium">{errorDiagnostics.status ? `HTTP ${errorDiagnostics.status}` : null}{errorDiagnostics.code ? ` · Code: ${errorDiagnostics.code}` : null}{errorDiagnostics.diagnosticCode ? ` · Diagnostic: ${errorDiagnostics.diagnosticCode}` : null}{errorDiagnostics.stage ? ` · Stage: ${errorDiagnostics.stage}` : null}{errorDiagnostics.requestId ? ` · Request ID: ${errorDiagnostics.requestId}` : null}</p> : null}
             {retryErrorAction ? <button type="button" disabled={saving || loadingRecord} onClick={() => { if (retryErrorAction === "load") setEditLoadRetry((attempt) => attempt + 1); else void saveQrCode(); }} className="mt-2 rounded-lg border border-amber-700 px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-50">Retry</button> : null}
           </div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}

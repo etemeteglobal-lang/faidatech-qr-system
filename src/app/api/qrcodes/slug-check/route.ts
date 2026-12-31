@@ -35,6 +35,13 @@ export async function GET(request: NextRequest): Promise<Response> {
         if (!owned) throw new ApiError(404, "qr_not_found", "QR code not found.");
       }
 
+      if (!slug) {
+        return Response.json(
+          { data: { slug: "", available: true, reserved: false, suggestions: [] } },
+          { headers: { "Cache-Control": "private, no-store", "X-Request-Id": requestId } },
+        );
+      }
+
       const suggestionCandidates = suggestPublicSlugs(slug || rawSlug || "business");
       const candidates = [...new Set([slug, ...suggestionCandidates].filter(Boolean))].slice(0, 12);
       const reserved = isReservedPublicSlug(slug);
