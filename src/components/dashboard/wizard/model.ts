@@ -466,6 +466,10 @@ function vCardShapeFrom(value: string): WizardForm["vcard"]["profileImageShape"]
 function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: SectorSettings, sectorId: RemainingSectorId): SectorSettings {
   const payments = Array.isArray(exp.paymentMethods) ? exp.paymentMethods : [];
   const contact = asRecord(exp.contact);
+  const messagingFields = Object.fromEntries(["messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"].flatMap((field) => {
+    const value = exp[field] !== undefined ? exp[field] : contact[field];
+    return value === undefined ? [] : [[field, value]];
+  }));
   const extras = Object.fromEntries(remainingSectorConfigs[sectorId].extras.map((extra) => {
     if (extra.kind === "toggleNote") return [extra.key, exp[extra.key] === true];
     return [extra.key, stringAt(exp, extra.key)];
@@ -476,10 +480,10 @@ function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: Se
     hours: stringAt(exp, "hours") || fallback.hours, isOpen: exp.isOpen !== false,
     tableCount: typeof exp.tableCount === "number" ? String(exp.tableCount) : "", address: stringAt(exp, "address"),
     contactPhone: stringAt(contact, "phone"), contactEmail: stringAt(contact, "email"),
-    socialLinks: Array.isArray(contact.socialLinks) ? (contact.socialLinks as SectorSettings["socialLinks"]) : [],
-    socialProfiles: contact.socialProfiles as SectorSettings["socialProfiles"] ?? {},
-    socialMainPage: contact.socialMainPage as SectorSettings["socialMainPage"] ?? {},
-    customSocialLinks: Array.isArray(contact.customSocialLinks) ? (contact.customSocialLinks as SectorSettings["customSocialLinks"]) : [],
+    socialLinks: Array.isArray(exp.socialLinks) ? (exp.socialLinks as SectorSettings["socialLinks"]) : Array.isArray(contact.socialLinks) ? (contact.socialLinks as SectorSettings["socialLinks"]) : [],
+    socialProfiles: (exp.socialProfiles ?? contact.socialProfiles) as SectorSettings["socialProfiles"] ?? {},
+    socialMainPage: (exp.socialMainPage ?? contact.socialMainPage) as SectorSettings["socialMainPage"] ?? {},
+    customSocialLinks: Array.isArray(exp.customSocialLinks) ? (exp.customSocialLinks as SectorSettings["customSocialLinks"]) : Array.isArray(contact.customSocialLinks) ? (contact.customSocialLinks as SectorSettings["customSocialLinks"]) : [],
     countryRegion: stringAt(exp, "countryRegion") || fallback.countryRegion, currency: stringAt(exp, "currency") || fallback.currency,
     moodFilter: "", moodFilters: [],
     wifiEnabled: remainingSectorConfigs[sectorId].builder.showWifi ? asRecord(exp.wifi).enabled === true : false, wifiSsid: stringAt(asRecord(exp.wifi), "ssid"), wifiPassword: stringAt(asRecord(exp.wifi), "password"),
@@ -498,6 +502,7 @@ function sectorSettingsFromExperience(exp: Record<string, unknown>, fallback: Se
     centerLogo: exp.centerLogo !== false, badgeTemplate: stringAt(exp, 'badgeTemplate') || fallback.badgeTemplate,
     dynamicAttributes: dynamicAttributesFrom(exp.dynamicAttributes) ?? fallback.dynamicAttributes,
     ...extras,
+    ...messagingFields,
   };
 }
 
@@ -1555,9 +1560,11 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
         }
       : undefined;
     const cafeSettingsForPayload: CafeSettings = form.menuSectorId === "bakery-pastry" ? form.bakery : form.menuSectorId === "fast-food-takeaway" ? form.fastfood : form.menuSectorId === "juice-bar-smoothie" ? form.juice : form.menuSectorId === "lounge-bar-wine" ? form.lounge : form.menuSectorId === "catering-event-food" ? form.catering : form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys ? ((form as unknown as Record<string, SectorSettings>)[remainingSectorSettingsKeys[form.menuSectorId as RemainingSectorId]] ?? form.cafe) : form.cafe;
+    const genericSettingsRecord = cafeSettingsForPayload as unknown as Record<string, unknown>;
+    const messagingContactFields = Object.fromEntries(["messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"].flatMap((field) => genericSettingsRecord[field] === undefined ? [] : [[field, genericSettingsRecord[field]]]));
     const cafe = (form.menuSectorId === "cafe-coffee-shop" || form.menuSectorId === "bakery-pastry" || form.menuSectorId === "fast-food-takeaway" || form.menuSectorId === "juice-bar-smoothie" || form.menuSectorId === "lounge-bar-wine" || form.menuSectorId === "catering-event-food" || (form.menuSectorId && form.menuSectorId in remainingSectorExperienceKeys)) ? {
       tagline: optional(cafeSettingsForPayload.tagline), heroImageUrl: optionalWebUrl(cafeSettingsForPayload.heroImageUrl), vibeTags: cafeSettingsForPayload.vibeTags.map((tag) => tag.trim()).filter(Boolean), hours: optional(cafeSettingsForPayload.hours), isOpen: cafeSettingsForPayload.isOpen,
-      tableCount: cafeSettingsForPayload.tableCount.trim() ? Number(cafeSettingsForPayload.tableCount) : undefined, address: optional(cafeSettingsForPayload.address), contact: { phone: optional(cafeSettingsForPayload.contactPhone), email: optional(cafeSettingsForPayload.contactEmail), socialLinks: [...(cafeSettingsForPayload.customSocialLinks ?? []), ...cafeSettingsForPayload.socialLinks].filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })), socialProfiles: cafeSettingsForPayload.socialProfiles, socialMainPage: cafeSettingsForPayload.socialMainPage, customSocialLinks: cafeSettingsForPayload.customSocialLinks ?? [] },
+      tableCount: cafeSettingsForPayload.tableCount.trim() ? Number(cafeSettingsForPayload.tableCount) : undefined, address: optional(cafeSettingsForPayload.address), contact: { phone: optional(cafeSettingsForPayload.contactPhone), email: optional(cafeSettingsForPayload.contactEmail), socialLinks: [...(cafeSettingsForPayload.customSocialLinks ?? []), ...cafeSettingsForPayload.socialLinks].filter((link) => link.label.trim() && link.url.trim()).map((link) => ({ platform: link.platform.trim() || "Custom", label: link.label.trim(), url: link.url.trim() })), socialProfiles: cafeSettingsForPayload.socialProfiles, socialMainPage: cafeSettingsForPayload.socialMainPage, customSocialLinks: cafeSettingsForPayload.customSocialLinks ?? [], ...messagingContactFields },
       wifi: { enabled: cafeSettingsForPayload.wifiEnabled, ssid: optional(cafeSettingsForPayload.wifiSsid), password: optional(cafeSettingsForPayload.wifiPassword) }, categoryOrder: categoryNames, sortMode: cafeSettingsForPayload.sortMode,
       tableOrdering: { enabled: cafeSettingsForPayload.tableOrderingEnabled, from: cafeSettingsForPayload.tableNumberFrom.trim() ? Number(cafeSettingsForPayload.tableNumberFrom) : undefined, to: cafeSettingsForPayload.tableNumberTo.trim() ? Number(cafeSettingsForPayload.tableNumberTo) : undefined },
       countryRegion: optional(cafeSettingsForPayload.countryRegion), currency: cafeSettingsForPayload.currency.trim().toUpperCase() || "ETB", moodFilter: optional(cafeSettingsForPayload.moodFilter), moodFilters: cafeSettingsForPayload.moodFilters.filter((value): value is "High Energy" | "Cozy" | "Iced" | "Low Caffeine" => ["High Energy", "Cozy", "Iced", "Low Caffeine"].includes(value)),
@@ -1579,7 +1586,9 @@ export function buildDestinationPayload(form: WizardForm): Record<string, unknow
       // Non-food sectors never persist cafe defaults: no Wi-Fi (unless the sector allows it), no table ordering, no cafe mood filters.
       const cfg = remainingSectorConfigs[sectorId];
       const wifi = (cafe as unknown as Record<string, unknown>).wifi as Record<string, unknown> | undefined;
+      const socialMessagingFields = Object.fromEntries(["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"].flatMap((field) => (sectorSettings as unknown as Record<string, unknown>)[field] === undefined ? [] : [[field, (sectorSettings as unknown as Record<string, unknown>)[field]]]));
       sectorExperiences[remainingSectorExperienceKeys[sectorId]] = { ...(cafe as object), ...extras,
+        ...socialMessagingFields,
         wifi: cfg.builder.showWifi ? wifi : { enabled: false },
         tableOrdering: { enabled: sectorSettings.tableOrderingEnabled === true },
         moodFilter: undefined, moodFilters: [],

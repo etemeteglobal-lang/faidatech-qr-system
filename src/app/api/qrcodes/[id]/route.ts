@@ -12,7 +12,7 @@ import { destinationTypeSchema, parseDestinationPayload } from "@/lib/qr/payload
 import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
 import { getBillingSnapshot } from "@/lib/billing/entitlements";
 import { cleanupUnreferencedTenantAssets, collectTenantAssetUrls, reconcileTenantStorageUsage } from "@/lib/storage/tenant-assets";
-import { isReservedPublicSlug, normalizePublicSlug } from "@/lib/qr/public-slug";
+import { validateOptionalPublicSlug } from "@/lib/qr/public-slug";
 import { findPublicSlugConflict } from "@/lib/qr/slug-reservations";
 
 const idSchema = z.string().cuid();
@@ -87,8 +87,12 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     }
 
     stage = "slug_validation";
-    const nextSlug = hasSlug ? (normalizePublicSlug(input.slug) || null) : undefined;
-    if (nextSlug && isReservedPublicSlug(nextSlug)) {
+    const slugValidation = hasSlug ? validateOptionalPublicSlug(input.slug) : null;
+    if (slugValidation?.invalid) {
+      throw new ApiError(400, "slug_invalid", "Enter a valid handle using letters, numbers, and hyphens.");
+    }
+    const nextSlug = hasSlug ? slugValidation?.slug ?? null : undefined;
+    if (slugValidation?.reserved) {
       throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
     }
 
@@ -97,7 +101,9 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     let previousPayload: unknown;
     let capturedPreviousPayload = false;
     stage = "prisma_read";
-    const updated = await withTransientDatabaseRetry(() => prisma.$transaction(async (tx) => {
+    let updated;
+    try {
+      updated = await withTransientDatabaseRetry(() => prisma.$transaction(async (tx) => {
       stage = "prisma_read";
       const existing = await tx.qRCode.findFirst({
         where: { id, organizationId: tenant.organizationId, deletedAt: null },
@@ -165,7 +171,14 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       });
       if (!record) throw new ApiError(404, "qr_not_found", "QR code not found.");
       return record;
-    }));
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+    } catch (error) {
+      if (hasSlug && nextSlug && typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        stage = "slug_validation";
+        throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
+      }
+      throw error;
+    }
 
     if (hasPayload) {
       const previousAssets = collectTenantAssetUrls([previousPayload], tenant.organizationId);

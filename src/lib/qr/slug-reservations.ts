@@ -1,13 +1,8 @@
 import type { Prisma } from "@prisma/client";
 
-type SlugReservationClient = Pick<Prisma.TransactionClient, "qRCode" | "qRCodeSlugHistory" | "$queryRaw">;
+type SlugReservationClient = Pick<Prisma.TransactionClient, "qRCode" | "qRCodeSlugHistory">;
 
-export async function lockPublicSlug(client: SlugReservationClient, slug: string): Promise<void> {
-  // Current handles and retired aliases live in separate tables. Serialize writes
-  // for the same normalized slug so the cross-table availability check is safe.
-  await client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${slug}))`;
-}
-
+/** Current handles and retired aliases are checked through ORM unique indexes only. */
 export async function findPublicSlugConflict(
   client: SlugReservationClient,
   slug: string,

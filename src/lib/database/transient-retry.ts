@@ -5,6 +5,7 @@ const TRANSIENT_CODES = new Set([
   "P1017", // Server closed connection
   "P2024", // Connection pool timed out
   "P2028", // Transaction API error (often a transient timeout/closed transaction)
+  "P2034", // Serializable transaction conflict; the transaction was rolled back
   "P2037", // Too many database connections
   "ECONNRESET",
   "ECONNREFUSED",

@@ -5,7 +5,7 @@ import { ApiError, apiErrorResponse } from "@/lib/api/errors";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { withTransientDatabaseRetry } from "@/lib/database/transient-retry";
 import { ensurePostgresConfigured, prisma } from "@/lib/prisma";
-import { isReservedPublicSlug, normalizePublicSlug, suggestPublicSlugs } from "@/lib/qr/public-slug";
+import { isReservedPublicSlug, suggestPublicSlugs, validateOptionalPublicSlug } from "@/lib/qr/public-slug";
 
 const idSchema = z.string().cuid();
 
@@ -22,7 +22,9 @@ export async function GET(request: NextRequest): Promise<Response> {
       ensurePostgresConfigured();
       stage = "input_validation";
       const rawSlug = request.nextUrl.searchParams.get("slug") ?? "";
-      const slug = normalizePublicSlug(rawSlug);
+      const slugValidation = validateOptionalPublicSlug(rawSlug);
+      if (slugValidation.invalid) throw new ApiError(400, "slug_invalid", "Enter a valid handle using letters, numbers, and hyphens.");
+      const slug = slugValidation.slug ?? "";
       const rawExcludeId = request.nextUrl.searchParams.get("excludeId")?.trim();
       const excludeId = rawExcludeId ? idSchema.parse(rawExcludeId) : undefined;
 

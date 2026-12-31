@@ -43,6 +43,23 @@ export function isReservedPublicSlug(value: unknown): boolean {
   return RESERVED_PUBLIC_SLUGS.has(slug);
 }
 
+export type OptionalPublicSlugResult = {
+  slug: string | null;
+  invalid: boolean;
+  reserved: boolean;
+};
+
+/** Blank is optional; a non-empty value that sanitizes to nothing is invalid. */
+export function validateOptionalPublicSlug(value: unknown): OptionalPublicSlugResult {
+  if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
+    return { slug: null, invalid: false, reserved: false };
+  }
+  if (typeof value !== "string") return { slug: null, invalid: true, reserved: false };
+  const slug = normalizePublicSlug(value);
+  if (!slug || !isValidPublicSlugPath(slug)) return { slug: null, invalid: true, reserved: false };
+  return { slug, invalid: false, reserved: RESERVED_PUBLIC_SLUGS.has(slug) };
+}
+
 export function suggestPublicSlugs(value: unknown): string[] {
   const base = normalizePublicSlug(value) || "business";
   const withSuffix = (suffix: string) => {

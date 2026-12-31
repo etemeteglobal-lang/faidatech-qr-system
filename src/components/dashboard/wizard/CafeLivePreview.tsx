@@ -810,7 +810,7 @@ function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, e
     const overview = (item.description ?? "").split(/[\n•.!?]+/).map((part) => part.trim()).filter(Boolean).slice(0, 3);
     return { duration, warranty, scale, price: Number.isFinite(numericPrice) && numericPrice > 0 ? `${group === "custom" ? "Starts from" : "From"} ${currencyPrice(item)}` : "Price on request", tags, overview: overview.length ? overview : ["Contact the business to confirm the scope and availability."] };
   };
-  const quickFilters = group === "services" ? [{ label: "All Services", terms: [] }, ...preset.filters] : preset.filters;
+  const quickFilters = group === "services" ? [{ label: "All Services", terms: [] }, ...preset.filters.filter((filter) => filter.label !== "All Services")] : preset.filters;
   const filtered = items.filter((item) => {
     const text = itemText(item);
     const categoryOk = !activeCategory || activeCategory === "All" || activeCategory === "All Services" || (serviceCategoryAliases[activeCategory] ?? [activeCategory.toLowerCase()]).some((term) => text.includes(term.toLowerCase()));
@@ -849,12 +849,12 @@ function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, e
         return <article key={keyOf(item)} className="min-w-0 overflow-hidden rounded-2xl border shadow-sm" style={{ borderColor: `${effectiveAccent}40`, backgroundColor: cardSurface, color: cardInk }}>
           <button type="button" onClick={() => openDetails(item)} aria-label={`View ${item.name} details`} className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px]" style={{ color: cardInk }}>
             <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100">{photo ? <img src={photo} alt={item.name} loading="lazy" className="h-full w-full object-cover object-center" /> : <div className="grid h-full place-items-center text-[10px] font-semibold opacity-45">Service photo</div>}</div>
-            <div className="p-2.5"><h3 className="line-clamp-2 min-h-9 text-xs font-bold leading-4">{item.name || (group === "custom" ? "Offering" : "Service")}</h3><p className="mt-1 text-[10px] font-bold" style={{ color: effectivePrimary }}>{detail.price}</p>
-              {metadata.length ? <p className="mt-1 flex flex-wrap gap-x-1 text-[8px] font-medium opacity-70">{metadata.map((entry, index) => <span key={entry}>{index ? "· " : ""}{entry}</span>)}</p> : null}
-              {detail.tags.length ? <div className="mt-2 flex max-h-10 flex-wrap gap-1 overflow-hidden">{detail.tags.slice(0, 3).map((tag) => <span key={tag} className="rounded-full px-1.5 py-1 text-[8px] font-semibold" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{/warranty|verified|licensed/i.test(tag) ? "✓ " : /same.day|express|fast/i.test(tag) ? "⚡ " : "Tag · "}{tag}</span>)}</div> : null}
+            <div className="min-w-0 p-2.5"><h3 className="min-h-8 whitespace-normal break-words text-xs font-bold leading-4">{item.name || (group === "custom" ? "Offering" : "Service")}</h3><p className="mt-1 break-words text-[10px] font-bold leading-3.5" style={{ color: effectivePrimary }}>{detail.price}</p>
+              {metadata.length ? <p className="mt-1 flex min-w-0 flex-wrap gap-x-1 text-[8px] font-medium leading-3 opacity-70">{metadata.map((entry, index) => <span key={entry} className="min-w-0 break-words">{index ? "· " : ""}{entry}</span>)}</p> : null}
+              {detail.tags.length ? <div className="mt-1.5 flex min-w-0 flex-wrap gap-1">{detail.tags.slice(0, 2).map((tag) => <span key={tag} className="max-w-full whitespace-normal break-words rounded-full px-1.5 py-1 text-[8px] font-semibold leading-3" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{/warranty|verified|licensed/i.test(tag) ? "✓ " : /same.day|express|fast/i.test(tag) ? "⚡ " : "Tag · "}{tag}</span>)}</div> : null}
             </div>
           </button>
-          <button type="button" disabled={item.isAvailable === false} onClick={() => openDetails(item)} className="min-h-10 w-full px-2 py-2 text-[9px] font-bold disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{item.isAvailable === false ? "Currently unavailable" : preset.action}</button>
+          <button type="button" disabled={item.isAvailable === false} onClick={() => openDetails(item)} className="min-h-10 w-full whitespace-normal break-words px-2 py-2 text-[9px] font-bold leading-tight disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{item.isAvailable === false ? "Currently unavailable" : preset.action}</button>
         </article>;
       })}
     </div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }}>No matching options. Try another category or clear the filter.</div>}

@@ -12,8 +12,8 @@ import { readBrandIdentity } from "@/lib/qr/brand";
 import { parseDestinationPayload, destinationTypeSchema } from "@/lib/qr/payload-schemas";
 import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
 import { createShortCode, getPublicQrUrl } from "@/lib/qr/short-code";
-import { isReservedPublicSlug, normalizePublicSlug } from "@/lib/qr/public-slug";
-import { findPublicSlugConflict, lockPublicSlug } from "@/lib/qr/slug-reservations";
+import { validateOptionalPublicSlug } from "@/lib/qr/public-slug";
+import { findPublicSlugConflict } from "@/lib/qr/slug-reservations";
 
 const createQrCodeSchema = z
   .object({
@@ -151,12 +151,14 @@ export async function POST(request: NextRequest): Promise<Response> {
     const input = createQrCodeSchema.parse(await readJsonBody(request));
     const payload = parseDestinationPayload(input.destinationType, input.payload);
     stage = "slug_validation";
-    const slug = input.slug === undefined
-      ? (normalizePublicSlug(input.title) || "business")
-      : (normalizePublicSlug(input.slug) || null);
-    if (slug && isReservedPublicSlug(slug)) {
+    const slugValidation = validateOptionalPublicSlug(input.slug === undefined ? input.title : input.slug);
+    if (slugValidation.invalid) {
+      throw new ApiError(400, "slug_invalid", "Enter a valid handle using letters, numbers, and hyphens.");
+    }
+    if (slugValidation.reserved) {
       throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
     }
+    const slug = slugValidation.slug ?? (input.slug === undefined ? "business" : null);
     stage = "quota_check";
     await assertDynamicQrQuota(tenant.organizationId);
 
@@ -200,7 +202,6 @@ export async function POST(request: NextRequest): Promise<Response> {
         stage = "slug_validation";
         const qrCode = await prisma.$transaction(async (tx) => {
           if (slug) {
-            await lockPublicSlug(tx, slug);
             if (await findPublicSlugConflict(tx, slug)) {
               throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
             }
@@ -220,7 +221,7 @@ export async function POST(request: NextRequest): Promise<Response> {
             },
             include: { campaign: { select: { id: true, name: true, status: true } } },
           });
-        });
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
         stage = "usage_increment";
         await incrementDynamicQrUsage(tenant.organizationId);
         revalidatePath("/dashboard");
@@ -234,9 +235,15 @@ export async function POST(request: NextRequest): Promise<Response> {
           { status: 201, headers: { "Cache-Control": "private, no-store", "X-Request-Id": requestId } },
         );
       } catch (error) {
-        if (!isUniqueConstraintError(error) || attempt === 2) {
-          throw error;
+        const serializationConflict = typeof error === "object" && error !== null && "code" in error && error.code === "P2034";
+        if (isUniqueConstraintError(error) && slug) {
+          stage = "slug_validation";
+          if (await findPublicSlugConflict(prisma, slug)) {
+            throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
+          }
+          stage = "create_record";
         }
+        if ((!isUniqueConstraintError(error) && !serializationConflict) || attempt === 2) throw error;
       }
     }
 

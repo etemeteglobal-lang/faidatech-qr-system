@@ -99,6 +99,7 @@ type SaveResponse = ApiErrorEnvelope & {
 };
 
 type RequestDiagnostics = { status?: number; code?: string; diagnosticCode?: string; stage?: string; requestId?: string };
+const CREATE_DRAFT_STORAGE_KEY = "faidatech:qr-wizard:create-draft:v1";
 
 const beautyProfileFields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"] as const;
 
@@ -199,6 +200,55 @@ function preserveHospitalitySocialHydration(form: WizardForm, payload: unknown):
   }
 
   return { ...form, [settingsKey]: hydratedSettings } as WizardForm;
+}
+
+function preserveSocialMessagingHydration(form: WizardForm, payload: unknown): WizardForm {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return form;
+  const raw = payload as Record<string, unknown>;
+  const sectorId = typeof raw.sectorId === "string" ? raw.sectorId : form.menuSectorId;
+  if (!sectorId || !(sectorId in remainingSectorConfigs)) return form;
+  const settingsKey = sectorSettingsKey(sectorId as RemainingSectorId) ?? "cafe";
+  const fields = ["socialProfiles", "socialMainPage", "socialLinks", "customSocialLinks", "messagingProfiles", "messagingMainPage", "messagingLinks", "customMessagingLinks"] as const;
+  const sources: Record<string, unknown>[] = [];
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || Array.isArray(value) || depth > 7) return;
+    const record = value as Record<string, unknown>;
+    if (fields.some((field) => Object.prototype.hasOwnProperty.call(record, field))) sources.push(record);
+    Object.values(record).forEach((child) => { if (child && typeof child === "object") visit(child, depth + 1); });
+  };
+  visit(raw, 0);
+  if (!sources.length) return form;
+
+  const current = (form as unknown as Record<string, unknown>)[settingsKey];
+  const hydrated = { ...(current && typeof current === "object" && !Array.isArray(current) ? current as Record<string, unknown> : {}) };
+  for (const field of ["socialProfiles", "messagingProfiles"] as const) {
+    const saved: Record<string, unknown> = {};
+    for (const source of [...sources].reverse()) {
+      const value = source[field];
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+        if (typeof entry === "string" && entry.trim()) saved[key] = entry;
+        else if (typeof entry !== "string") saved[key] = entry;
+      }
+    }
+    const currentMap = hydrated[field] && typeof hydrated[field] === "object" && !Array.isArray(hydrated[field]) ? hydrated[field] as Record<string, unknown> : {};
+    if (Object.keys(saved).length) hydrated[field] = { ...currentMap, ...saved };
+  }
+  for (const field of ["socialMainPage", "messagingMainPage"] as const) {
+    const saved: Record<string, unknown> = {};
+    for (const source of [...sources].reverse()) {
+      const value = source[field];
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      for (const [key, entry] of Object.entries(value as Record<string, unknown>)) if (typeof entry === "boolean") saved[key] = entry;
+    }
+    const currentMap = hydrated[field] && typeof hydrated[field] === "object" && !Array.isArray(hydrated[field]) ? hydrated[field] as Record<string, unknown> : {};
+    if (Object.keys(saved).length) hydrated[field] = { ...currentMap, ...saved };
+  }
+  for (const field of ["socialLinks", "customSocialLinks", "messagingLinks", "customMessagingLinks"] as const) {
+    const saved = sources.map((source) => source[field]).find((value) => Array.isArray(value) && value.length) as unknown[] | undefined;
+    if (saved) hydrated[field] = saved;
+  }
+  return { ...form, [settingsKey]: hydrated } as WizardForm;
 }
 
 function SectorVisitorPreview({ form, title, description, brandName }: { form: WizardForm; title: string; description: string; brandName: string }) {
@@ -457,6 +507,7 @@ export default function QRCodeWizard() {
   const [saving, setSaving] = useState(false);
   const [saveRetrying, setSaveRetrying] = useState(false);
   const savingRef = useRef(false);
+  const createDraftReadyRef = useRef(false);
   const saveRetryingRef = useRef(false);
   const [publishProgress, setPublishProgress] = useState<{ percentage: number; label: string } | null>(null);
   const publishTimerRef = useRef<number | null>(null);
@@ -563,6 +614,46 @@ export default function QRCodeWizard() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("edit")?.trim() || editId) {
+      createDraftReadyRef.current = true;
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(CREATE_DRAFT_STORAGE_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved) as { savedAt?: number; form?: unknown; slugDraft?: unknown; slugManuallyEdited?: unknown; step?: unknown; menuSectorPickerOpen?: unknown };
+        if (typeof draft.savedAt === "number" && Date.now() - draft.savedAt > 30 * 24 * 60 * 60 * 1000) {
+          window.localStorage.removeItem(CREATE_DRAFT_STORAGE_KEY);
+        } else if (draft.form && typeof draft.form === "object") {
+          const restored = normalizeWizardForm(draft.form);
+          if (restored && typeof restored === "object") setForm(restored);
+          if (typeof draft.slugDraft === "string") setSlugDraft(draft.slugDraft);
+          setSlugManuallyEdited(draft.slugManuallyEdited === true || Boolean(draft.slugDraft));
+          if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.max(0, Math.min(2, draft.step)));
+          if (typeof draft.menuSectorPickerOpen === "boolean") setMenuSectorPickerOpen(draft.menuSectorPickerOpen);
+          if (typeof draft.step === "number" && draft.step > 0) setShowPublicPreview(true);
+        }
+      }
+    } catch {
+      // Draft restore is best-effort; a malformed or unavailable localStorage must not block the wizard.
+    }
+    createDraftReadyRef.current = true;
+  }, [editId]);
+
+  useEffect(() => {
+    if (!createDraftReadyRef.current || editId || success || loadingRecord) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(CREATE_DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, savedAt: Date.now(), form, slugDraft, slugManuallyEdited, step, menuSectorPickerOpen }));
+      } catch {
+        // Storage quotas/private mode may prevent saving; in-memory form state remains authoritative.
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [form, slugDraft, slugManuallyEdited, step, menuSectorPickerOpen, editId, success, loadingRecord]);
+
+  useEffect(() => {
     if (!editId) return;
     let active = true;
     setLoadingRecord(true);
@@ -594,7 +685,7 @@ export default function QRCodeWizard() {
               setRetryErrorAction("load");
               return;
             }
-            const nextForm = preserveHospitalitySocialHydration(preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload), body.data.payload);
+            const nextForm = preserveSocialMessagingHydration(preserveHospitalitySocialHydration(preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload), body.data.payload), body.data.payload);
             setForm(nextForm);
             setSlugDraft(body.data.slug ?? "");
             setSlugManuallyEdited(Boolean(body.data.slug));
@@ -703,7 +794,7 @@ export default function QRCodeWizard() {
         description: form.description.trim() || null,
         destinationType,
         payload,
-        slug: normalizePublicSlug(slugDraft) || null,
+        slug: slugDraft.trim() || null,
       });
       const maxAttempts = editId ? 2 : 1;
       let published = false;
@@ -761,6 +852,7 @@ export default function QRCodeWizard() {
         }
         setPublishProgress({ percentage: 100, label: "Published" });
         setSuccess(body);
+        try { window.localStorage.removeItem(CREATE_DRAFT_STORAGE_KEY); } catch { /* Ignore storage access failures after successful publish. */ }
         setStep(3);
         published = true;
         break;
@@ -782,6 +874,7 @@ export default function QRCodeWizard() {
   }
 
   function startOver() {
+    try { window.localStorage.removeItem(CREATE_DRAFT_STORAGE_KEY); } catch { /* Ignore unavailable localStorage. */ }
     setForm(emptyWizardForm());
     setStep(0);
     setMenuSectorPickerOpen(false);
@@ -849,11 +942,11 @@ export default function QRCodeWizard() {
 
   const slugEditor = <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
     <label className="block text-sm font-semibold text-faida-navy" htmlFor="qr-public-slug">Slug / Handle <span className="font-normal text-faida-slate">· optional</span>
-      <input id="qr-public-slug" autoComplete="off" maxLength={80} value={slugDraft} onChange={(event) => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugCheckUnavailable(false); setSlugDraft(normalizePublicSlug(event.target.value)); }} placeholder={normalizePublicSlug(form.branding.brandName || form.title) || "your-business"} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100" />
+      <input id="qr-public-slug" autoComplete="off" maxLength={80} value={slugDraft} onChange={(event) => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugCheckUnavailable(false); setSlugDraft(event.target.value); }} onBlur={() => { const normalized = normalizePublicSlug(slugDraft); if (normalized) setSlugDraft(normalized); }} placeholder={normalizePublicSlug(form.branding.brandName || form.title) || "your-business"} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100" />
     </label>
     <p className="mt-2 break-all text-xs text-faida-slate">Canonical path: <span className="font-mono font-semibold text-faida-navy">/{activeSlug || "your-handle"}</span>. Existing <span className="font-mono">/r/&lt;code&gt;</span> links remain available.</p>
     <div role="status" aria-live="polite" className="mt-2 text-xs font-semibold">
-      {saveRetrying ? <span className="text-sky-800">Reconnecting… retrying your saved changes.</span> : slugCheckPending ? <span className="text-slate-500">Checking handle…</span> : slugCheck?.reserved ? <span className="text-rose-700">Reserved system path.</span> : slugCheck?.available ? <span className="text-emerald-800">Handle is available.</span> : slugCheck ? <span className="text-amber-800">Handle is already in use.</span> : slugCheckUnavailable ? <span className="text-amber-800">Could not check right now. We’ll verify this handle when you save.</span> : null}
+      {saveRetrying ? <span className="text-sky-800">Reconnecting… retrying your saved changes.</span> : slugDraft.trim() && !normalizePublicSlug(slugDraft) ? <span className="text-rose-700">Enter a valid handle using letters, numbers, and hyphens.</span> : slugCheckPending ? <span className="text-slate-500">Checking handle…</span> : slugCheck?.reserved ? <span className="text-rose-700">Reserved system path.</span> : slugCheck?.available ? <span className="text-emerald-800">Handle is available.</span> : slugCheck ? <span className="text-amber-800">Handle is already in use.</span> : slugCheckUnavailable ? <span className="text-amber-800">Could not check right now. We’ll verify this handle when you save.</span> : null}
     </div>
     {slugCheck && !slugCheck.available && slugCheck.suggestions.length ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-slate-600">Try:</span>{slugCheck.suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugDraft(suggestion); }} className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-emerald-900 hover:bg-emerald-100">{suggestion}</button>)}</div> : null}
   </div>;
