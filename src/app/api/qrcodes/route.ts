@@ -1,4 +1,5 @@
 import { Prisma, type DestinationType } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/api/errors";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { assertDynamicQrQuota, incrementDynamicQrUsage } from "@/lib/billing/entitlements";
 import { ensurePostgresConfigured, prisma } from "@/lib/prisma";
+import { withTransientDatabaseRetry } from "@/lib/database/transient-retry";
 import { readBrandIdentity } from "@/lib/qr/brand";
 import { parseDestinationPayload, destinationTypeSchema } from "@/lib/qr/payload-schemas";
 import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
@@ -41,90 +43,93 @@ function isUniqueConstraintError(error: unknown): boolean {
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest): Promise<Response> {
+  const requestId = randomUUID();
   try {
-    const tenant = await requireTenantContext(request);
-    ensurePostgresConfigured();
-    const query = listQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+    return await withTransientDatabaseRetry(async () => {
+      const tenant = await requireTenantContext(request);
+      ensurePostgresConfigured();
+      const query = listQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
 
-    const baseWhere: Prisma.QRCodeWhereInput = {
-      organizationId: tenant.organizationId,
-      deletedAt: null,
-      ...(query.campaignId ? { campaignId: query.campaignId } : {}),
-    };
-    const listWhere: Prisma.QRCodeWhereInput = {
-      ...baseWhere,
-      ...(query.search
-        ? {
-            OR: [
-              { title: { contains: query.search, mode: "insensitive" } },
-              { shortCode: { contains: query.search, mode: "insensitive" } },
-              { slug: { contains: query.search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
-    const scanWhere: Prisma.ScanAnalyticsWhereInput = {
-      organizationId: tenant.organizationId,
-      qrCode: { is: { deletedAt: null } },
-      ...(query.campaignId ? { campaignId: query.campaignId } : {}),
-    };
-    const now = new Date();
+      const baseWhere: Prisma.QRCodeWhereInput = {
+        organizationId: tenant.organizationId,
+        deletedAt: null,
+        ...(query.campaignId ? { campaignId: query.campaignId } : {}),
+      };
+      const listWhere: Prisma.QRCodeWhereInput = {
+        ...baseWhere,
+        ...(query.search
+          ? {
+              OR: [
+                { title: { contains: query.search, mode: "insensitive" } },
+                { shortCode: { contains: query.search, mode: "insensitive" } },
+                { slug: { contains: query.search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      };
+      const scanWhere: Prisma.ScanAnalyticsWhereInput = {
+        organizationId: tenant.organizationId,
+        qrCode: { is: { deletedAt: null } },
+        ...(query.campaignId ? { campaignId: query.campaignId } : {}),
+      };
+      const now = new Date();
 
-    const [qrCodes, totalCount, totalQrCodes, activeQrCodes, totalScans, scanGroups] = await Promise.all([
-      prisma.qRCode.findMany({
-        where: listWhere,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: query.offset,
-        take: query.limit,
-        include: {
-          campaign: { select: { id: true, name: true, status: true } },
-          _count: { select: { scanEvents: true } },
+      const [qrCodes, totalCount, totalQrCodes, activeQrCodes, totalScans, scanGroups] = await Promise.all([
+        prisma.qRCode.findMany({
+          where: listWhere,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: query.offset,
+          take: query.limit,
+          include: {
+            campaign: { select: { id: true, name: true, status: true } },
+            _count: { select: { scanEvents: true } },
+          },
+        }),
+        prisma.qRCode.count({ where: listWhere }),
+        prisma.qRCode.count({ where: baseWhere }),
+        prisma.qRCode.count({
+          where: {
+            ...baseWhere,
+            isActive: true,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
+        }),
+        prisma.scanAnalytics.count({ where: scanWhere }),
+        prisma.scanAnalytics.groupBy({
+          by: ["qrCodeId"],
+          where: scanWhere,
+          _count: { qrCodeId: true },
+          orderBy: { _count: { qrCodeId: "desc" } },
+          take: 8,
+        }),
+      ]);
+
+      const scanCodeIds = scanGroups.map((group) => group.qrCodeId);
+      const scanCodeDetails = scanCodeIds.length
+        ? await prisma.qRCode.findMany({
+            where: { id: { in: scanCodeIds }, organizationId: tenant.organizationId, deletedAt: null },
+            select: { id: true, title: true, shortCode: true, destinationType: true },
+          })
+        : [];
+      const scanCodeById = new Map(scanCodeDetails.map((record) => [record.id, record]));
+      const topScans = scanGroups.flatMap((group) => {
+        const record = scanCodeById.get(group.qrCodeId);
+        return record ? [{ ...record, scanCount: group._count.qrCodeId }] : [];
+      });
+      const nextOffset = query.offset + qrCodes.length < totalCount ? query.offset + qrCodes.length : null;
+
+      return Response.json(
+        {
+          data: qrCodes,
+          pagination: { limit: query.limit, offset: query.offset, totalCount, nextOffset },
+          summary: { totalQrCodes, activeQrCodes, totalScans },
+          topScans,
         },
-      }),
-      prisma.qRCode.count({ where: listWhere }),
-      prisma.qRCode.count({ where: baseWhere }),
-      prisma.qRCode.count({
-        where: {
-          ...baseWhere,
-          isActive: true,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      }),
-      prisma.scanAnalytics.count({ where: scanWhere }),
-      prisma.scanAnalytics.groupBy({
-        by: ["qrCodeId"],
-        where: scanWhere,
-        _count: { qrCodeId: true },
-        orderBy: { _count: { qrCodeId: "desc" } },
-        take: 8,
-      }),
-    ]);
-
-    const scanCodeIds = scanGroups.map((group) => group.qrCodeId);
-    const scanCodeDetails = scanCodeIds.length
-      ? await prisma.qRCode.findMany({
-          where: { id: { in: scanCodeIds }, organizationId: tenant.organizationId, deletedAt: null },
-          select: { id: true, title: true, shortCode: true, destinationType: true },
-        })
-      : [];
-    const scanCodeById = new Map(scanCodeDetails.map((record) => [record.id, record]));
-    const topScans = scanGroups.flatMap((group) => {
-      const record = scanCodeById.get(group.qrCodeId);
-      return record ? [{ ...record, scanCount: group._count.qrCodeId }] : [];
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
     });
-    const nextOffset = query.offset + qrCodes.length < totalCount ? query.offset + qrCodes.length : null;
-
-    return Response.json(
-      {
-        data: qrCodes,
-        pagination: { limit: query.limit, offset: query.offset, totalCount, nextOffset },
-        summary: { totalQrCodes, activeQrCodes, totalScans },
-        topScans,
-      },
-      { headers: { "Cache-Control": "private, no-store" } },
-    );
   } catch (error) {
-    return apiErrorResponse(error);
+    return apiErrorResponse(error, { requestId });
   }
 }
 

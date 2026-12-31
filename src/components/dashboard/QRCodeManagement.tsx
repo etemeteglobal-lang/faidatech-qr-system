@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import DashboardPageHeading from "@/components/dashboard/DashboardPageHeading";
 import { useI18n } from "@/i18n/LocaleProvider";
 import { formatNumber } from "@/i18n/format";
@@ -11,7 +11,14 @@ import type { MessageKey } from "@/i18n/messages";
 import type { ApiErrorEnvelope, ManagedQRCode, QRListPagination, QRWorkspaceSummary } from "@/lib/qr/client-types";
 
 type ListResponse = ApiErrorEnvelope & { data?: ManagedQRCode[]; pagination?: QRListPagination; summary?: QRWorkspaceSummary };
-class LocalizedRequestError extends Error {}
+class LocalizedRequestError extends Error {
+  constructor(message: string, readonly retryable = false, readonly requestId?: string) {
+    super(message);
+  }
+}
+
+const CLIENT_RETRY_DELAYS_MS = [250, 600];
+const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function statusOf(record: ManagedQRCode): "Active" | "Paused" | "Expired" {
   if (record.expiresAt && new Date(record.expiresAt).getTime() <= Date.now()) return "Expired";
@@ -28,8 +35,12 @@ export default function QRCodeManagement() {
   const { t, locale } = useI18n();
   const [records, setRecords] = useState<ManagedQRCode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reconnecting, setReconnecting] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [retryParams, setRetryParams] = useState<{ offset: number; append: boolean } | null>(null);
+  const [diagnosticRequestId, setDiagnosticRequestId] = useState("");
+  const hasLoadedOnce = useRef(false);
   const [search, setSearch] = useState("");
   const [summary, setSummary] = useState<QRWorkspaceSummary | null>(null);
   const [pagination, setPagination] = useState<QRListPagination>({ limit: 50, offset: 0, totalCount: 0, nextOffset: null });
@@ -37,23 +48,46 @@ export default function QRCodeManagement() {
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadRecords = useCallback(async (offset = 0, append = false) => {
+  const loadRecords = useCallback(async (offset = 0, append = false, reconnectingImmediately = false) => {
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else if (!hasLoadedOnce.current) setLoading(true);
     setError("");
+    setRetryParams(null);
+    setDiagnosticRequestId("");
+    setReconnecting(reconnectingImmediately);
     try {
       const params = new URLSearchParams({ limit: "50", offset: String(offset) });
       if (search.trim()) params.set("search", search.trim());
-      const response = await fetch(`/api/qrcodes?${params}`, { cache: "no-store" });
-      const body = (await response.json().catch(() => ({}))) as ListResponse;
-      if (!response.ok) throw new LocalizedRequestError(localizedApiError(body, "error.couldNotLoadQrCodes", t));
+      let response: Response | null = null;
+      let body: ListResponse = {};
+      for (let attempt = 0; attempt <= CLIENT_RETRY_DELAYS_MS.length; attempt += 1) {
+        response = await fetch(`/api/qrcodes?${params}`, { cache: "no-store" });
+        body = (await response.json().catch(() => ({}))) as ListResponse;
+        const transient503 = response.status === 503 && body.error?.code === "database_temporarily_unavailable";
+        if (transient503 && attempt < CLIENT_RETRY_DELAYS_MS.length) {
+          setReconnecting(true);
+          await delay(CLIENT_RETRY_DELAYS_MS[attempt] + Math.floor(Math.random() * 150));
+          continue;
+        }
+        if (!response.ok) {
+          throw new LocalizedRequestError(localizedApiError(body, "error.couldNotLoadQrCodes", t), transient503, body.error?.requestId);
+        }
+        break;
+      }
+      if (!response?.ok) throw new LocalizedRequestError(t("error.databaseUnavailable"));
       const page = body.data ?? [];
       setRecords((current) => append ? [...current, ...page] : page);
       setSummary(body.summary ?? null);
       setPagination(body.pagination ?? { limit: 50, offset, totalCount: page.length, nextOffset: null });
+      hasLoadedOnce.current = true;
     } catch (reason) {
       setError(reason instanceof LocalizedRequestError ? reason.message : t("error.general"));
+      if (reason instanceof LocalizedRequestError && reason.retryable) {
+        setRetryParams({ offset, append });
+        setDiagnosticRequestId(reason.requestId ?? "");
+      }
     } finally {
+      setReconnecting(false);
       if (append) setLoadingMore(false);
       else setLoading(false);
     }
@@ -131,13 +165,14 @@ export default function QRCodeManagement() {
         {stats.map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white px-5 py-4"><p className="text-xs font-semibold text-faida-slate">{stat.label}</p><p className="mt-2 text-2xl font-semibold text-faida-navy">{loading ? "—" : formatNumber(stat.value, locale)}</p></div>)}
       </div>
 
-      {error ? <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{error}</div> : null}
+      {reconnecting ? <div role="status" aria-live="polite" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900">Reconnecting…</div> : null}
+      {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><div><p>{error}</p>{diagnosticRequestId ? <p className="mt-1 text-xs text-amber-800">Request ID: <span className="font-mono">{diagnosticRequestId}</span></p> : null}</div>{retryParams ? <button type="button" onClick={() => void loadRecords(retryParams.offset, retryParams.append, true)} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-100">{t("templates.retryLoad")}</button> : null}</div> : null}
       {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{notice}</div> : null}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div><h2 className="font-semibold text-faida-navy">{t("qr.allDestinations")}</h2><p className="mt-1 text-xs text-faida-slate">{t("qr.showingMatching", { shown: formatNumber(records.length, locale), total: formatNumber(pagination.totalCount, locale) })}</p></div>
-          <label className="relative block sm:w-72"><span className="sr-only">{t("common.search")}</span><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faida-slate rtl:left-auto rtl:right-3">⌕</span><input value={search} onChange={(event) => { setSearch(event.target.value); setLoading(true); setPagination((current) => ({ ...current, nextOffset: null })); }} placeholder={t("qr.searchPlaceholder")} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-emerald-400 focus:bg-white rtl:pl-3 rtl:pr-9" /></label>
+          <label className="relative block sm:w-72"><span className="sr-only">{t("common.search")}</span><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faida-slate rtl:left-auto rtl:right-3">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("qr.searchPlaceholder")} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-emerald-400 focus:bg-white rtl:pl-3 rtl:pr-9" /></label>
         </div>
 
         {loading ? <div className="px-5 py-12 text-center text-sm text-faida-slate">{t("qr.loadingTenant")}</div> : records.length ? (

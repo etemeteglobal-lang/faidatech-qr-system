@@ -3,6 +3,7 @@ import type { MessageKey } from "./messages";
 import type { Translate } from "./LocaleProvider";
 
 const apiErrorKeys: Record<string, MessageKey> = {
+  database_temporarily_unavailable: "error.databaseUnavailable",
   database_not_configured: "error.databaseNotConfigured",
   database_unavailable: "error.databaseUnavailable",
   unauthorized: "error.unauthorized",

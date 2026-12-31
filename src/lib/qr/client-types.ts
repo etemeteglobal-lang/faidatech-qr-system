@@ -34,7 +34,7 @@ export type TopScanQRCode = {
 };
 
 export type ApiErrorEnvelope = {
-  error?: { code?: string; message?: string; issues?: unknown };
+  error?: { code?: string; message?: string; requestId?: string; diagnosticCode?: string; issues?: unknown };
 };
 
 export function errorMessage(body: ApiErrorEnvelope, fallback: string): string {
