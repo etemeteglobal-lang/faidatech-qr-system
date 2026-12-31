@@ -346,16 +346,27 @@ model QRCode {
   isActive        Boolean         @default(true)
   expiresAt       DateTime?
   deletedAt       DateTime?
+  slug            String?         @unique @db.VarChar(80)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   campaign     Campaign?       @relation(fields: [campaignId, organizationId], references: [id, organizationId], onDelete: Restrict)
   scanEvents   ScanAnalytics[]
   menuLikes    MenuLike[]
+  slugHistory  QRCodeSlugHistory[]
   @@unique([id, organizationId])
   @@index([organizationId, deletedAt, createdAt])
   @@index([organizationId, campaignId])
   @@index([isActive, expiresAt])
+}
+
+model QRCodeSlugHistory {
+  id        String   @id @default(cuid())
+  slug      String   @unique @db.VarChar(80)
+  qrCodeId  String
+  createdAt DateTime @default(now())
+  qrCode    QRCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  @@index([qrCodeId, createdAt])
 }
 
 model ScanAnalytics {

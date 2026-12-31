@@ -103,8 +103,9 @@ export default function QRCodeManagement() {
     }
   }
 
-  async function copyShortLink(shortCode: string) {
-    const publicUrl = new URL(`/r/${encodeURIComponent(shortCode)}`, window.location.origin).toString();
+  async function copyShortLink(record: ManagedQRCode) {
+    const publicPath = record.slug ? `/${encodeURIComponent(record.slug)}` : `/r/${encodeURIComponent(record.shortCode)}`;
+    const publicUrl = new URL(publicPath, window.location.origin).toString();
     try {
       await navigator.clipboard.writeText(publicUrl);
       setNotice(t("qr.copied"));
@@ -152,7 +153,7 @@ export default function QRCodeManagement() {
                       <td className="max-w-[260px] px-5 py-4"><p className="truncate font-semibold text-faida-navy">{record.title}</p><p className="mt-1 truncate text-xs text-faida-slate">{record.campaign?.name || (destinationKey ? t(destinationKey) : record.destinationType)}</p></td>
                       <td className="px-4 py-4"><StatusPill status={status} t={t} /></td>
                       <td className="px-4 py-4 tabular-nums text-faida-navy">{formatNumber(record._count?.scanEvents ?? 0, locale)}</td>
-                      <td className="px-4 py-4"><button type="button" onClick={() => void copyShortLink(record.shortCode)} className="group text-start"><span className="font-mono text-xs font-semibold text-faida-navy">/{record.shortCode}</span><span className="ms-2 text-[10px] font-semibold text-emerald-800 opacity-0 transition group-hover:opacity-100">{t("qr.copy")}</span></button></td>
+                      <td className="px-4 py-4"><button type="button" onClick={() => void copyShortLink(record)} className="group text-start" title={record.slug ? `Canonical /${record.slug}; fallback /r/${record.shortCode}` : `Fallback /r/${record.shortCode}`}><span className="font-mono text-xs font-semibold text-faida-navy">/{record.slug || record.shortCode}</span>{record.slug ? <span className="mt-1 block font-mono text-[10px] text-slate-500">/r/{record.shortCode}</span> : null}<span className="ms-2 text-[10px] font-semibold text-emerald-800 opacity-0 transition group-hover:opacity-100">{t("qr.copy")}</span></button></td>
                       <td className="px-4 py-4"><div className="flex gap-1.5"><a href={`/api/qrcodes/${record.id}/image?format=svg`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-faida-slate hover:border-emerald-300 hover:text-emerald-800">SVG</a><a href={`/api/qrcodes/${record.id}/image?format=png`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-faida-slate hover:border-emerald-300 hover:text-emerald-800">PNG</a></div></td>
                       <td className="px-5 py-4"><div className="flex items-center justify-end gap-2"><Link href={`/dashboard/create?edit=${encodeURIComponent(record.id)}`} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-faida-slate hover:bg-slate-100 hover:text-faida-navy">{t("common.edit")}</Link>{status !== "Expired" ? <button type="button" disabled={busyId === record.id} onClick={() => void toggleActive(record)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-faida-slate hover:bg-slate-100 hover:text-faida-navy disabled:opacity-50">{record.isActive ? t("common.pause") : t("common.resume")}</button> : null}<button type="button" disabled={busyId === record.id} onClick={() => setConfirmDeleteId(record.id)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{t("common.delete")}</button></div></td>
                     </tr>

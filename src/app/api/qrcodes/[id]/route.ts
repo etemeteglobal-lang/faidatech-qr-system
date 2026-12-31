@@ -10,6 +10,8 @@ import { destinationTypeSchema, parseDestinationPayload } from "@/lib/qr/payload
 import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
 import { getBillingSnapshot } from "@/lib/billing/entitlements";
 import { cleanupUnreferencedTenantAssets, collectTenantAssetUrls, reconcileTenantStorageUsage } from "@/lib/storage/tenant-assets";
+import { isReservedPublicSlug, normalizePublicSlug } from "@/lib/qr/public-slug";
+import { findPublicSlugConflict, lockPublicSlug } from "@/lib/qr/slug-reservations";
 
 const idSchema = z.string().cuid();
 
@@ -19,6 +21,7 @@ const patchQrCodeSchema = z
     description: z.string().trim().max(5000).optional().nullable(),
     destinationType: destinationTypeSchema.optional(),
     payload: z.unknown().optional(),
+    slug: z.string().trim().max(120).nullable().optional(),
     campaignId: z.string().cuid().optional().nullable(),
     isActive: z.boolean().optional(),
     expiresAt: z.string().datetime().optional().nullable(),
@@ -70,7 +73,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
 
     const existing = await prisma.qRCode.findFirst({
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      select: { id: true, destinationType: true, payload: true },
+      select: { id: true, slug: true, destinationType: true, payload: true },
     });
     if (!existing) {
       throw new ApiError(404, "qr_not_found", "QR code not found.");
@@ -78,11 +81,16 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
 
     const hasType = Object.prototype.hasOwnProperty.call(input, "destinationType");
     const hasPayload = Object.prototype.hasOwnProperty.call(input, "payload");
+    const hasSlug = Object.prototype.hasOwnProperty.call(input, "slug");
     if (hasType && !hasPayload) {
       throw new ApiError(400, "payload_required", "Provide a matching payload when changing destinationType.");
     }
 
     const destinationType = input.destinationType ?? existing.destinationType;
+    const nextSlug = hasSlug ? (normalizePublicSlug(input.slug) || null) : undefined;
+    if (nextSlug && isReservedPublicSlug(nextSlug)) {
+      throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
+    }
     const parsedPayload = hasPayload
       ? parseDestinationPayload(destinationType, input.payload)
       : undefined;
@@ -101,21 +109,36 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       }
     }
 
-    await prisma.qRCode.updateMany({
-      where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      data: {
-        ...(input.title !== undefined ? { title: input.title } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.destinationType !== undefined
-          ? { destinationType: input.destinationType as DestinationType }
-          : {}),
-        ...(parsedPayload !== undefined ? { payload: parsedPayload as Prisma.InputJsonValue } : {}),
-        ...(input.campaignId !== undefined ? { campaignId: input.campaignId } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        ...(input.expiresAt !== undefined
-          ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null }
-          : {}),
-      },
+    await prisma.$transaction(async (tx) => {
+      if (nextSlug) {
+        await lockPublicSlug(tx, nextSlug);
+        if (await findPublicSlugConflict(tx, nextSlug, id)) {
+          throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
+        }
+      }
+      if (hasSlug && existing.slug && existing.slug !== nextSlug) {
+        await tx.qRCodeSlugHistory.create({ data: { slug: existing.slug, qrCodeId: id } });
+      }
+      if (nextSlug) {
+        await tx.qRCodeSlugHistory.deleteMany({ where: { slug: nextSlug, qrCodeId: id } });
+      }
+      await tx.qRCode.updateMany({
+        where: { id, organizationId: tenant.organizationId, deletedAt: null },
+        data: {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.destinationType !== undefined
+            ? { destinationType: input.destinationType as DestinationType }
+            : {}),
+          ...(parsedPayload !== undefined ? { payload: parsedPayload as Prisma.InputJsonValue } : {}),
+          ...(input.campaignId !== undefined ? { campaignId: input.campaignId } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.expiresAt !== undefined
+            ? { expiresAt: input.expiresAt ? new Date(input.expiresAt) : null }
+            : {}),
+          ...(hasSlug ? { slug: nextSlug } : {}),
+        },
+      });
     });
 
     const updated = await prisma.qRCode.findFirst({
@@ -143,6 +166,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
     revalidatePath("/dashboard/qrcodes");
     revalidatePath("/dashboard/analytics");
     revalidatePath(`/r/${updated.shortCode}`);
+    if (updated.slug) revalidatePath(`/${updated.slug}`);
     const rawPayload = updated.payload && typeof updated.payload === "object" && !Array.isArray(updated.payload) ? updated.payload as Record<string, unknown> : {};
     const profileBranding = rawPayload.branding && typeof rawPayload.branding === "object" ? rawPayload.branding as Record<string, unknown> : {};
     const profileStyle = updated.destinationType === "SECTOR_PROFILE";
@@ -167,6 +191,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       profileQrFrame,
       profileQrEyeColor,
       vCardStyle,
+      updated.slug,
     );
 
     return Response.json(

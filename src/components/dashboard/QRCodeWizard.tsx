@@ -41,6 +41,7 @@ import { localeMetadata } from "@/i18n/registry";
 import { localizedOverride, localizedText } from "@/i18n/localized-content";
 import { localizedApiError } from "@/i18n/api-errors";
 import { businessDomains, businessSectors, customBusinessSector, type BusinessDomainId, type BusinessSector } from "@/lib/qr/businessSectors";
+import { normalizePublicSlug } from "@/lib/qr/public-slug";
 
 const purposeCards: { id: WizardPurpose; titleKey: "purpose.profile" | "purpose.landing" | "purpose.vcard" | "purpose.menu" | "purpose.tourism" | "purpose.pdf" | "purpose.payments"; summaryKey: "wizard.purposeProfileSummary" | "wizard.purposeLandingSummary" | "wizard.purposeVcardSummary" | "wizard.purposeMenuSummary" | "wizard.purposeTourismSummary" | "wizard.purposePdfSummary" | "wizard.purposePaymentsSummary"; mark: string }[] = [
   { id: "SECTOR_PROFILE", titleKey: "purpose.profile", summaryKey: "wizard.purposeProfileSummary", mark: "01" },
@@ -88,7 +89,7 @@ const hospitalityItemFields = [
 ] as const;
 
 type SaveResponse = ApiErrorEnvelope & {
-  data?: { id: string; title: string; shortCode: string; destinationType: string };
+  data?: { id: string; title: string; shortCode: string; slug?: string | null; destinationType: string };
   redirectUrl?: string;
   qrImageDataUrl?: string;
 };
@@ -368,6 +369,10 @@ export default function QRCodeWizard() {
     window.location.reload();
   }, [locale]);
   const [form, setForm] = useState<WizardForm>(emptyWizardForm);
+  const [slugDraft, setSlugDraft] = useState("");
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [slugCheck, setSlugCheck] = useState<{ available: boolean; reserved: boolean; suggestions: string[] } | null>(null);
+  const [slugCheckPending, setSlugCheckPending] = useState(false);
   const [step, setStep] = useState(0);
   const [menuSectorPickerOpen, setMenuSectorPickerOpen] = useState(false);
   const hospitalityEditorRef = useRef<HTMLDivElement | null>(null);
@@ -397,6 +402,41 @@ export default function QRCodeWizard() {
   const [preferredExportFormat, setPreferredExportFormat] = useState<QrExportFormatPreference>("png");
 
   useEffect(() => {
+    if (slugManuallyEdited) return;
+    setSlugDraft(normalizePublicSlug(form.branding.brandName || form.title));
+    setSlugCheck(null);
+  }, [form.branding.brandName, form.title, slugManuallyEdited]);
+
+  useEffect(() => {
+    const slug = normalizePublicSlug(slugDraft);
+    if (!slug) {
+      setSlugCheck(null);
+      setSlugCheckPending(false);
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    setSlugCheckPending(true);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ slug });
+      if (editId) params.set("excludeId", editId);
+      void fetch(`/api/qrcodes/slug-check?${params}`, { cache: "no-store", signal: controller.signal })
+        .then(async (response) => {
+          const body = await response.json().catch(() => ({})) as { data?: { available: boolean; reserved: boolean; suggestions: string[] } };
+          if (active && response.ok && body.data) setSlugCheck(body.data);
+          else if (active) setSlugCheck(null);
+        })
+        .catch(() => { if (active) setSlugCheck(null); })
+        .finally(() => { if (active) setSlugCheckPending(false); });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [slugDraft, editId]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedEdit = params.get("edit")?.trim() || null;
     const qrDefaults = readDashboardPreferences().qr;
@@ -423,13 +463,15 @@ export default function QRCodeWizard() {
     setLoadingRecord(true);
     fetch(`/api/qrcodes/${encodeURIComponent(editId)}`, { cache: "no-store" })
       .then(async (response) => {
-        const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown } };
+        const body = (await response.json().catch(() => ({}))) as SaveResponse & { data?: { id: string; title: string; description: string | null; destinationType: string; payload: unknown; slug?: string | null } };
         if (!response.ok || !body.data || typeof body.data.id !== "string" || typeof body.data.destinationType !== "string" || typeof body.data.title !== "string") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
         if (active) {
           const normalizedForm = normalizeWizardForm(formFromRecord(body.data.destinationType, body.data.payload, body.data.title, body.data.description));
           if (!normalizedForm || typeof normalizedForm !== "object") throw new Error(localizedApiError(body, "error.couldNotLoadQrForEdit", t));
           const nextForm = preserveRetailLinkHydration(preserveBeautyProfileHydration(normalizedForm, body.data.payload), body.data.payload);
           setForm(nextForm);
+          setSlugDraft(body.data.slug ?? "");
+          setSlugManuallyEdited(Boolean(body.data.slug));
           const loadedPayload = body.data.payload && typeof body.data.payload === "object" ? body.data.payload as Record<string, unknown> : {};
           const loadedSectorId = typeof loadedPayload.sectorId === "string" ? loadedPayload.sectorId : nextForm.menuSectorId;
           const loadedBeauty = typeof loadedSectorId === "string" && loadedSectorId in remainingSectorConfigs && sectorShellLabels(loadedSectorId as RemainingSectorId, nextForm.branding.brandName || nextForm.title).beauty;
@@ -515,6 +557,7 @@ export default function QRCodeWizard() {
             description: form.description.trim() || null,
             destinationType,
             payload,
+            slug: normalizePublicSlug(slugDraft) || null,
           }),
           signal: controller.signal,
         });
@@ -532,7 +575,7 @@ export default function QRCodeWizard() {
         if (response.status === 402 || body.error?.code === "dynamic_qr_quota_exceeded" || body.error?.code === "storage_quota_exceeded") {
           throw new Error(serverMessage || "Your plan quota has been reached. Upgrade to create more QR codes.");
         }
-        if (response.status === 400 && serverMessage) throw new Error(serverMessage);
+        if ((response.status === 400 || response.status === 409) && serverMessage) throw new Error(serverMessage);
         throw new Error(localizedApiError(body, "error.couldNotSaveQr", t));
       }
       setPublishProgress({ percentage: 100, label: "Published" });
@@ -556,6 +599,8 @@ export default function QRCodeWizard() {
     setSectorPickerDomain("ALL");
     setSectorSearch("");
     setEditId(null);
+    setSlugDraft("");
+    setSlugManuallyEdited(false);
     setSuccess(null);
     setError("");
     window.history.replaceState({}, "", "/dashboard/create");
@@ -607,10 +652,22 @@ export default function QRCodeWizard() {
   });
 
   const qrCode = success?.data;
-  const publicPath = qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
+  const activeSlug = normalizePublicSlug(slugDraft || qrCode?.slug || "");
+  const publicPath = activeSlug ? `/${encodeURIComponent(activeSlug)}` : qrCode?.shortCode ? `/r/${encodeURIComponent(qrCode.shortCode)}` : "";
   const sectorMenuBuilder = !loadingRecord && isCafe && form.menuSectorId && form.menuSectorId in remainingSectorConfigs && step < 3
     ? <SectorMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} sectorId={form.menuSectorId as RemainingSectorId} settingsKey={sectorSettingsKey(form.menuSectorId) ?? "cafe"} />
     : null;
+
+  const slugEditor = <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4">
+    <label className="block text-sm font-semibold text-faida-navy" htmlFor="qr-public-slug">Slug / Handle <span className="font-normal text-faida-slate">· optional</span>
+      <input id="qr-public-slug" autoComplete="off" maxLength={80} value={slugDraft} onChange={(event) => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugDraft(normalizePublicSlug(event.target.value)); }} placeholder={normalizePublicSlug(form.branding.brandName || form.title) || "your-business"} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-mono text-sm font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100" />
+    </label>
+    <p className="mt-2 break-all text-xs text-faida-slate">Canonical path: <span className="font-mono font-semibold text-faida-navy">/{activeSlug || "your-handle"}</span>. Existing <span className="font-mono">/r/&lt;code&gt;</span> links remain available.</p>
+    <div role="status" aria-live="polite" className="mt-2 text-xs font-semibold">
+      {slugCheckPending ? <span className="text-slate-500">Checking handle…</span> : slugCheck?.reserved ? <span className="text-rose-700">Reserved system path.</span> : slugCheck?.available ? <span className="text-emerald-800">Handle is available.</span> : slugCheck ? <span className="text-amber-800">Handle is already in use.</span> : null}
+    </div>
+    {slugCheck && !slugCheck.available && slugCheck.suggestions.length ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-slate-600">Try:</span>{slugCheck.suggestions.map((suggestion) => <button key={suggestion} type="button" onClick={() => { setSlugManuallyEdited(true); setSlugCheck(null); setSlugDraft(suggestion); }} className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-emerald-900 hover:bg-emerald-100">{suggestion}</button>)}</div> : null}
+  </div>;
 
   return (
     <div className="space-y-3">
@@ -647,6 +704,8 @@ export default function QRCodeWizard() {
           {publishProgress ? <div role="status" aria-live="polite" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"><div className="flex items-center justify-between gap-3 text-xs font-semibold text-emerald-900"><span>{publishProgress.label}</span><span>{publishProgress.percentage}%</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-emerald-100"><div className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-out" style={{ width: `${publishProgress.percentage}%` }} /></div></div> : null}
           {error ? <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{error}</div> : null}
           {loadingRecord ? <div className="py-14 text-center text-sm text-faida-slate">{t("wizard.loadingDetails")}</div> : null}
+
+          {!loadingRecord && step === 1 && (isRestaurantDining || isCafe) ? <div className="mb-5">{slugEditor}</div> : null}
 
           {!loadingRecord && isRestaurantDining && step < 3 ? <RestaurantMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
           {!loadingRecord && isCafe && form.menuSectorId === "cafe-coffee-shop" && step < 3 ? <CafeMenuBuilder publishing={saving} publishProgress={publishProgress} form={form} setFormAction={setForm} onPublish={() => { void saveQrCode(); }} onExit={() => { setStep(0); setMenuSectorPickerOpen(true); setError(""); setShowPublicPreview(false); }} publicPath={publicPath} /> : null}
@@ -760,6 +819,7 @@ export default function QRCodeWizard() {
                 <Field label={t("wizard.qrTitle")} value={form.title} onChange={(value) => setForm({ ...form, title: value })} placeholder={t("wizard.titlePlaceholder")} required />
                 <Field label={t("wizard.visitorDescription")} value={form.description} onChange={(value) => setForm({ ...form, description: value })} placeholder={t("wizard.descriptionPlaceholder")} />
               </div>
+              {slugEditor}
               <StorageAllowanceIndicator />
               <BrandingEditor form={form} setFormAction={setForm} />
               <PayloadEditor form={form} setFormAction={setForm} />
@@ -772,7 +832,7 @@ export default function QRCodeWizard() {
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-faida-slate">{t("wizard.purposeLabel")}</p><p className="mt-1 font-semibold text-faida-navy">{selectedPurpose ? t(selectedPurpose.titleKey) : "—"}</p></div><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">{t("wizard.dynamicQr")}</span></div>
                 <div className="mt-4 border-t border-slate-200 pt-4"><p className="text-xs font-bold uppercase tracking-widest text-faida-slate">{t("wizard.titleLabel")}</p><p className="mt-1 font-semibold text-faida-navy">{form.title}</p>{form.description ? <p className="mt-1 text-sm leading-6 text-faida-slate">{form.description}</p> : null}</div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t("wizard.shortLink")}</p><p className="mt-1 break-all font-mono text-xs text-faida-navy">/r/[shortCode]</p></div><div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t("wizard.qrImage")}</p><p className="mt-1 text-xs text-faida-navy">{t("wizard.exportsAvailable")}</p></div></div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t("wizard.shortLink")}</p><p className="mt-1 break-all font-mono text-xs text-faida-navy">{activeSlug ? `/${activeSlug}` : "/r/[shortCode]"}</p></div><div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{t("wizard.qrImage")}</p><p className="mt-1 text-xs text-faida-navy">{t("wizard.exportsAvailable")}</p></div></div>
               </div>
               <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-4 text-sm leading-6 text-teal-950">{t("wizard.externalUrlNote")}</div>
             </div>

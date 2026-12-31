@@ -10,6 +10,8 @@ import { readBrandIdentity } from "@/lib/qr/brand";
 import { parseDestinationPayload, destinationTypeSchema } from "@/lib/qr/payload-schemas";
 import { generateQrImageDataUrl } from "@/lib/qr/qr-image";
 import { createShortCode, getPublicQrUrl } from "@/lib/qr/short-code";
+import { isReservedPublicSlug, normalizePublicSlug } from "@/lib/qr/public-slug";
+import { findPublicSlugConflict, lockPublicSlug } from "@/lib/qr/slug-reservations";
 
 const createQrCodeSchema = z
   .object({
@@ -17,6 +19,7 @@ const createQrCodeSchema = z
     description: z.string().trim().max(5000).optional().nullable(),
     destinationType: destinationTypeSchema,
     payload: z.unknown(),
+    slug: z.string().trim().max(120).optional().nullable(),
     campaignId: z.string().cuid().optional().nullable(),
     expiresAt: z.string().datetime().optional().nullable(),
   })
@@ -55,6 +58,7 @@ export async function GET(request: NextRequest): Promise<Response> {
             OR: [
               { title: { contains: query.search, mode: "insensitive" } },
               { shortCode: { contains: query.search, mode: "insensitive" } },
+              { slug: { contains: query.search, mode: "insensitive" } },
             ],
           }
         : {}),
@@ -130,6 +134,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     ensurePostgresConfigured();
     const input = createQrCodeSchema.parse(await readJsonBody(request));
     const payload = parseDestinationPayload(input.destinationType, input.payload);
+    const slug = input.slug === undefined
+      ? (normalizePublicSlug(input.title) || "business")
+      : (normalizePublicSlug(input.slug) || null);
+    if (slug && isReservedPublicSlug(slug)) {
+      throw new ApiError(400, "slug_reserved", "That handle is reserved for a system route. Choose another handle.");
+    }
     await assertDynamicQrQuota(tenant.organizationId);
 
     if (input.campaignId) {
@@ -149,7 +159,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const expiresAt = input.expiresAt ? new Date(input.expiresAt) : null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const shortCode = createShortCode();
-      const redirectUrl = getPublicQrUrl(shortCode);
+      const redirectUrl = getPublicQrUrl(shortCode, slug);
       const rawPayload = payload as Record<string, unknown>;
       const profileBranding = rawPayload.branding && typeof rawPayload.branding === "object" ? rawPayload.branding as Record<string, unknown> : {};
       const profileStyle = input.destinationType === "SECTOR_PROFILE";
@@ -164,27 +174,37 @@ export async function POST(request: NextRequest): Promise<Response> {
       const profileQrFrame = usesCustomQrStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
       const profileQrEyeColor = usesCustomQrStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
       const qrForeground = (vCardStyle || restaurantStyle || cafeStyle) && typeof profileBranding.qrForeground === "string" ? profileBranding.qrForeground : readBrandIdentity(payload)?.qrForeground;
-      const qrImageDataUrl = await generateQrImageDataUrl(shortCode, qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle);
+      const qrImageDataUrl = await generateQrImageDataUrl(shortCode, qrForeground, typeof rawPayload.qrPageBackground === "string" ? rawPayload.qrPageBackground : undefined, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle, slug);
 
       try {
-        const qrCode = await prisma.qRCode.create({
-          data: {
-            organizationId: tenant.organizationId,
-            campaignId: input.campaignId ?? null,
-            shortCode,
-            title: input.title,
-            description: input.description ?? null,
-            destinationType: input.destinationType as DestinationType,
-            payload: payload as Prisma.InputJsonValue,
-            expiresAt,
-          },
-          include: { campaign: { select: { id: true, name: true, status: true } } },
+        const qrCode = await prisma.$transaction(async (tx) => {
+          if (slug) {
+            await lockPublicSlug(tx, slug);
+            if (await findPublicSlugConflict(tx, slug)) {
+              throw new ApiError(409, "slug_unavailable", "That handle is already in use. Try a suggested alternative.");
+            }
+          }
+          return tx.qRCode.create({
+            data: {
+              organizationId: tenant.organizationId,
+              campaignId: input.campaignId ?? null,
+              shortCode,
+              slug,
+              title: input.title,
+              description: input.description ?? null,
+              destinationType: input.destinationType as DestinationType,
+              payload: payload as Prisma.InputJsonValue,
+              expiresAt,
+            },
+            include: { campaign: { select: { id: true, name: true, status: true } } },
+          });
         });
         await incrementDynamicQrUsage(tenant.organizationId);
         revalidatePath("/dashboard");
         revalidatePath("/dashboard/qrcodes");
         revalidatePath("/dashboard/analytics");
         revalidatePath(`/r/${shortCode}`);
+        if (slug) revalidatePath(`/${slug}`);
 
         return Response.json(
           { data: qrCode, redirectUrl, qrImageDataUrl },

@@ -3,6 +3,7 @@ export type ManagedQRCode = {
   title: string;
   description: string | null;
   shortCode: string;
+  slug?: string | null;
   destinationType: "LANDING_PAGE" | "URL" | "VCARD" | "MENU" | "TOURISM_AUDIO" | "PDF" | "SECTOR_PROFILE";
   isActive: boolean;
   expiresAt: string | null;

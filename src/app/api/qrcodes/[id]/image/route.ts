@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const format = formatSchema.parse(new URL(request.url).searchParams.get("format") ?? "png");
     const qrCode = await prisma.qRCode.findFirst({
       where: { id, organizationId: tenant.organizationId, deletedAt: null },
-      select: { shortCode: true, payload: true, destinationType: true },
+      select: { shortCode: true, slug: true, payload: true, destinationType: true },
     });
 
     if (!qrCode) {
@@ -49,8 +49,8 @@ export async function GET(request: NextRequest, context: RouteContext): Promise<
     const profileQrFrame = useStoredStyle && typeof rawPayload.qrFrame === "string" ? rawPayload.qrFrame : undefined;
     const profileQrEyeColor = useStoredStyle && typeof rawPayload.qrEyeColor === "string" ? rawPayload.qrEyeColor : undefined;
     const body = format === "svg"
-      ? await generateQrSvg(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle)
-      : new Uint8Array(await generateQrPng(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle));
+      ? await generateQrSvg(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle, qrCode.slug)
+      : new Uint8Array(await generateQrPng(qrCode.shortCode, qrForeground, qrBackground, profileLogoUrl, profileLogoPlacement, profileQrDots, profileQrFrame, profileQrEyeColor, vCardStyle, qrCode.slug));
     const contentType = format === "svg" ? "image/svg+xml; charset=utf-8" : "image/png";
     return new Response(body, {
       headers: {
