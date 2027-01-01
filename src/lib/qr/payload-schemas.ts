@@ -257,6 +257,15 @@ const socialLinkSchema = z
   })
   .strict();
 
+const profileTextMapSchema = z.record(z.string().trim().min(1).max(40), optionalText(1000));
+const profileBooleanMapSchema = z.record(z.string().trim().min(1).max(40), z.boolean());
+const socialLinkListSchema = z.array(socialLinkSchema).max(20);
+const messagingLinkCollectionSchema = z.union([
+  socialLinkListSchema,
+  z.array(z.string().trim().min(1).max(1000)).max(20),
+  profileTextMapSchema,
+]);
+
 function relativeLuminance(hex: string): number {
   const channels = hex.slice(1).match(/.{2}/g)?.map((part) => parseInt(part, 16) / 255) ?? [0, 0, 0];
   const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
@@ -344,12 +353,42 @@ export const vCardPayloadSchema = z
     }
   });
 
+const serviceItemMetadataShape = {
+  type: optionalText(80),
+  serviceGroup: optionalText(100),
+  serviceType: optionalText(80),
+  serviceCategory: optionalText(100),
+  filterGroup: optionalText(100),
+  filterGroups: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+  serviceFilters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+  pricingMode: optionalText(40),
+  priceMode: optionalText(40),
+  priceType: optionalText(40),
+  priceLabel: optionalText(120),
+  priceNote: optionalText(400),
+  pricingNote: optionalText(400),
+  quoteNote: optionalText(400),
+  quoteOnly: z.boolean().optional(),
+  quoteRequired: z.boolean().optional(),
+  priceOnRequest: z.boolean().optional(),
+  priceFrom: z.number().finite().nonnegative().optional(),
+  priceTo: z.number().finite().nonnegative().optional(),
+  duration: optionalText(80),
+  durationMinutes: z.union([z.number().finite().nonnegative(), optionalText(80)]).optional(),
+  vehicle: optionalText(120),
+  vehicleType: optionalText(120),
+  vehicleTypes: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  warranty: optionalText(160),
+  warrantyNote: optionalText(400),
+};
+
 const dynamicAttributesSchema = z.object({
   filters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
   variants: z.record(z.string().trim().min(1).max(80), z.array(z.string().trim().min(1).max(120)).max(50)).optional(),
   slots: z.record(z.string().trim().min(1).max(80), z.array(z.string().trim().min(1).max(120)).max(50)).optional(),
   checklists: z.record(z.string().trim().min(1).max(80), z.boolean()).optional(),
   depositIntent: z.boolean().optional(),
+  ...serviceItemMetadataShape,
 }).strict();
 
 const menuItemSchema = z
@@ -366,6 +405,9 @@ const menuItemSchema = z
     originTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
     moodTags: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
     dynamicAttributes: dynamicAttributesSchema.optional(),
+    group: optionalText(100),
+    filters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    ...serviceItemMetadataShape,
   })
   .strict();
 
@@ -374,6 +416,13 @@ const menuCategorySchema = z
     name: z.string().trim().min(1).max(100),
     description: optionalText(300),
     items: z.array(menuItemSchema).min(1).max(250),
+    type: optionalText(80),
+    serviceGroup: optionalText(100),
+    group: optionalText(100),
+    serviceType: optionalText(80),
+    filterGroup: optionalText(100),
+    filters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    serviceFilters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
   })
   .strict();
 
@@ -459,10 +508,14 @@ const cafeExperienceSchema = z.object({
   contact: z.object({
     phone: optionalText(80),
     email: z.string().trim().email().max(254).optional(),
-    socialLinks: z.array(socialLinkSchema).max(20).optional(),
+    socialLinks: socialLinkListSchema.optional(),
     socialProfiles: z.object({ telegram: optionalText(300), whatsapp: optionalText(300), linkedin: optionalText(300), x: optionalText(300), instagram: optionalText(300), youtube: optionalText(300), tiktok: optionalText(300), meeting: optionalText(500) }).strict().optional(),
-    socialMainPage: z.record(z.string().trim().min(1).max(40), z.boolean()).optional(),
-    customSocialLinks: z.array(socialLinkSchema).max(20).optional(),
+    socialMainPage: profileBooleanMapSchema.optional(),
+    customSocialLinks: socialLinkListSchema.optional(),
+    messagingLinks: messagingLinkCollectionSchema.optional(),
+    messagingProfiles: profileTextMapSchema.optional(),
+    messagingMainPage: profileBooleanMapSchema.optional(),
+    customMessagingLinks: socialLinkListSchema.optional(),
   }).strict().optional(),
   wifi: z.object({ enabled: z.boolean(), ssid: optionalText(120), password: optionalText(160) }).strict(),
   countryRegion: optionalText(80),
@@ -487,6 +540,15 @@ const cafeExperienceSchema = z.object({
   badgeTemplate: z.string().trim().min(1).max(60),
   communityCards: z.array(z.object({ title: optionalText(120), text: optionalText(400), link: webUrl.optional() }).strict()).max(10).optional(),
   dynamicAttributes: dynamicAttributesSchema.optional(),
+  socialLinks: socialLinkListSchema.optional(),
+  socialProfiles: profileTextMapSchema.optional(),
+  socialMainPage: profileBooleanMapSchema.optional(),
+  customSocialLinks: socialLinkListSchema.optional(),
+  messagingLinks: messagingLinkCollectionSchema.optional(),
+  messagingProfiles: profileTextMapSchema.optional(),
+  messagingMainPage: profileBooleanMapSchema.optional(),
+  customMessagingLinks: socialLinkListSchema.optional(),
+  ...serviceItemMetadataShape,
 }).strict();
 
 const bakeryExperienceSchema = cafeExperienceSchema.extend({
@@ -709,6 +771,12 @@ export const menuPayloadSchema = z
     displayName: z.string().trim().min(1).max(160),
     description: optionalText(5000),
     sectorId: z.enum(businessSectorIds).optional(),
+    type: optionalText(80),
+    serviceGroup: optionalText(100),
+    serviceType: optionalText(80),
+    filters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    serviceFilters: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+    filterGroups: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
     categories: z.array(menuCategorySchema).min(1).max(100),
     telebirrCheckout: telebirrCheckoutSchema.optional(),
     restaurantExperience: restaurantExperienceSchema.optional(),

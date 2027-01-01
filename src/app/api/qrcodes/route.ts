@@ -2,7 +2,7 @@ import { Prisma, type DestinationType } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { ApiError, apiErrorResponse, readJsonBody } from "@/lib/api/errors";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { assertDynamicQrQuota, incrementDynamicQrUsage } from "@/lib/billing/entitlements";
@@ -38,6 +38,22 @@ const listQuerySchema = z
 
 function isUniqueConstraintError(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
+
+function getSafeInvalidPaths(error: ZodError): string[] {
+  const paths = error.issues.map((issue) => {
+    const segments = issue.path.slice(0, 8).map((segment) => {
+      if (typeof segment === "number" && Number.isInteger(segment) && segment >= 0) return `[${segment}]`;
+      if (typeof segment === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(segment)) return segment;
+      return "field";
+    });
+    const path = segments.reduce((result, segment) => {
+      if (segment.startsWith("[")) return `${result}${segment}`;
+      return result ? `${result}.${segment}` : segment;
+    }, "");
+    return (path || "$").slice(0, 180);
+  });
+  return [...new Set(paths)].slice(0, 24);
 }
 
 export const runtime = "nodejs";
@@ -249,6 +265,25 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     throw new ApiError(500, "short_code_generation_failed", "Could not allocate a unique QR code.");
   } catch (error) {
+    if (stage === "payload_validation" && error instanceof ZodError) {
+      const invalidPaths = getSafeInvalidPaths(error);
+      return Response.json(
+        {
+          error: {
+            code: "validation_error",
+            message: "The request did not match the expected input.",
+            invalidPaths,
+            requestId,
+            stage,
+          },
+          code: "validation_error",
+          stage,
+          requestId,
+          invalidPaths,
+        },
+        { status: 400, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Request-Id": requestId } },
+      );
+    }
     return apiErrorResponse(error, { requestId, stage });
   }
 }
