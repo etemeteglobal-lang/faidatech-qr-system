@@ -865,6 +865,11 @@ function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, e
   const [requestItems, setRequestItems] = useState<string[]>([]);
   const [requestSent, setRequestSent] = useState(false);
   const detailPhotoPauseUntil = useRef(0);
+  const categorySwipeStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const suppressSwipeClick = useRef(false);
+  const categoryStripRef = useRef<HTMLDivElement>(null);
+  const [categoryDragOffset, setCategoryDragOffset] = useState(0);
+  const [categoryDragging, setCategoryDragging] = useState(false);
 
   useEffect(() => { setActiveCategory(""); setActiveFilter(""); setSelected(null); setRequestItems([]); }, [activeSectorId]);
 
@@ -897,13 +902,14 @@ function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, e
     return { duration, vehicle, warranty, price, tags, badges, metadata, overview: overview.length ? overview : ["Contact the business to confirm scope, pricing and availability."] };
   };
   const quickFilters = group === "services" ? [{ label: "All Services", terms: [] }, ...preset.filters.filter((filter) => filter.label !== "All Services")] : preset.filters;
-  const filtered = items.filter((item) => {
+  const matchesFilter = (item: CafeItem) => {
     const text = itemText(item);
-    const categoryOk = !activeCategory || activeCategory === "All" || activeCategory === "All Services" || (serviceCategoryAliases[activeCategory] ?? [activeCategory.toLowerCase()]).some((term) => text.includes(term.toLowerCase()));
     const filter = quickFilters.find((option) => option.label === activeFilter);
-    const filterOk = !activeFilter || !filter || (filter.label === "All Services" ? true : filter.priceOnly ? Number(String(item.priceETB).replace(/[^\d.]/g, "")) > 0 : filter.terms.some((term) => text.includes(term.toLowerCase())));
-    return categoryOk && filterOk;
-  });
+    return !activeFilter || !filter || (filter.label === "All Services" ? true : filter.priceOnly ? Number(String(item.priceETB).replace(/[^\d.]/g, "")) > 0 : filter.terms.some((term) => text.includes(term.toLowerCase())));
+  };
+  const matchesCategory = (item: CafeItem, category: string) => !category || category === "All" || category === "All Services" || (serviceCategoryAliases[category] ?? [category.toLowerCase()]).some((term) => itemText(item).includes(term.toLowerCase()));
+  const filteredByBadge = items.filter(matchesFilter);
+  const filtered = filteredByBadge.filter((item) => matchesCategory(item, activeCategory));
   const keyOf = (item: CafeItem) => dishLikeKey(item);
   const openDetails = (item: CafeItem) => { setSelected(item); setSelectedPhoto(0); setSelectedVariants({}); setRequestSent(false); detailPhotoPauseUntil.current = 0; };
   const selectedPhotos = selected ? dishPhotos(selected) : [];
@@ -925,26 +931,91 @@ function ServicesCustomGrid({ items: rawItems, currencyPrice, effectiveAccent, e
     return () => window.clearInterval(timer);
   }, [selected, selectedPhotos.length]);
 
+  const swipeCategories = categories.filter((category) => category !== "All" && category !== "All Services");
+  const swipeSlides = ["", ...swipeCategories];
+  const activeSwipeIndex = activeCategory ? Math.max(0, swipeSlides.indexOf(activeCategory)) : 0;
+  const categorySlideWidth = 100 / Math.max(1, swipeSlides.length);
+  useEffect(() => {
+    if (group !== "services" || !activeCategory) return;
+    categoryStripRef.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [activeCategory, group]);
+  const startServiceCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (group !== "services" || swipeSlides.length < 2 || event.pointerType === "mouse" || (event.pointerType !== "touch" && event.pointerType !== "pen" && event.button !== 0)) return;
+    categorySwipeStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
+  };
+  const moveServiceCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = categorySwipeStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaY) > 10 && Math.abs(deltaY) > Math.abs(deltaX) * 1.2) {
+      categorySwipeStart.current = null;
+      setCategoryDragOffset(0);
+      setCategoryDragging(false);
+      return;
+    }
+    if (Math.abs(deltaX) > 3) {
+      setCategoryDragging(true);
+      const atEdge = (activeSwipeIndex === 0 && deltaX > 0) || (activeSwipeIndex === swipeSlides.length - 1 && deltaX < 0);
+      setCategoryDragOffset(atEdge ? deltaX * 0.28 : deltaX);
+    }
+  };
+  const finishServiceCategorySwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = categorySwipeStart.current;
+    categorySwipeStart.current = null;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    const changedSlide = Math.abs(deltaX) >= 64 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25;
+    if (Math.abs(deltaX) > 8) {
+      suppressSwipeClick.current = true;
+      window.setTimeout(() => { suppressSwipeClick.current = false; }, 0);
+    }
+    if (changedSlide) {
+      const nextIndex = Math.max(0, Math.min(swipeSlides.length - 1, activeSwipeIndex + (deltaX < 0 ? 1 : -1)));
+      if (nextIndex !== activeSwipeIndex) setActiveCategory(swipeSlides[nextIndex]);
+    }
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
+  };
+  const cancelServiceCategorySwipe = () => {
+    categorySwipeStart.current = null;
+    setCategoryDragOffset(0);
+    setCategoryDragging(false);
+  };
+  const renderServiceCard = (item: CafeItem) => {
+    const detail = detailFor(item);
+    return <article key={keyOf(item)} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ borderColor: `${effectiveAccent}40`, backgroundColor: cardSurface, color: cardInk }}>
+      <button type="button" onClick={() => openDetails(item)} aria-label={`View ${item.name} details`} className={`min-w-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`} style={{ color: cardInk }}>
+        <HospitalityPhotoFrame item={item} cardInk={cardInk} surface={cardSurface} showCategory={false} className={layout === "list" ? "w-24 shrink-0 self-stretch aspect-auto sm:w-32" : "aspect-[4/3] w-full"} />
+        <div className="min-w-0 flex-1 p-2.5"><h3 className="min-h-8 whitespace-normal break-words text-xs font-bold leading-4">{item.name || (group === "custom" ? "Offering" : "Service")}</h3><p className="mt-1 break-words text-[10px] font-bold leading-3.5" style={{ color: effectivePrimary }}>{detail.price}</p>
+          {detail.metadata.slice(0, 2).map((entry) => <p key={`${entry.label}-${entry.value}`} className="mt-1 min-w-0 break-words text-[8px] font-medium leading-3 opacity-75"><span className="font-bold">{entry.label}:</span> {entry.value}</p>)}
+          {detail.badges.length ? <div className="mt-1.5 flex min-w-0 flex-wrap gap-1">{detail.badges.slice(0, 2).map((badge) => <span key={badge.text} className="max-w-full whitespace-normal break-words rounded-full px-1.5 py-1 text-[8px] font-semibold leading-3" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{badge.icon} {badge.text}</span>)}</div> : null}
+        </div>
+      </button>
+      <button type="button" disabled={item.isAvailable === false} onClick={() => openDetails(item)} className={`whitespace-normal break-words px-2 py-2 text-[9px] font-bold leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${layout === "list" ? "w-24 shrink-0" : "min-h-10 w-full"}`} style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{item.isAvailable === false ? "Unavailable" : preset.action}</button>
+    </article>;
+  };
+
   return <>
-    <div className="mb-2 flex min-w-0 max-w-full flex-nowrap touch-pan-x overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Service categories">{categories.map((category) => { const active = activeCategory === category || (!activeCategory && (category === "All" || category === "All Services")); return <button key={category} type="button" role="tab" aria-selected={active} onClick={() => setActiveCategory(category === "All" || category === "All Services" ? "" : activeCategory === category ? "" : category)} className="min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[10px] font-bold transition" style={{ borderColor: active ? effectivePrimary : `${effectiveAccent}55`, backgroundColor: active ? effectivePrimary : cardSurface, color: active ? getReadableTextColor(effectivePrimary) : cardInk }}>{category}</button>; })}</div>
+    <div ref={categoryStripRef} className="mb-2 flex min-w-0 max-w-full flex-nowrap touch-pan-x overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Service categories">{categories.map((category) => { const active = activeCategory === category || (!activeCategory && (category === "All" || category === "All Services")); return <button key={category} type="button" role="tab" aria-selected={active} onClick={() => setActiveCategory(category === "All" || category === "All Services" ? "" : activeCategory === category ? "" : category)} className="min-h-9 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[10px] font-bold transition" style={{ borderColor: active ? effectivePrimary : `${effectiveAccent}55`, backgroundColor: active ? effectivePrimary : cardSurface, color: active ? getReadableTextColor(effectivePrimary) : cardInk }}>{category}</button>; })}</div>
     <div className="mb-3 flex min-w-0 max-w-full flex-nowrap touch-pan-x overflow-x-auto overscroll-x-contain whitespace-nowrap pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Service filters">{quickFilters.map((filter) => { const active = activeFilter === filter.label || (!activeFilter && filter.label === "All Services"); return <button key={filter.label} type="button" aria-pressed={active} onClick={() => { if (filter.label === "All Services") { setActiveCategory(""); setActiveFilter(""); } else setActiveFilter((current) => current === filter.label ? "" : filter.label); }} className="min-h-8 shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[9px] font-semibold transition" style={{ borderColor: active ? effectiveAccent : `${effectiveAccent}44`, backgroundColor: active ? `${effectiveAccent}22` : cardSurface, color: effectivePrimary }}>{filter.label}</button>; })}</div>
 
     <div className="mb-2 flex items-center justify-end text-[9px] font-semibold" style={{ color: cardInk }}><span>{filtered.length} {filtered.length === 1 ? "option" : "options"}</span></div>
-    {filtered.length ? <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>
-      {filtered.map((item) => {
-        const detail = detailFor(item);
-        return <article key={keyOf(item)} className={`min-w-0 overflow-hidden rounded-2xl border shadow-sm ${layout === "list" ? "flex items-stretch" : ""}`} style={{ borderColor: `${effectiveAccent}40`, backgroundColor: cardSurface, color: cardInk }}>
-          <button type="button" onClick={() => openDetails(item)} aria-label={`View ${item.name} details`} className={`min-w-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${layout === "list" ? "flex flex-1 items-stretch" : "block w-full"}`} style={{ color: cardInk }}>
-            <HospitalityPhotoFrame item={item} cardInk={cardInk} surface={cardSurface} showCategory={false} className={layout === "list" ? "w-24 shrink-0 self-stretch aspect-auto sm:w-32" : "aspect-[4/3] w-full"} />
-            <div className="min-w-0 flex-1 p-2.5"><h3 className="min-h-8 whitespace-normal break-words text-xs font-bold leading-4">{item.name || (group === "custom" ? "Offering" : "Service")}</h3><p className="mt-1 break-words text-[10px] font-bold leading-3.5" style={{ color: effectivePrimary }}>{detail.price}</p>
-              {detail.metadata.slice(0, 2).map((entry) => <p key={`${entry.label}-${entry.value}`} className="mt-1 min-w-0 break-words text-[8px] font-medium leading-3 opacity-75"><span className="font-bold">{entry.label}:</span> {entry.value}</p>)}
-              {detail.badges.length ? <div className="mt-1.5 flex min-w-0 flex-wrap gap-1">{detail.badges.slice(0, 2).map((badge) => <span key={badge.text} className="max-w-full whitespace-normal break-words rounded-full px-1.5 py-1 text-[8px] font-semibold leading-3" style={{ backgroundColor: `${effectiveAccent}1D`, color: effectivePrimary }}>{badge.icon} {badge.text}</span>)}</div> : null}
-            </div>
-          </button>
-          <button type="button" disabled={item.isAvailable === false} onClick={() => openDetails(item)} className={`whitespace-normal break-words px-2 py-2 text-[9px] font-bold leading-tight disabled:cursor-not-allowed disabled:opacity-50 ${layout === "list" ? "w-24 shrink-0" : "min-h-10 w-full"}`} style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>{item.isAvailable === false ? "Unavailable" : preset.action}</button>
-        </article>;
-      })}
-    </div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }}>No matching options. Try another category or clear the filter.</div>}
+    {group === "services" ? <div className="min-w-0 overflow-hidden [touch-action:pan-y]" role="tabpanel" aria-label={`${activeCategory || "All services"} options`} onPointerDown={startServiceCategorySwipe} onPointerMove={moveServiceCategorySwipe} onPointerUp={finishServiceCategorySwipe} onPointerCancel={cancelServiceCategorySwipe} onClickCapture={(event) => { if (suppressSwipeClick.current) { event.preventDefault(); event.stopPropagation(); suppressSwipeClick.current = false; } }}>
+      <div className="flex" style={{ width: `${swipeSlides.length * 100}%`, transform: `translate3d(calc(-${activeSwipeIndex * categorySlideWidth}% + ${categoryDragOffset}px), 0, 0)`, transition: categoryDragging ? "none" : "transform 380ms cubic-bezier(0.22, 0.61, 0.36, 1)" }}>
+        {swipeSlides.map((category, categoryIndex) => {
+          const slideItems = filteredByBadge.filter((item) => matchesCategory(item, category));
+          const isActiveSlide = categoryIndex === activeSwipeIndex;
+          return <div key={category || "all-services"} aria-hidden={!isActiveSlide} inert={!isActiveSlide} className="shrink-0" style={{ width: `${categorySlideWidth}%` }}>
+            {slideItems.length ? <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{slideItems.map(renderServiceCard)}</div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }}>No matching options. Try another category or clear the filter.</div>}
+          </div>;
+        })}
+      </div>
+    </div> : filtered.length ? <div className={layout === "grid" ? "grid grid-cols-2 gap-2.5" : "space-y-2.5"}>{filtered.map(renderServiceCard)}</div> : <div className="rounded-2xl border border-dashed p-5 text-center text-xs" style={{ borderColor: `${effectiveAccent}66`, color: cardInk }}>No matching options. Try another category or clear the filter.</div>}
 
     <div className="sticky bottom-0 z-30 -mx-4 mt-3 border-t px-3 py-2.5 shadow-[0_-8px_24px_rgba(28,25,23,0.12)] backdrop-blur sm:-mx-6 sm:px-4" style={{ backgroundColor: `${cardSurface}F2`, borderColor: `${effectiveAccent}66` }}>
       <div className="mx-auto flex max-w-3xl items-center gap-2"><div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold" style={{ color: effectivePrimary }}>{preset.selectionTitle} · {selectedCount} {selectedCount === 1 ? "item" : "items"} selected</p><p className="truncate text-[9px] opacity-70" style={{ color: cardInk }}>{selectedCount ? "Review your selection and confirm availability." : "Choose an option to begin."}</p></div><button type="button" onClick={openSelectedOrFirst} disabled={!items.length} className="min-h-10 shrink-0 rounded-xl px-3 text-[9px] font-bold disabled:opacity-50" style={{ backgroundColor: effectiveAccent, color: getReadableTextColor(effectiveAccent) }}>Check Availability →</button></div>
