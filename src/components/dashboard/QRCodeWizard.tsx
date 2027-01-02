@@ -503,6 +503,7 @@ export default function QRCodeWizard() {
   const [sectorPickerDomain, setSectorPickerDomain] = useState<BusinessDomainId | "ALL">("ALL");
   const [sectorSearch, setSectorSearch] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
+  const [routeModeResolved, setRouteModeResolved] = useState(false);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveRetrying, setSaveRetrying] = useState(false);
@@ -597,6 +598,7 @@ export default function QRCodeWizard() {
     const requestedEdit = params.get("edit")?.trim() || null;
     const qrDefaults = readDashboardPreferences().qr;
     setEditId(requestedEdit);
+    setRouteModeResolved(true);
     setPreferredExportFormat(qrDefaults.exportFormat);
     if (!requestedEdit) setForm((current) => ({
       ...current,
@@ -888,6 +890,16 @@ export default function QRCodeWizard() {
     window.history.replaceState({}, "", "/dashboard/create");
   }
 
+  function changeSector() {
+    if (editId || form.purpose !== "MENU") return;
+    setStep(0);
+    setMenuSectorPickerOpen(true);
+    setSectorPickerDomain("ALL");
+    setSectorSearch("");
+    setError("");
+    setShowPublicPreview(false);
+  }
+
   function choosePurpose(purpose: WizardPurpose) {
     setError("");
     setForm((current) => ({ ...current, purpose }));
@@ -959,6 +971,10 @@ export default function QRCodeWizard() {
         description={t("wizard.headingDescription")}
         compact
         action={<div className="flex flex-wrap items-center gap-2">
+          {routeModeResolved && !editId && form.purpose && step < 3 ? <>
+            {form.purpose === "MENU" && form.menuSectorId && !menuSectorPickerOpen ? <button type="button" onClick={changeSector} className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-faida-slate transition hover:border-faida-teal hover:bg-teal-50 hover:text-faida-navy focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100">Change sector</button> : null}
+            <button type="button" onClick={startOver} className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-faida-slate transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-rose-100">Change purpose / Start fresh</button>
+          </> : null}
           <Link href="/dashboard/qrcodes" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-faida-slate transition hover:border-faida-teal hover:bg-teal-50 hover:text-faida-navy focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100">
             <span aria-hidden="true">{direction === "rtl" ? "→" : "←"}</span>{t("shell.backTo", { destination: t("shell.qrLibrary") })}
           </Link>
